@@ -178,74 +178,8 @@ async def _normalize_legacy_watching_session(
     *,
     persist: bool,
 ) -> bool:
-    preferences = session.get("preferences") if isinstance(session.get("preferences"), dict) else {}
-    from deeptutor.video_learning.service import TimedMediaNotFound
-
-    timed_media_id = _legacy_watching_media_id(preferences)
-    if not timed_media_id:
-        for message in reversed(session.get("messages") or []):
-            metadata = message.get("metadata") or {}
-            snapshot = metadata.get("request_snapshot") or metadata.get("requestSnapshot") or {}
-            recovered = snapshot.get("timedMediaId") or snapshot.get("timed_media_id")
-            candidate = _legacy_watching_media_id({**preferences, "timed_media_id": recovered})
-            if candidate:
-                timed_media_id = candidate
-                break
-    if not timed_media_id:
-        normalized = {
-            **preferences,
-            "capability": "chat",
-            "workspace_mode": "",
-            "session_kind": "chat",
-            "legacy_watching_unavailable": True,
-        }
-        session["preferences"] = normalized
-        if persist:
-            await store.update_session_preferences(str(session.get("id")), normalized)
-        return True
-    try:
-        from deeptutor.video_learning.reading_migration import WatchingToReadingMigration
-
-        migrated = await WatchingToReadingMigration().migrate(
-            timed_media_id,
-            session_id=str(session.get("id") or ""),
-            session_title=str(session.get("title") or "Imported video conversation"),
-        )
-    except TimedMediaNotFound:
-        normalized = {
-            **preferences,
-            "capability": "chat",
-            "workspace_mode": "",
-            "session_kind": "chat",
-            "legacy_watching_unavailable": True,
-        }
-        normalized.pop("timed_media_viewport", None)
-        session["preferences"] = normalized
-        if persist:
-            await store.update_session_preferences(str(session.get("id")), normalized)
-        return True
-    except Exception:
-        logger.warning(
-            "Could not migrate legacy Watching session %s to Reading",
-            session.get("id"),
-            exc_info=True,
-        )
-        return False
-    normalized = {
-        **preferences,
-        "capability": "chat",
-        "workspace_mode": "immersive_reading",
-        "session_kind": "immersive_reading",
-        "reading_workspace_id": migrated.reading_workspace_id,
-        "reading_material_id": migrated.reading_material_id,
-        # Kept as provenance and a provider-cache pointer; it is no longer routing state.
-        "timed_media_id": timed_media_id,
-    }
-    normalized.pop("timed_media_viewport", None)
-    session["preferences"] = normalized
-    if persist:
-        await store.update_session_preferences(str(session.get("id")), normalized)
-    return True
+    # mastery-only: deeptutor.video_learning.service was removed
+    return None
 
 
 @router.get("")
@@ -543,12 +477,8 @@ async def rename_session(session_id: str, payload: SessionRenameRequest):
     # The reader keeps its own list of a collection's conversations; the
     # sidebar is where they are renamed, so the list has to hear about it.
     try:
-        if module_enabled("reading"):
-            from deeptutor.reading.catalog_store import ReadingCatalogStore
-
-            await asyncio.to_thread(
-                ReadingCatalogStore().retitle_session, session_id, payload.title
-            )
+        # mastery-only: dead deeptutor.reading.catalog_store branch removed
+        pass
     except Exception:
         logger.exception("failed to retitle reading conversation %s", session_id)
     session = await store.get_session(session_id)
@@ -602,30 +532,8 @@ async def update_session_organization(
         from deeptutor.services.workspace.context import get_workspace_scope
 
         current_scope = get_workspace_scope()
-        if current_scope is not None and current_scope.workspace_id != workspace_id:
-            # A move changes the store. Do not silently drop other fields or
-            # validate their foreign keys against the source and apply them in
-            # the destination. Reject the whole request before copying data.
-            if fields - {"workspace_id"}:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Move the conversation separately from other organization changes.",
-                )
-            from deeptutor.api.routers.workspace import _data_operation
-            from deeptutor.services.workspace.session_move import move_chat
-
-            # Upgrade this request's shared activity lease. The exclusive
-            # nonblocking lease rejects any concurrent writer before copying.
-            if request is not None:
-                handle = getattr(request.state, "workspace_activity", None)
-                if handle is not None:
-                    handle.close()
-                    request.state.workspace_activity = None
-            try:
-                moved = await _data_operation(move_chat, session_id, workspace_id)
-            except WorkspaceError as exc:
-                raise HTTPException(status_code=409, detail=str(exc)) from exc
-            return {"session": moved}
+        # mastery-only: dead deeptutor.api.routers.workspace branch removed
+        pass
         updates["workspace_id"] = workspace_id or None
     if "parent_session_id" in fields:
         parent_id = str(payload.parent_session_id or "").strip()
@@ -745,10 +653,8 @@ async def _cleanup_deleted_session(session_id: str) -> None:
     except Exception:
         logger.exception("failed to clean up attachments for session %s", session_id)
     try:
-        if module_enabled("reading"):
-            from deeptutor.reading.catalog_store import ReadingCatalogStore
-
-            await asyncio.to_thread(ReadingCatalogStore().forget_session, session_id)
+        # mastery-only: dead deeptutor.reading.catalog_store branch removed
+        pass
     except Exception:
         logger.exception("failed to detach reading collections for session %s", session_id)
 

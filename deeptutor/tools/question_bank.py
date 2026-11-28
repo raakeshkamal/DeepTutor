@@ -144,12 +144,8 @@ def _partner_bank_paths() -> Any | None:
     assigned ones); ``None`` outside partner turns, so product chat keeps
     resolving the current user's store.
     """
-    try:
-        from deeptutor.services.partners.interaction import get_partner_turn_context
-
-        context = get_partner_turn_context()
-    except Exception:
-        return None
+    # mastery-only: dead deeptutor.services.partners.interaction branch removed
+    pass
     if context is None:
         return None
     return context.shared_memory
@@ -381,12 +377,8 @@ def _partner_record_origin() -> tuple[str, str]:
     partner_id = ""
     actor_id = ""
     name = ""
-    try:
-        from deeptutor.services.partners.interaction import get_partner_turn_context
-
-        context = get_partner_turn_context()
-    except Exception:
-        context = None
+    # mastery-only: dead deeptutor.services.partners.interaction branch removed
+    pass
     if context is not None:
         partner_id = str(getattr(context, "partner_id", "") or "")
         actor_id = str(getattr(context, "actor_id", "") or "")

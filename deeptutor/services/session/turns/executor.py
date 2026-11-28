@@ -242,7 +242,6 @@ class TurnExecutor:
                 from deeptutor.multi_user.learning_access import assert_learning_material
 
                 assert_learning_material(material_id)
-            from deeptutor.agents.notebook import NotebookAnalysisAgent
             from deeptutor.core.context import Attachment, TurnRuntimeContext, UnifiedContext
             from deeptutor.core.source_context import SourceContext
             from deeptutor.modules.catalog import require_module
@@ -296,15 +295,9 @@ class TurnExecutor:
             )
             question_notebook_references = payload.get("question_notebook_references", []) or []
             book_context_result = SourceContext()
-            if payload.get("book_references"):
-                require_module("books")
-                from deeptutor.book.context import build_book_context
-
-                book_context_result = build_book_context(payload["book_references"])
-            if notebook_references:
-                require_module("notebook")
-                from deeptutor.services.notebook import get_notebook_manager
-
+            # mastery-only: dead deeptutor.book.context branch removed
+            pass
+            # Mastery-only: notebooks were removed; legacy references are ignored.
             book_references = book_context_result.references
             reading_references = _reading_references(payload.get("reading_references"))
             memory_references = _extract_memory_references(payload)
@@ -686,19 +679,7 @@ class TurnExecutor:
                 source_manifest_text, source_index = render_manifest(inventory)
                 effective_user_message = with_quotes(raw_user_content, quotes)
             else:
-                if notebook_references:
-                    referenced_records = get_notebook_manager().get_records_by_references(
-                        notebook_references
-                    )
-                    if referenced_records:
-                        analysis_agent = NotebookAnalysisAgent(
-                            language=str(payload.get("language", "en") or "en")
-                        )
-                        notebook_context = await analysis_agent.analyze(
-                            user_question=raw_user_content,
-                            records=referenced_records,
-                            emit=_emit_context_event,
-                        )
+                # Mastery-only: notebook analysis was removed.
 
                 if history_references:
                     from deeptutor.services.session.source_inventory import (
@@ -759,14 +740,9 @@ class TurnExecutor:
                         )
 
                     if history_records:
-                        analysis_agent = NotebookAnalysisAgent(
-                            language=str(payload.get("language", "en") or "en")
-                        )
-                        history_context = await analysis_agent.analyze(
-                            user_question=raw_user_content,
-                            records=history_records,
-                            emit=_emit_context_event,
-                        )
+                        # Mastery-only: notebook analysis was removed; use the
+                        # plain transcript fallback below.
+                        history_context = ""
                         if not history_context.strip():
                             MAX_FALLBACK_CHARS = 8000
                             parts: list[str] = []
@@ -894,18 +870,10 @@ class TurnExecutor:
                 # Audio overview reads the page itself and takes the message as
                 # its topic, so the page must not be folded into the message.
                 elif payload.get("note_document_id") and capability_name != "audio_overview":
-                    from deeptutor.modules.catalog import require_module
-
-                    require_module("co-writer")
-                    from deeptutor.capabilities.notes.capability import note_action_context
-
-                    workspace_context = await asyncio.to_thread(
-                        note_action_context,
-                        str(payload.get("note_document_id")),
-                        payload.get("note_generation") or {},
-                        session_id=session_id,
-                        language=str(payload.get("language", "en") or "en"),
-                    )
+                    # Mastery-only: notes/co-writer was removed. A legacy payload
+                    # carrying note ids must degrade cleanly instead of raising
+                    # ModuleNotFoundError; the turn proceeds with no note context.
+                    logger.debug("Ignoring legacy note_document_id on a mastery-only build")
                 if workspace_context:
                     effective_user_message = (
                         f"[Workspace Context]\n{workspace_context}\n\n"
@@ -1299,40 +1267,11 @@ class TurnExecutor:
             }
             if persisted_ids:
                 pending_done_event.metadata = {**pending_done_event.metadata, **persisted_ids}
-            # A learning block's "Generate" ran a pipeline that cannot propose
-            # edits itself; file its result on that block before DONE, so the
-            # page finds the review as soon as it hears the turn ended.
-            note_generation = payload.get("note_generation") or {}
-            if (
-                turn_status == "completed"
-                and capability_name != "chat"
-                and note_generation.get("block_id")
-                and payload.get("note_document_id")
-            ):
-                from deeptutor.modules.catalog import require_module
-
-                require_module("co-writer")
-                from deeptutor.capabilities.notes.generation import propose_generated_block
-
-                zh = str(payload.get("language", "en") or "en").startswith("zh")
-                try:
-                    await asyncio.to_thread(
-                        propose_generated_block,
-                        note_document_id=str(payload.get("note_document_id")),
-                        generation=note_generation,
-                        events=assistant_events,
-                        response=assistant_content,
-                        turn_id=turn_id,
-                        explanation=(
-                            "为这个块生成的内容，替换前请先确认。"
-                            if zh
-                            else "Generated for this block. Review before replacing."
-                        ),
-                    )
-                except Exception:
-                    logger.warning(
-                        "Filing the generated note block failed for turn %s", turn_id, exc_info=True
-                    )
+            # Mastery-only: note/co-writer block generation was removed. A legacy
+            # note_generation payload is ignored rather than filed; nothing here
+            # may import a deleted capability.
+            if payload.get("note_generation") or payload.get("note_document_id"):
+                logger.debug("Ignoring legacy note generation payload on a mastery-only build")
             # Commit all non-terminal events and the terminal row before DONE
             # becomes visible. The DONE envelope itself is then appended and
             # synchronously flushed, so a reconnect can never observe a

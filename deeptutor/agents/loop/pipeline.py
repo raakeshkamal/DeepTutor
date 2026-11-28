@@ -799,13 +799,8 @@ class AgenticLoopPipeline:
             )
 
         def has_book_authoring():
-            from deeptutor.modules.catalog import module_enabled
-
-            if not module_enabled("books") or not context.metadata.get("book_references"):
-                return False
-            from deeptutor.book.authoring_tool import authoring_scope
-
-            return bool(authoring_scope(context))
+            # mastery-only: deeptutor.book.authoring_tool was removed
+            return None
 
         composed = compose_enabled_tools(
             registry=self.tool_lookup,
@@ -1480,15 +1475,8 @@ class AgenticLoopPipeline:
         args: dict[str, Any],
         context: UnifiedContext,
     ) -> dict[str, Any]:
-        if tool_name == "propose_book_edit":
-            from deeptutor.book.authoring_tool import authoring_scope
-
-            return {
-                **args,
-                "_book_scope": authoring_scope(context),
-                "_source_session_id": context.session_id,
-                "_source_turn_id": str(context.metadata.get("turn_id", "")),
-            }
+        # mastery-only: dead deeptutor.book.authoring_tool branch removed
+        pass
         runtime_workspace = context.runtime.workspace
         if runtime_workspace is not None:
             task_dir = None

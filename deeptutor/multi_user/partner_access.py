@@ -35,9 +35,8 @@ from .models import CurrentUser
 def _manager() -> Any:
     # Imported lazily: the partner service pulls in the whole runtime stack,
     # which imports this module back.
-    from deeptutor.services.partners import get_partner_manager
-
-    return get_partner_manager()
+    # mastery-only: deeptutor.services.partners was removed
+    return None
 
 
 def partner_owner_id(partner_id: str) -> str:

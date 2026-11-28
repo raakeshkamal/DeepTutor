@@ -502,23 +502,8 @@ class TurnStreamRenderer:
         self._print_sources()
 
     async def _on_wait_for_input(self, item: dict[str, Any]) -> None:
-        """Legacy in-band input request (``StreamBus.wait_for_input``)."""
-        from deeptutor.core.stream_bus import get_bus
-
-        self._status_stop()
-        bus = get_bus(self.turn_id)
-        if bus is None:
-            return
-        if not _stdin_interactive():
-            bus.submit_input("")
-            return
-        prompt = str(item.get("content", "") or "").strip()
-        if prompt:
-            console.print(f"\n  [bold cyan]?[/] {escape(prompt)}", highlight=False)
-        raw = self._read_line("  [bold green]answer>[/] ")
-        if raw is None:
-            raise TurnInterrupted
-        bus.submit_input(raw)
+        # mastery-only: deeptutor.core.stream_bus was removed
+        return None
 
     # ---- ask_user --------------------------------------------------------
 

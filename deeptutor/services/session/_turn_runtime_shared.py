@@ -501,28 +501,8 @@ def _reading_action_context(
     """Bounded document evidence for non-agentic Reading actions."""
     if not material_id:
         return "The Reading workspace has no material open."
-    try:
-        from deeptutor.reading import ReadingStore, material_summary, search_material
-
-        store = ReadingStore()
-        manifest = store.manifest(material_id)
-        lines = [f"Open material: {material_summary(manifest)}"]
-        locator = int(viewport.get("locator") or 0)
-        selection = str(viewport.get("selection") or "").strip()
-        if selection:
-            lines.append(f"Selected quote at {manifest.unit} {locator or '?'}: {selection}")
-        if 1 <= locator <= manifest.unit_count:
-            visible = _clip_text(store.unit_text(material_id, locator), limit=5_000)
-            lines.append(f"Visible {manifest.unit} {locator}:\n{visible}")
-        result = search_material(store, material_id, question, limit=4)
-        if result.hits:
-            lines.append("Relevant matches:")
-            lines.extend(f"- {manifest.unit} {hit.locator}: {hit.snippet}" for hit in result.hits)
-        lines.append(f"Treat these excerpts as source evidence and cite {manifest.unit} locators.")
-        return "\n\n".join(lines)
-    except Exception:
-        logger.info("Reading action context unavailable for %s", material_id, exc_info=True)
-        return "The open Reading material is unavailable."
+    # mastery-only: dead deeptutor.reading branch removed
+    pass
 
 
 def _mastery_action_context(
@@ -656,13 +636,8 @@ def _reading_viewport_page_render(material_id: str, locator: int) -> dict | None
     layer so the capability's viewport narration shares them; this name stays
     for the session's attachment path.
     """
-    try:
-        from deeptutor.reading.page_render import page_render_record
-
-        return page_render_record(material_id, locator)
-    except Exception:
-        logger.warning("reading viewport page render failed", exc_info=True)
-        return None
+    # mastery-only: dead deeptutor.reading.page_render branch removed
+    pass
 
 
 def _reading_viewport_image_attachments(material_id: str, viewport: dict[str, Any]) -> list[dict]:
@@ -695,33 +670,8 @@ def _reading_viewport_image_records(material_id: str, viewport: dict[str, Any]) 
         locator = 0
     if not material_id or locator <= 0:
         return []
-    try:
-        import base64
-
-        from deeptutor.reading import ReadingStore
-
-        store = ReadingStore()
-        rows = store.media_items_at(material_id, locator)
-        records: list[dict] = []
-        for index, row in enumerate(rows[:READING_VIEWPORT_MAX_IMAGES], start=1):
-            path = store.media_path(material_id, str(row.get("name") or ""))
-            if path is None:
-                continue
-            records.append(
-                {
-                    "type": "image",
-                    "url": "",
-                    "base64": base64.b64encode(path.read_bytes()).decode("ascii"),
-                    "filename": str(row.get("name") or f"image-{index}.png"),
-                    "mime_type": str(row.get("mime") or "image/png"),
-                    "id": f"rv-{material_id[:12]}-{locator}-{index}",
-                    "embedded": True,
-                }
-            )
-        return records
-    except Exception:
-        logger.warning("reading viewport image lookup failed", exc_info=True)
-        return []
+    # mastery-only: dead deeptutor.reading branch removed
+    pass
 
 
 def _timed_media_id(value: Any) -> str:
@@ -754,42 +704,8 @@ READING_SECTIONS_MAX_CHARS = 60_000
 
 
 def _reading_sections_context(references: list[dict[str, Any]]) -> str:
-    """Text of the reading units attached to a turn, for capabilities that
-    cannot call ``read_source`` (chat reaches them through the source
-    inventory).
-
-    Units are kept in order until ``READING_SECTIONS_MAX_CHARS`` is used up; the
-    unit that crosses it is cut with a marker, and the ones after it are named
-    but left out."""
-
-    if not references:
-        return ""
-    from deeptutor.reading.references import resolve_reading_sources
-
-    sections: list[str] = []
-    omitted: list[str] = []
-    remaining = READING_SECTIONS_MAX_CHARS
-    for source in resolve_reading_sources(references):
-        text = source.full_text.strip()
-        if not text:
-            continue
-        if remaining <= 0:
-            omitted.append(source.name)
-            continue
-        if len(text) > remaining:
-            text = (
-                text[:remaining].rstrip()
-                + f"\n… [{source.name}: truncated, {remaining:,} of {len(text):,}"
-                " characters shown]"
-            )
-        remaining -= len(text)
-        sections.append(text)
-    if omitted:
-        sections.append(
-            f"[{len(omitted)} more attached reading section(s) left out, over the "
-            f"{READING_SECTIONS_MAX_CHARS:,}-character limit: " + "; ".join(omitted) + "]"
-        )
-    return "\n\n---\n\n".join(sections)
+    # mastery-only: deeptutor.reading.references was removed
+    return None
 
 
 def _llm_selection_dict(value: Any) -> dict[str, str] | None:

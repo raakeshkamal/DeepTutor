@@ -777,34 +777,8 @@ def _add_reading_sources(
     fresh: bool,
     turn_ordinal: int,
 ) -> None:
-    """Resolve reading locators from the active user's store.
-
-    Persisted chat metadata never supplies source text. Re-resolution here
-    preserves user isolation and makes a deleted material disappear from later
-    turns instead of leaving a stale or spoofable copy in session metadata.
-    """
-
-    if not references:
-        return
-    from deeptutor.modules.catalog import module_enabled
-
-    if not module_enabled("reading"):
-        return
-    from deeptutor.reading.references import resolve_reading_sources
-
-    for source in resolve_reading_sources(list(references)):
-        if source.source_id in inv and not fresh:
-            continue
-        inv.add(
-            SourceEntry(
-                sid=source.source_id,
-                kind="reading",
-                name=source.name,
-                full_text=source.full_text,
-                fresh=fresh,
-                first_seen_turn=turn_ordinal,
-            )
-        )
+    # mastery-only: deeptutor.reading.references was removed
+    return None
 
 
 def _split_book_sections(book_context_text: str) -> list[str]:
@@ -828,28 +802,8 @@ def _extract_book_title(section: str, *, fallback: str) -> str:
 
 
 def _resolve_book_section(book_reference: dict[str, Any]) -> tuple[str, str]:
-    """Resolve a single book reference into its serialized section + title.
-
-    Used by the historical-collection path where each past turn's book
-    reference is rendered independently (so the per-book ``bk-{book_id}``
-    source id stays stable). Returns ``("", "")`` on failure.
-    """
-    from deeptutor.modules.catalog import module_enabled
-
-    if not module_enabled("books"):
-        return "", ""
-    from deeptutor.book.context import build_book_context
-
-    try:
-        result = build_book_context([book_reference])
-    except Exception:
-        logger.debug("Failed to resolve historical book reference", exc_info=True)
-        return "", ""
-    text = (result.text or "").strip()
-    if not text:
-        return "", ""
-    name = _extract_book_title(text, fallback=f"Book {book_reference.get('book_id', '?')}")
-    return text, name
+    # mastery-only: deeptutor.book.context was removed
+    return None
 
 
 # Human labels for the external agents a session can be imported from. The
@@ -983,17 +937,8 @@ def _load_partner_session(ref: str, *, language: str = "en") -> tuple[str, str]:
 
     if not get_current_user().is_admin:
         return "", ""
-    try:
-        from deeptutor.services.partners import get_partner_manager
-
-        manager = get_partner_manager()
-        if not manager.partner_exists(pid):
-            return "", ""
-        messages = manager.get_history(pid, session_key=session_key, limit=400)
-        config = manager.load_config(pid)
-    except Exception:
-        logger.debug("Failed to resolve partner session %r", ref, exc_info=True)
-        return "", ""
+    # mastery-only: dead deeptutor.services.partners branch removed
+    pass
 
     partner_name = (getattr(config, "name", "") or pid).strip()
     meta = {"preferences": {"import": {"source": "partner"}}, "partner_name": partner_name}

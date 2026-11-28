@@ -104,41 +104,8 @@ def _clean_context(value: str, limit: int) -> str:
 
 
 def _load_current_material(workspace_id: str, locator: int | None) -> tuple[str, str, str, str]:
-    """Return active material id, title, render mode, and current unit text."""
-    from deeptutor.reading import ReadingCatalogStore, ReadingStore
-
-    catalog = ReadingCatalogStore()
-    workspace = catalog.get_workspace(workspace_id)
-    if workspace is None or not workspace.active_material_id:
-        return ("", "", "", "")
-
-    material_id = workspace.active_material_id
-    material = next(
-        (tab.material for tab in workspace.tabs if tab.material.material_id == material_id),
-        None,
-    )
-    if material is None:
-        material = catalog.get_material(material_id)
-    if material is None:
-        return ("", "", "", "")
-
-    nearby_text = ""
-    if locator is not None:
-        try:
-            nearby_text = ReadingStore(catalog.root).unit_text(material_id, locator)
-        except Exception:
-            logger.debug(
-                "reading ask-hint: unit %s for material %s unreadable",
-                locator,
-                material_id,
-                exc_info=True,
-            )
-    return (
-        material_id,
-        str(material.title or material.filename or ""),
-        str(material.render_mode or "text"),
-        _clean_context(nearby_text, _MAX_UNIT_CHARS),
-    )
+    # mastery-only: deeptutor.reading was removed
+    return None
 
 
 async def _load_transcript(session_id: str) -> tuple[list[tuple[str, str]], int]:

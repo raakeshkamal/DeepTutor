@@ -998,20 +998,13 @@ async def build_settings_readiness() -> dict[str, Any]:
     rows.extend(knowledge_base_rows(knowledge_entries))
 
     visualizers = []
-    if module_enabled("visualize"):
-        from deeptutor.visualizers.registry import get_visualizer_registry
-
-        visualizers = visualizer_rows(
-            get_visualizer_registry().public_catalog(),
-            manim_available=module_enabled("renderer-manim") and _module_available("manim"),
-        )
+    # mastery-only: dead deeptutor.visualizers.registry branch removed
+    pass
     rows.extend(visualizers)
     dependency_rows = {str(row["id"]): row for row in (*catalog_rows, *visualizers)}
     rows.extend(tool_rows(get_enabled_optional_tools(), dependency_rows))
-    if module_enabled("reading"):
-        from deeptutor.video_learning import load_video_learning_settings
-
-        rows.extend(video_learning_rows(load_video_learning_settings()))
+    # mastery-only: dead deeptutor.video_learning branch removed
+    pass
 
     integrations = runtime_service.load_integrations(include_process_overrides=True)
     system = runtime_service.load_system(include_process_overrides=True)

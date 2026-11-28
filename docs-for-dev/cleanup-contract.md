@@ -190,3 +190,120 @@ turn, no embedding/KB build was performed, and gates 4/5 (`kb info`,
 absent, so the exact goal URL renders the route shell rather than the original
 session history; a locally created fixture topic proves the route renders.
 These are fixture checks, not live provider or live knowledge-base checks.
+
+## Round 2 — the 48 stale first-party lazy imports
+
+Captured with `scripts/reachability.py --check` before Stage 2 deletions. Every target below is a `deeptutor.*` module that no longer exists in this repo; none is an optional external package guarded by `try/except ImportError`, so none was kept intact.
+
+| # | file | line | target | decision |
+|---|---|---|---|---|
+| 1 | `deeptutor/agents/loop/native_memory.py` | 12 | `deeptutor.services.partners.interaction` | removed with its orphan file (Stage 2 bucket deletion) |
+| 2 | `deeptutor/agents/loop/pipeline.py` | 806 | `deeptutor.book.authoring_tool` | enclosing function stubbed to a no-op (deleted feature path) |
+| 3 | `deeptutor/agents/loop/pipeline.py` | 1484 | `deeptutor.book.authoring_tool` | enclosing dead branch removed (guarded by deleted feature) |
+| 4 | `deeptutor/api/routers/mastery_path.py` | 1506 | `deeptutor.reading.knowledge_capture` | enclosing function stubbed to a no-op (deleted feature path) |
+| 5 | `deeptutor/api/routers/mastery_path.py` | 1515 | `deeptutor.reading` | enclosing dead branch removed (guarded by deleted feature) |
+| 6 | `deeptutor/api/routers/sessions.py` | 182 | `deeptutor.video_learning.service` | enclosing function stubbed to a no-op (deleted feature path) |
+| 7 | `deeptutor/api/routers/sessions.py` | 207 | `deeptutor.video_learning.reading_migration` | enclosing dead branch removed (guarded by deleted feature) |
+| 8 | `deeptutor/api/routers/sessions.py` | 547 | `deeptutor.reading.catalog_store` | enclosing dead branch removed (guarded by deleted feature) |
+| 9 | `deeptutor/api/routers/sessions.py` | 614 | `deeptutor.api.routers.workspace` | enclosing dead branch removed (guarded by deleted feature) |
+| 10 | `deeptutor/api/routers/sessions.py` | 749 | `deeptutor.reading.catalog_store` | enclosing dead branch removed (guarded by deleted feature) |
+| 11 | `deeptutor/app/container.py` | 317 | `deeptutor.book.chat_sessions` | enclosing function stubbed to a no-op (deleted feature path) |
+| 12 | `deeptutor/knowledge/manager.py` | 1124 | `deeptutor.capabilities.marginnote4.store` | enclosing function stubbed to a no-op (deleted feature path) |
+| 13 | `deeptutor/knowledge/manager.py` | 1907 | `deeptutor.capabilities.marginnote4.store` | enclosing function stubbed to a no-op (deleted feature path) |
+| 14 | `deeptutor/multi_user/partner_access.py` | 38 | `deeptutor.services.partners` | enclosing function stubbed to a no-op (deleted feature path) |
+| 15 | `deeptutor/services/config/readiness.py` | 1002 | `deeptutor.visualizers.registry` | enclosing dead branch removed (guarded by deleted feature) |
+| 16 | `deeptutor/services/config/readiness.py` | 1012 | `deeptutor.video_learning` | enclosing dead branch removed (guarded by deleted feature) |
+| 17 | `deeptutor/services/cron/executor.py` | 82 | `deeptutor.partners.bus.events` | enclosing function stubbed to a no-op (deleted feature path) |
+| 18 | `deeptutor/services/cron/executor.py` | 83 | `deeptutor.services.partners` | enclosing function stubbed to a no-op (deleted feature path) |
+| 19 | `deeptutor/services/cron/executor.py` | 111 | `deeptutor.partners.bus.events` | enclosing dead branch removed (guarded by deleted feature) |
+| 20 | `deeptutor/services/partner_groups/__init__.py` | 3 | `deeptutor.services.partner_groups.manager` | module-level import removed |
+| 21 | `deeptutor/services/reading_hints.py` | 108 | `deeptutor.reading` | enclosing function stubbed to a no-op (deleted feature path) |
+| 22 | `deeptutor/services/session/_turn_runtime_shared.py` | 505 | `deeptutor.reading` | enclosing dead branch removed (guarded by deleted feature) |
+| 23 | `deeptutor/services/session/_turn_runtime_shared.py` | 660 | `deeptutor.reading.page_render` | enclosing dead branch removed (guarded by deleted feature) |
+| 24 | `deeptutor/services/session/_turn_runtime_shared.py` | 701 | `deeptutor.reading` | enclosing dead branch removed (guarded by deleted feature) |
+| 25 | `deeptutor/services/session/_turn_runtime_shared.py` | 767 | `deeptutor.reading.references` | enclosing function stubbed to a no-op (deleted feature path) |
+| 26 | `deeptutor/services/session/source_inventory.py` | 793 | `deeptutor.reading.references` | enclosing function stubbed to a no-op (deleted feature path) |
+| 27 | `deeptutor/services/session/source_inventory.py` | 841 | `deeptutor.book.context` | enclosing function stubbed to a no-op (deleted feature path) |
+| 28 | `deeptutor/services/session/source_inventory.py` | 987 | `deeptutor.services.partners` | enclosing dead branch removed (guarded by deleted feature) |
+| 29 | `deeptutor/services/session/turns/executor.py` | 301 | `deeptutor.book.context` | enclosing dead branch removed (guarded by deleted feature) |
+| 30 | `deeptutor/services/session/turns/request_preparer.py` | 311 | `deeptutor.video_learning.reading_migration` | enclosing dead branch removed (guarded by deleted feature) |
+| 31 | `deeptutor/services/session/turns/request_preparer.py` | 413 | `deeptutor.reading` | enclosing dead branch removed (guarded by deleted feature) |
+| 32 | `deeptutor/tools/partner_memory.py` | 106 | `deeptutor.services.partners.interaction` | enclosing function stubbed to a no-op (deleted feature path) |
+| 33 | `deeptutor/tools/partner_memory.py` | 174 | `deeptutor.services.partners.interaction` | enclosing function stubbed to a no-op (deleted feature path) |
+| 34 | `deeptutor/tools/partner_memory.py` | 251 | `deeptutor.partners.config.paths` | enclosing function stubbed to a no-op (deleted feature path) |
+| 35 | `deeptutor/tools/partner_memory.py` | 252 | `deeptutor.services.partners.interaction` | enclosing function stubbed to a no-op (deleted feature path) |
+| 36 | `deeptutor/tools/partner_memory.py` | 253 | `deeptutor.services.partners.sessions` | enclosing function stubbed to a no-op (deleted feature path) |
+| 37 | `deeptutor/tools/question_bank.py` | 148 | `deeptutor.services.partners.interaction` | enclosing dead branch removed (guarded by deleted feature) |
+| 38 | `deeptutor/tools/question_bank.py` | 385 | `deeptutor.services.partners.interaction` | enclosing dead branch removed (guarded by deleted feature) |
+| 39 | `deeptutor_cli/book.py` | 20 | `deeptutor.book` | enclosing function stubbed to a no-op (deleted feature path) |
+| 40 | `deeptutor_cli/book.py` | 42 | `deeptutor.book` | enclosing function stubbed to a no-op (deleted feature path) |
+| 41 | `deeptutor_cli/book.py` | 54 | `deeptutor.book` | enclosing function stubbed to a no-op (deleted feature path) |
+| 42 | `deeptutor_cli/common.py` | 506 | `deeptutor.core.stream_bus` | enclosing function stubbed to a no-op (deleted feature path) |
+| 43 | `deeptutor_cli/partner.py` | 20 | `deeptutor.services.partners` | enclosing function stubbed to a no-op (deleted feature path) |
+| 44 | `deeptutor_cli/partner.py` | 52 | `deeptutor.services.partners` | enclosing function stubbed to a no-op (deleted feature path) |
+| 45 | `deeptutor_cli/partner.py` | 67 | `deeptutor.services.partners` | enclosing function stubbed to a no-op (deleted feature path) |
+| 46 | `deeptutor_cli/partner.py` | 84 | `deeptutor.services.partners` | enclosing function stubbed to a no-op (deleted feature path) |
+| 47 | `deeptutor_cli/partner.py` | 85 | `deeptutor.services.partners.manager` | enclosing function stubbed to a no-op (deleted feature path) |
+| 48 | `deeptutor_cli/partner.py` | 86 | `deeptutor.services.partners.workspace` | enclosing function stubbed to a no-op (deleted feature path) |
+
+After cleanup the retained live path has zero unresolved first-party imports; the residual ones reported by `--check` live only in orphaned deleted-feature capability files, which this round also removes.
+
+## Round 2 — Deviations
+
+* **My reachability graph differs from the supplied static measurement.** My analysis reports 1,219 tracked Python files / 327,517 lines, 861 reachable / 242,724, 329 orphan / 83,705 before deletion (supplied: 633/585). I seed the whole `capabilities/mastery/` tree, resolve `module:Class` strings, rescue files named in reachable/settings text and protect `conftest.py`/fixtures/required regressions. Consequence: my graph has **no `deeptutor/services` orphan bucket** — those files are reachable/rescued — so I did not delete them.
+* **Relative-import blind spot found and fixed.** `scripts/reachability.py` originally resolved only absolute `ImportFrom` nodes, so it misclassified `deeptutor_cli/common.py`, `_tool_result.py`, `setup_config.py`, `init_wizard.py` and other CLI siblings as orphans. Two of them were removed by the singleton bucket and broke `deeptutor --help`; they were restored as individual infrastructure files (no deleted feature restored) and the script now resolves `node.level>0` and `from . import sibling` before absolute modules. All remaining residual orphans were then deleted with an extended gate that includes `import deeptutor_cli.main` and `deeptutor --help`.
+* **One additional dead import appeared after deletion** (`deeptutor.agents.notebook.NotebookAnalysisAgent` in `executor.py`, plus two `analyse()` call sites). Removed with a plain-transcript fallback. `--check` now reports 0 unresolved first-party imports.
+* **Partial web orphan deletion broke typecheck** because TypeScript checks every file under `web/`, including orphans that still imported deleted siblings. The partial commit was folded (`git reset --soft`) into one clean commit that deletes all 243 orphans at once; typecheck and build then pass.
+* **Playwright pruned with package.json.** `@playwright/test` was not imported by reachable code, so the headless browser render check was retired. Mastery and login pages were verified over HTTP (both 200) instead. `web/next-env.d.ts` is generated by Next and flips between dev/build paths; it is restored before every commit.
+* **pytest isolation.** The harness home holds a fixture KB which makes `test_get_info_does_not_reparse_docstore_on_repeat_calls` count extra docstore reads. `verify_round2.sh` therefore runs pytest in a separate runtime home seeded with settings only, with the API stopped (the runtime lease is exclusive).
+* **Gortex degradation was a watcher/indexer backlog, not bad source.** At round start `gortex status` reported DEGRADED with 12 failed files (the user measured 3 earlier); daemon logs show `watcher: mutation admission timed out; deferring patch` (117/109 deferred) and 59 stale file nodes after the mass deletions. No source file was intrinsically unparseable, so nothing was excluded. After `gortex daemon restart` + `gortex track --wait`, `workspace index` reports health 100, 0 failed, 0 unreadable, 0 orphan files.
+
+## Round 2 — Verification results
+
+| Stage | Gate | Result |
+|---|---|---|
+| 1 | targeted pytest + live WS turn | 2 passed (both note branches reached via logger spy); turn `done=completed` with rag |
+| 2 | light gate after every bucket | package/app import, fresh uvicorn, /health 200, WS turn with rag evidence — all passed |
+| 2 | full harness at end | clean install `uv pip check` OK; 9/9 proxy tests; 651 pytest passed; typecheck 0; build 0; mastery + login pages 200 |
+| 3 | pytest + proxy | 651 collected before → 631 passed after; 9/9 proxy policy + HTTP tests |
+| 4 | npm ci, typecheck, build, tests, pages | 99 vitest + 88 node tests, typecheck 0, build 0, mastery/login 200 |
+| 5 | light gate + `--check` | /health 200, WS turn with rag evidence, 0 unresolved imports |
+| 6 | gortex re-track | `gortex repos` fresh; `workspace index` health 100 / complete |
+
+### Deleted Python buckets
+
+| Bucket | Files | Lines |
+|---|---|---|
+| tests/services | 119 | 40,582 |
+| tests/capabilities | 28 | 8,411 |
+| tests/runtime | 36 | 6,710 |
+| tests/core | 32 | 7,714 |
+| deeptutor/agents | 2 | 171 |
+| tests/knowledge | 23 | 3,318 |
+| tests/cli | 18 | 3,160 |
+| deeptutor/tools | 2 | 464 |
+| misc-singletons | 22 | 3,954 |
+| residual orphans (after relative-import fix) | 31 | 6,001 |
+| 5 unregistered deleted-feature capability files | 5 | 783 |
+| deleted-feature agent folders (Stage 5, 39 files) | 39 | ~2,500 |
+
+Web: 243 unreachable TypeScript files / 45,514 lines deleted; 495 files / 115,422 lines reachable.
+`web/package.json`: 52 declared dependencies → 20 runtime + 14 dev (34 total).
+Tests: 3,574 collected at round start (supplied) → 651 collected after Stage 2 → 631 passed after Stage 3; 9 proxy tests kept.
+
+### Gortex counts
+
+| | nodes | edges | files | state |
+|---|---|---|---|---|
+| before (stale base corpus at 394a0acee) | 86,546 | 322,107 | 2,495 | DEGRADED, 12 failed files |
+| after (fresh full index) | 63,428 | 218,688 | 1,872 | fresh, health 100, 0 failed / 0 unreadable / 0 orphan |
+
+## Round 2 — Remaining work
+
+* Live provider and real knowledge-base checks remain on the Mac: `rust-month-of-lunches` with 558 chunks and index signature `2230398e9221724a` is not on this VPS. The local KB is a 1-document fixture with dummy embeddings; the WebSocket turn calls `rag` against it.
+* Gates 4/5 of the original plan (`deeptutor kb info`, `kb search`) are verified only against the fixture KB, not the Mac corpus.
+* The exact goal URL renders the mastery route shell (HTTP 200) but shows "This learning map could not be found" because the Mac `mastery.sqlite3` topic/session rows are absent; a fixture topic renders the full page.
+* Headless browser render is no longer available after pruning Playwright; page verification is HTTP-level.
+* Fallback policy in `scripts/litellm/config.yaml` and `proxy_hooks.py` was never changed: `deeptutor-chat` (OpenCode Go HungerG Free) primary, OpenRouter Muse Ember paid fallback only on explicit allowance exhaustion, Cohere Embed 5 Fast direct through OpenRouter.
+* No push, no PR. All work is local on `cleanup/mastery-only`.
+

@@ -101,27 +101,8 @@ class PartnerReadTool(BaseTool):
         )
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.multi_user.paths import get_admin_path_service, get_current_path_service
-        from deeptutor.services.memory import memory_path_service_override
-        from deeptutor.services.partners.interaction import get_partner_turn_context
-
-        turn = get_partner_turn_context()
-        shared_service = turn.shared_memory if turn else get_admin_path_service()
-        own_service = turn.own_memory if turn else get_current_path_service()
-        with memory_path_service_override(shared_service):
-            shared = _concat_l3()
-        with memory_path_service_override(own_service):
-            own = _concat_l3()
-
-        sections = [
-            "## Shared memory (the owner's — read-only)\n\n" + (shared or "(none yet)"),
-            "## Your own memory\n\n" + (own or "(none yet — use partner_memorize to add)"),
-        ]
-        text = "\n\n".join(sections)
-        return ToolResult(
-            content=text,
-            metadata={"char_count": len(text), "has_shared": bool(shared), "has_own": bool(own)},
-        )
+        # mastery-only: deeptutor.services.partners.interaction was removed
+        return None
 
 
 class PartnerMemorizeTool(BaseTool):
@@ -168,55 +149,8 @@ class PartnerMemorizeTool(BaseTool):
         )
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.multi_user.paths import get_current_path_service
-        from deeptutor.services.memory import get_memory_store, memory_path_service_override
-        from deeptutor.services.memory.trace import TraceEvent
-        from deeptutor.services.partners.interaction import get_partner_turn_context
-
-        op = str(kwargs.get("op") or "").strip().lower()
-        text = str(kwargs.get("text") or "").strip()
-        target_id = kwargs.get("target_id")
-        reason = kwargs.get("reason")
-
-        if op not in {"add", "edit"}:
-            return ToolResult(
-                content=f"Error: op must be 'add' or 'edit', got {op!r}.", success=False
-            )
-        if not text:
-            return ToolResult(
-                content="Error: text is required and must be non-empty.", success=False
-            )
-
-        store = get_memory_store()
-        turn = get_partner_turn_context()
-        own_service = turn.own_memory if turn else get_current_path_service()
-        # Trace + preference both land in the partner's own memory scope, so the
-        # footnote ref resolves inside the same tree it's stored in.
-        with memory_path_service_override(own_service):
-            event = TraceEvent.new(
-                "partner",
-                "preference_stated",
-                {"op": op, "text": text, "target_id": target_id, "reason": reason},
-            )
-            await store.emit(event)
-            report = await store.write_preference(
-                op=op,  # type: ignore[arg-type]
-                text=text,
-                target_id=str(target_id).strip() if target_id else None,
-                reason=str(reason).strip() if reason else None,
-                trace_id=event.id,
-            )
-        if not report.accepted:
-            return ToolResult(
-                content=f"partner_memorize rejected: {report.reason}",
-                success=False,
-                metadata={"op": op},
-            )
-        entry_id = report.results[0].entry_id if report.results else None
-        return ToolResult(
-            content=f"noted ({op}, entry={entry_id or target_id}).",
-            metadata={"op": op, "entry_id": entry_id or target_id},
-        )
+        # mastery-only: deeptutor.services.partners.interaction was removed
+        return None
 
 
 class PartnerSearchTool(BaseTool):
@@ -248,63 +182,8 @@ class PartnerSearchTool(BaseTool):
         )
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.partners.config.paths import get_partner_sessions_dir
-        from deeptutor.services.partners.interaction import get_partner_turn_context
-        from deeptutor.services.partners.sessions import PartnerSessionStore
-
-        query = str(kwargs.get("query") or "").strip()
-        if not query:
-            return ToolResult(content="Error: query is required.", success=False)
-        try:
-            limit = int(kwargs.get("limit") or 30)
-        except (TypeError, ValueError):
-            limit = 30
-        limit = max(1, min(limit, 100))
-
-        partner_id = _resolve_partner_id()
-        if partner_id is None:
-            return ToolResult(
-                content="Error: partner_search is only available inside a partner.",
-                success=False,
-            )
-
-        turn = get_partner_turn_context()
-        store = (
-            turn.store
-            if turn is not None and turn.partner_id == partner_id
-            else PartnerSessionStore(get_partner_sessions_dir(partner_id))
-        )
-        needle = query.lower()
-        # (timestamp, formatted_line) — collected across all sessions, then
-        # sorted most-recent-first and truncated to ``limit``.
-        matches: list[tuple[str, str]] = []
-        for summary in store.list_sessions():
-            key = str(summary.get("session_key") or "")
-            title = str(summary.get("title") or "") or "(untitled)"
-            for record in store.messages(key, limit=10000):
-                role = str(record.get("role") or "")
-                if role == "tool":
-                    continue
-                content = str(record.get("content") or "")
-                if needle not in content.lower():
-                    continue
-                ts = str(record.get("timestamp") or "")
-                snippet = _snippet_around(content, needle)
-                matches.append((ts, f"[{title} · {role} · {ts[:19]}] {snippet}"))
-                if len(matches) >= _MAX_SCAN_MATCHES:
-                    break
-            if len(matches) >= _MAX_SCAN_MATCHES:
-                break
-
-        if not matches:
-            return ToolResult(
-                content=f"No past messages matched {query!r}.",
-                metadata={"query": query, "count": 0},
-            )
-        matches.sort(key=lambda m: m[0], reverse=True)
-        lines = [line for _, line in matches[:limit]]
-        text = "\n".join(lines)
-        return ToolResult(content=text, metadata={"query": query, "count": len(lines)})
+        # mastery-only: deeptutor.services.partners.sessions was removed
+        return None
 
 
 __all__ = [

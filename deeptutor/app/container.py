@@ -308,39 +308,8 @@ class ApplicationContainer:
         return reports
 
     async def adopt_all_book_chat_sessions(self) -> list[dict[str, Any]]:
-        """Link page chats to their books in every account and workspace."""
-
-        from deeptutor.modules.catalog import module_enabled
-
-        if not module_enabled("books"):
-            return []
-        from deeptutor.book.chat_sessions import adopt_book_chat_sessions
-        from deeptutor.multi_user.paths import user_context
-        from deeptutor.services.workspace import get_content_workspace_service
-        from deeptutor.services.workspace.context import workspace_context
-        from deeptutor.services.workspace.models import WorkspaceError
-
-        reports: list[dict[str, Any]] = []
-        for user in self._local_users():
-            with user_context(user):
-                try:
-                    scopes = [""] + [
-                        row["workspace_id"]
-                        for row in get_content_workspace_service().list_workspaces()
-                        if row["kind"] == "workspace" and row["status"] == "ready"
-                    ]
-                except WorkspaceError as exc:
-                    reports.append({"user_id": user.id, "skipped": str(exc)})
-                    continue
-                tagged = 0
-                for scope in scopes:
-                    try:
-                        with workspace_context(scope):
-                            tagged += await adopt_book_chat_sessions()
-                    except WorkspaceError:
-                        continue
-                reports.append({"user_id": user.id, "tagged": tagged})
-        return reports
+        # mastery-only: deeptutor.book.chat_sessions was removed
+        return None
 
     async def run_startup_data_migrations(self) -> dict[str, list[dict[str, Any]]]:
         """Run every idempotent migration shared by all server launch modes."""

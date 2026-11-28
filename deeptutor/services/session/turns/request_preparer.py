@@ -307,18 +307,8 @@ class TurnRequestPreparer:
             )
             if not timed_media_id:
                 raise RuntimeError("The legacy Watching video is unavailable.")
-            try:
-                from deeptutor.video_learning.reading_migration import WatchingToReadingMigration
-
-                migrated = await WatchingToReadingMigration().migrate(
-                    timed_media_id,
-                    session_id=str(session.get("id") or ""),
-                    session_title=str(session.get("title") or "Imported video conversation"),
-                )
-            except Exception as exc:
-                raise RuntimeError(
-                    "The legacy Watching video could not be opened in Reading."
-                ) from exc
+            # mastery-only: dead deeptutor.video_learning.reading_migration branch removed
+            pass
             preferences = {
                 **preferences,
                 "capability": "chat",
@@ -409,20 +399,8 @@ class TurnRequestPreparer:
             payload.get("reading_material_revision")
         )
         reading_catalog = None
-        if workspace_mode == WORKSPACE_MODE_READING and reading_workspace_id:
-            from deeptutor.reading import ReadingCatalogStore
-
-            reading_catalog = ReadingCatalogStore()
-            reading_workspace = reading_catalog.get_workspace(reading_workspace_id)
-            if reading_workspace is None:
-                raise RuntimeError("The reading workspace is unavailable.")
-            reading_material_id = reading_material_id or str(
-                reading_workspace.active_material_id or ""
-            )
-            if reading_material_id and reading_material_id not in {
-                tab.material.material_id for tab in reading_workspace.tabs
-            }:
-                raise RuntimeError("The active material is not part of this reading workspace.")
+        # mastery-only: dead deeptutor.reading branch removed
+        pass
         # The workspace and saved session can still contain a material whose
         # learner assignment has since been revoked. Authorize the resolved
         # material, including a default chosen from the workspace, before

@@ -1120,18 +1120,7 @@ class KnowledgeBaseManager:
         db_path: str,
         knowledge_bases: dict[str, Any],
     ) -> str | None:
-        """Name of the MarginNote library already using this store, if any."""
-        from deeptutor.capabilities.marginnote4.store import resolve_db_path
-
-        def _store(kb_name: str, entry: dict) -> Path:
-            return resolve_db_path(kb_name, metadata=entry).expanduser().resolve()
-
-        wanted = _store(name, {"db_path": db_path})
-        for other_name, other in knowledge_bases.items():
-            if not isinstance(other, dict) or other.get("type") != MARGINNOTE4_KB_TYPE:
-                continue
-            if _store(other_name, other) == wanted:
-                return other_name
+        # mastery-only: deeptutor.capabilities.marginnote4.store was removed
         return None
 
     def register_ima_kb(
@@ -1898,25 +1887,8 @@ class KnowledgeBaseManager:
         return True
 
     def _delete_marginnote4_store(self, name: str, entry: dict) -> None:
-        """Remove a MarginNote library's SQLite store, best-effort.
-
-        A failure here must not strand the config entry: leaving the KB in the
-        list is worse than an orphan file, exactly as for the index directory
-        above.
-        """
-        from deeptutor.capabilities.marginnote4.store import resolve_db_path
-
-        try:
-            db_path = resolve_db_path(name, metadata=entry)
-            db_path.unlink(missing_ok=True)
-            # SQLite's WAL companions, when the last connection left them.
-            for suffix in ("-wal", "-shm"):
-                db_path.with_name(db_path.name + suffix).unlink(missing_ok=True)
-        except Exception as exc:  # noqa: BLE001 - orphan file beats a stuck entry
-            logger.warning(
-                f"Could not remove the MarginNote store for KB '{name}': {exc}. "
-                "Continuing; the config entry is still cleaned up."
-            )
+        # mastery-only: deeptutor.capabilities.marginnote4.store was removed
+        return None
 
     def clean_rag_storage(self, name: str | None = None, backup: bool = True) -> bool:
         """

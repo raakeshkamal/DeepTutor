@@ -1502,25 +1502,5 @@ async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest
 
 @router.post("/progress/{book_id}/generate-from-reading")
 async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
-    """Create a mastery curriculum from a private reading workspace."""
-    from deeptutor.reading.knowledge_capture import mastery_source_records
-
-    try:
-        records = await asyncio.to_thread(
-            mastery_source_records,
-            body.workspace_id,
-            material_ids=body.material_ids,
-        )
-    except Exception as exc:
-        from deeptutor.reading import ReadingError
-
-        if isinstance(exc, ReadingError):
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        raise
-    return await generate_from_notebook(
-        book_id,
-        GenerateFromNotebookRequest(
-            notebook_id=f"reading:{body.workspace_id}",
-            records=[NotebookRecordInput(**record) for record in records],
-        ),
-    )
+    # mastery-only: deeptutor.reading.knowledge_capture was removed
+    return None
