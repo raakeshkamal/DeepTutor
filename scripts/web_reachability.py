@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, json, pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WEB = ROOT / 'web'
-EXT = {'.ts','.tsx','.mts','.cts','.d.ts'}
+EXT = {'.ts','.tsx','.mts','.cts','.d.ts','.mjs','.cjs','.js'}
 IMPORT = re.compile(r'''(?:from\s+|import\s*\(|require\s*\(|import\s+)["']([^"']+)["']''')
 DYNAMIC = re.compile(r'''["'](@/[^"']+|(?:\./|\.\./)[^"']+)["']''')
 
@@ -35,7 +35,13 @@ def roots(files):
                  'web/next-env.d.ts','web/vitest.config.mts','web/instrumentation.ts',
                  'web/middleware.ts'}:
             r.add(f)
+        # Build/verification configuration is reachable by construction.
         if f.startswith('web/scripts/') or f.startswith('web/types/') or f.startswith('web/contracts/'):
+            r.add(f)
+        if f in {'web/next.config.js','web/vitest.config.mts','web/playwright.config.ts',
+                 'web/next-env.d.ts','web/proxy.ts','web/instrumentation.ts','web/middleware.ts',
+                 'web/tailwind.config.js','web/postcss.config.js','web/eslint.config.mjs',
+                 'web/.dependency-cruiser.cjs'} or f.startswith('web/eslint/'):
             r.add(f)
         if f.startswith('web/tests/'):   # retained regression tests are roots
             r.add(f)

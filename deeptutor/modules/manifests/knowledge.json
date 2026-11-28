@@ -46,18 +46,7 @@
   "navigation": [
     "/knowledge-bases"
   ],
-  "services": [
-    {
-      "id": "github_sync",
-      "start": "deeptutor.knowledge.module_service:start_github_sync",
-      "stop": "deeptutor.knowledge.module_service:stop_github_sync"
-    },
-    {
-      "id": "web_source_sync",
-      "start": "deeptutor.knowledge.module_service:start_web_source_sync",
-      "stop": "deeptutor.knowledge.module_service:stop_web_source_sync"
-    }
-  ],
+  "services": [],
   "requirements": [
     "pageindex>=0.2.10,<0.3.0",
     "llama-index>=0.14.12",

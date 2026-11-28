@@ -307,3 +307,263 @@ Tests: 3,574 collected at round start (supplied) → 651 collected after Stage 2
 * Fallback policy in `scripts/litellm/config.yaml` and `proxy_hooks.py` was never changed: `deeptutor-chat` (OpenCode Go HungerG Free) primary, OpenRouter Muse Ember paid fallback only on explicit allowance exhaustion, Cohere Embed 5 Fast direct through OpenRouter.
 * No push, no PR. All work is local on `cleanup/mastery-only`.
 
+## Round 3 — string-declared reference integrity
+
+`scripts/check_references.py` walks all six manifests (dependencies, paths,
+capability/loop/tool class paths, config models, route references, command
+registers, service lifecycle hooks, navigation, http_paths, requirements,
+executables) plus every `importlib.import_module("…")` string, `__main__`
+modules and the settings-key registry. 124 references checked, **0 missing**
+after the hook fix. Wired into `tests/modules/test_manifest_references.py` and
+`verify_round2.sh` (full and quick modes).
+
+| # | kind | source | reference | status |
+|---|---|---|---|---|
+| 1 | `manifest-path` | `deeptutor/modules/manifests/core.json` | `deeptutor/knowledge/manifest.py` | OK |
+| 2 | `manifest-path` | `deeptutor/modules/manifests/core.json` | `deeptutor/knowledge/kb_types.py` | OK |
+| 3 | `tools.class_path` | `deeptutor/modules/manifests/core.json` | `deeptutor.tools.builtin:ReadSourceTool` | OK |
+| 4 | `tools.class_path` | `deeptutor/modules/manifests/core.json` | `deeptutor.tools.builtin:AskUserTool` | OK |
+| 5 | `requirement` | `deeptutor/modules/manifests/core.json` | `PyYAML>=6.0` | OK |
+| 6 | `requirement` | `deeptutor/modules/manifests/core.json` | `jinja2>=3.1.0` | OK |
+| 7 | `requirement` | `deeptutor/modules/manifests/core.json` | `openai>=1.30.0` | OK |
+| 8 | `requirement` | `deeptutor/modules/manifests/core.json` | `tiktoken>=0.5.0` | OK |
+| 9 | `requirement` | `deeptutor/modules/manifests/core.json` | `aiohttp>=3.9.4` | OK |
+| 10 | `requirement` | `deeptutor/modules/manifests/core.json` | `httpx>=0.27.0` | OK |
+| 11 | `requirement` | `deeptutor/modules/manifests/core.json` | `requests>=2.32.2` | OK |
+| 12 | `requirement` | `deeptutor/modules/manifests/core.json` | `ddgs>=9.9.1` | OK |
+| 13 | `requirement` | `deeptutor/modules/manifests/core.json` | `nest_asyncio>=1.5.8` | OK |
+| 14 | `requirement` | `deeptutor/modules/manifests/core.json` | `tenacity>=8.0.0` | OK |
+| 15 | `requirement` | `deeptutor/modules/manifests/core.json` | `pydantic>=2.0.0` | OK |
+| 16 | `requirement` | `deeptutor/modules/manifests/core.json` | `pydantic-settings>=2.0.0` | OK |
+| 17 | `requirement` | `deeptutor/modules/manifests/core.json` | `packaging>=24.2` | OK |
+| 18 | `requirement` | `deeptutor/modules/manifests/core.json` | `jsonschema>=4.20.0,<5.0.0` | OK |
+| 19 | `requirement` | `deeptutor/modules/manifests/core.json` | `aiosqlite>=0.19.0` | OK |
+| 20 | `requirement` | `deeptutor/modules/manifests/core.json` | `typer>=0.9.0` | OK |
+| 21 | `requirement` | `deeptutor/modules/manifests/core.json` | `rich>=13.0.0` | OK |
+| 22 | `requirement` | `deeptutor/modules/manifests/core.json` | `markdown-it-py>=3.0.0,<5.0.0` | OK |
+| 23 | `requirement` | `deeptutor/modules/manifests/core.json` | `prompt_toolkit>=3.0.36` | OK |
+| 24 | `requirement` | `deeptutor/modules/manifests/core.json` | `pyte>=0.8.1` | OK |
+| 25 | `requirement` | `deeptutor/modules/manifests/core.json` | `mcp>=1.30.0,<2.0.0` | OK |
+| 26 | `requirement` | `deeptutor/modules/manifests/core.json` | `tzdata>=2024.1` | OK |
+| 27 | `requirement` | `deeptutor/modules/manifests/core.json` | `loguru>=0.7.3,<1.0.0` | OK |
+| 28 | `requirement` | `deeptutor/modules/manifests/core.json` | `json-repair>=0.57.0,<1.0.0` | OK |
+| 29 | `requirement` | `deeptutor/modules/manifests/core.json` | `psutil>=5.9.0,<8.0.0` | OK |
+| 30 | `requirement` | `deeptutor/modules/manifests/core.json` | `python-docx>=1.1.0` | OK |
+| 31 | `requirement` | `deeptutor/modules/manifests/core.json` | `openpyxl>=3.1.0` | OK |
+| 32 | `module-dependency` | `deeptutor/modules/manifests/knowledge.json` | `parsing` | OK |
+| 33 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor/services/rag` | OK |
+| 34 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor/services/embedding` | OK |
+| 35 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor_cli/kb.py` | OK |
+| 36 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor/api/routers/knowledge.py` | OK |
+| 37 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor/knowledge` | OK |
+| 38 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor/services/config/knowledge_base_config.py` | OK |
+| 39 | `manifest-path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor/tools/rag_tool.py` | OK |
+| 40 | `tools.class_path` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor.tools.builtin:RAGTool` | OK |
+| 41 | `route.reference` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor.api.routers.knowledge:router` | OK |
+| 42 | `command.register` | `deeptutor/modules/manifests/knowledge.json` | `deeptutor_cli.kb:register` | OK |
+| 43 | `navigation` | `deeptutor/modules/manifests/knowledge.json` | `/knowledge-bases` | OK |
+| 44 | `http_paths` | `deeptutor/modules/manifests/knowledge.json` | `/api/settings/workspace/knowledge-bases` | OK |
+| 45 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `pageindex>=0.2.10,<0.3.0` | OK |
+| 46 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `llama-index>=0.14.12` | OK |
+| 47 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `bm25s>=0.3.14,<0.4.0` | OK |
+| 48 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `llama-index-retrievers-bm25>=0.7.1,<0.8.0; python_version < '3.14'` | OK |
+| 49 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `llama-index-vector-stores-faiss>=0.4.0,<1.0.0` | OK |
+| 50 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `faiss-cpu>=1.8.0,<2.0.0; python_version < '3.14'` | OK |
+| 51 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `faiss-cpu>=1.12.0,<2.0.0; python_version >= '3.14'` | OK |
+| 52 | `requirement` | `deeptutor/modules/manifests/knowledge.json` | `numpy>=1.24.0,<3.0.0` | OK |
+| 53 | `module-dependency` | `deeptutor/modules/manifests/mastery.json` | `knowledge` | OK |
+| 54 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/capabilities/mastery` | OK |
+| 55 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/learning` | OK |
+| 56 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/api/routers/mastery_path.py` | OK |
+| 57 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/tools/mastery_nav.py` | OK |
+| 58 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/tools/mastery_tool.py` | OK |
+| 59 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/services/mastery_hints.py` | OK |
+| 60 | `capabilities.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.capability:MasteryPathCapability` | OK |
+| 61 | `capabilities.config_model` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.runtime.request_contracts:MasteryPathRequestConfig` | OK |
+| 62 | `loops.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.loop:MasteryLoopCapability` | OK |
+| 63 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryStatusTool` | OK |
+| 64 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryPrepareLessonTool` | OK |
+| 65 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryQuizTool` | OK |
+| 66 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryNoteExplainedTool` | OK |
+| 67 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryGradeTool` | OK |
+| 68 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasterySkipQuestionTool` | OK |
+| 69 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryRepairQuestionTool` | OK |
+| 70 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryDeferObjectiveTool` | OK |
+| 71 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryAssessTool` | OK |
+| 72 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryModeTool` | OK |
+| 73 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryProfileTool` | OK |
+| 74 | `route.reference` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.api.routers.mastery_path:router` | OK |
+| 75 | `route.reference` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.api.routers.mastery_path:ws_router` | OK |
+| 76 | `navigation` | `deeptutor/modules/manifests/mastery.json` | `/mastery` | OK |
+| 77 | `navigation` | `deeptutor/modules/manifests/mastery.json` | `/learning/mastery` | OK |
+| 78 | `manifest-path` | `deeptutor/modules/manifests/parsing.json` | `deeptutor/services/parsing` | OK |
+| 79 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `PyMuPDF>=1.26.0` | OK |
+| 80 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `Pillow>=10.0.0` | OK |
+| 81 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `python-docx>=1.1.0` | OK |
+| 82 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `openpyxl>=3.1.0` | OK |
+| 83 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `python-pptx>=1.0.0` | OK |
+| 84 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `pypdf>=4.0.0` | OK |
+| 85 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `pdfplumber>=0.11.0` | OK |
+| 86 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `reportlab>=4.0.0` | OK |
+| 87 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `defusedxml>=0.7.1` | OK |
+| 88 | `requirement` | `deeptutor/modules/manifests/parsing.json` | `pywin32; sys_platform == 'win32'` | OK |
+| 89 | `requirement` | `deeptutor/modules/manifests/providers.json` | `anthropic>=0.30.0` | OK |
+| 90 | `requirement` | `deeptutor/modules/manifests/providers.json` | `dashscope>=1.14.0` | OK |
+| 91 | `manifest-path` | `deeptutor/modules/manifests/server.json` | `deeptutor/api` | OK |
+| 92 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.auth:router` | OK |
+| 93 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.capabilities:router` | OK |
+| 94 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.sessions:router` | OK |
+| 95 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.settings:public_router` | OK |
+| 96 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.settings:router` | OK |
+| 97 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.system:router` | OK |
+| 98 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.unified_ws:router` | OK |
+| 99 | `route.reference` | `deeptutor/modules/manifests/server.json` | `deeptutor.api.routers.mastery_compat:router` | OK |
+| 100 | `requirement` | `deeptutor/modules/manifests/server.json` | `fastapi>=0.100.0` | OK |
+| 101 | `requirement` | `deeptutor/modules/manifests/server.json` | `uvicorn[standard]>=0.24.0` | OK |
+| 102 | `requirement` | `deeptutor/modules/manifests/server.json` | `websockets>=12.0` | OK |
+| 103 | `requirement` | `deeptutor/modules/manifests/server.json` | `python-multipart>=0.0.6` | OK |
+| 104 | `requirement` | `deeptutor/modules/manifests/server.json` | `bcrypt>=4.0.0` | OK |
+| 105 | `requirement` | `deeptutor/modules/manifests/server.json` | `python-jose[cryptography]>=3.3.0` | OK |
+| 106 | `requirement` | `deeptutor/modules/manifests/server.json` | `pocketbase>=0.12.0` | OK |
+| 107 | `requirement` | `deeptutor/modules/manifests/server.json` | `redis>=5.0.0,<7.0.0` | OK |
+| 108 | `importlib.import_module` | `deeptutor/agents/question/__init__.py` | `deeptutor.agents.question.agents.followup_agent` | OK |
+| 109 | `importlib.import_module` | `deeptutor/agents/question/__init__.py` | `deeptutor.agents.question.coordinator` | OK |
+| 110 | `importlib.import_module` | `deeptutor/agents/question/__init__.py` | `deeptutor.agents.question.pipeline` | OK |
+| 111 | `importlib.import_module` | `deeptutor/agents/question/agents/__init__.py` | `deeptutor.agents.question.agents.followup_agent` | OK |
+| 112 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.config` | OK |
+| 113 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.embedding` | OK |
+| 114 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.llm` | OK |
+| 115 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.prompt` | OK |
+| 116 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.rag` | OK |
+| 117 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.search` | OK |
+| 118 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.session` | OK |
+| 119 | `importlib.import_module` | `deeptutor/services/__init__.py` | `deeptutor.services.setup` | OK |
+| 120 | `importlib.import_module` | `deeptutor/services/llm/__init__.py` | `deeptutor.services.llm.cloud_provider` | OK |
+| 121 | `importlib.import_module` | `deeptutor/services/llm/__init__.py` | `deeptutor.services.llm.local_provider` | OK |
+| 122 | `__main__` | `deeptutor/__main__.py` | `deeptutor/__main__.py` | OK |
+| 123 | `__main__` | `deeptutor_cli/__main__.py` | `deeptutor_cli/__main__.py` | OK |
+| 124 | `settings-spec` | `deeptutor/services/config/settings_spec.py` | `SETTINGS_SPEC` | OK |
+
+Before the fix: 129 references, 5 MISSING (the four hooks plus
+`deeptutor/textbook_struct`). After: 124 references, 0 MISSING.
+
+## Round 3 — corrected reachability (published BEFORE deletion)
+
+`scripts/reachability.py` was corrected: manifest string references
+(class paths, config models, route references, command registers, lifecycle
+hooks), `__main__` modules and script-only files are roots; `scripts/litellm/`
+is reachable because it is executed as a script, never imported (false positive
+in the import-only model). Manifest `paths` are packaging ownership prefixes,
+**not** runtime roots; `scripts/check_references.py` still asserts they exist.
+Module resolution is exact (longest existing prefix) instead of importing every
+submodule of a package, and only AST string literals count as dynamic refs.
+
+| Class | Files | Lines | Action |
+|---|---|---|---|
+| tracked Python | 887 | 241,374 | — |
+| reachable | 781 | 216,790 | keep |
+| possibly-orphan | 54 | — | keep (string refs / protected infra / scripts) |
+| **definitely-orphan** | **52** | **18,124** | delete, one bucket per commit |
+
+Definitely-orphan buckets: `deeptutor/learning` 27 / 11,882;
+`deeptutor/services` 23 / 6,008; `deeptutor/multi_user` 1 / 187;
+`deeptutor/tools` 1 / 47.
+
+This is deliberately smaller than the supplied 256 / 61,619 static measure:
+with manifest strings, `__main__`, script roots and exact module resolution,
+most of those files are genuinely reachable. Only definitely-orphan files are
+deletion candidates; possibly-orphan files are kept and listed with reasons.
+
+## Round 3 — final state
+
+### Shipped defect
+
+`knowledge.json` declared four lifecycle hooks (`start/stop_github_sync`,
+`start/stop_web_source_sync`) pointing at the deleted
+`deeptutor/knowledge/module_service.py`. The background leader loop raised
+`ModuleNotFoundError` every few seconds and the traceback reached a mastery
+answer on the Mac. Both services are removed features, so `services` is now
+empty; no guarded module was restored. `parsing.json` also named the deleted
+`deeptutor/textbook_struct` path; removed.
+
+### Reference-integrity check
+
+`scripts/check_references.py` walks all six manifests (dependencies, paths,
+capability/loop/tool class paths, config models, route references, command
+registers, lifecycle hooks, navigation, http_paths, requirements,
+executables), every `importlib.import_module()` string, dynamic
+`__getattr__` sibling imports, `__main__` modules and the settings-key
+registry. **130 references, 0 MISSING.** Wired into
+`tests/modules/test_manifest_references.py` and `verify_round2.sh` (full and
+quick). The full 130-row report is above.
+
+### Corrected analysis (final, published before deletion)
+
+`scripts/reachability.py` now treats manifest string references, exact-file
+manifest paths, `__main__` modules and script-only files as roots;
+`scripts/litellm/` is reachable because it is executed, never imported.
+Module resolution is exact (longest existing prefix), only AST string
+literals count as dynamic refs, and dynamic `__getattr__` siblings are
+followed. Each file is labelled reachable / possibly-orphan /
+definitely-orphan; a file with any inbound import edge is at most
+possibly-orphan. **870 Python files / 237,209 lines: 786 reachable,
+84 possibly-orphan (kept), 0 definitely-orphan.** Web: 513 files,
+512 reachable, 1 genuine orphan deleted; all build configuration
+(next.config, tailwind/postcss, eslint, dependency-cruiser, vitest,
+scripts/*) is classified as reachable and kept.
+
+### Deletions (one gated bucket per commit)
+
+| Bucket | Files | Lines | Kept |
+|---|---|---|---|
+| deeptutor/learning (early, later corrected) | 26 | 11,428 | 1 |
+| deeptutor/services | 10 | 2,083 | 11 |
+| deeptutor/multi_user | 1 | 187 | 0 |
+| deeptutor/services (residual) | 8 | 2,082 | 3 |
+| web/lib/brand-slugs.ts | 1 | 125 | — |
+
+**Deviation / correction:** the first learning bucket ran before the corrected
+analysis protected test files, so it deleted 26 `deeptutor/learning/tests/*`
+mastery regression tests and pytest fell from 631 to 44. Those are tests for
+retained code, not removed features; they were restored from the pre-bucket
+commit and the analysis now protects `tests/` and `deeptutor/learning/tests/`.
+Net Python deletion is therefore 19 files / 4,352 lines, not 45 / 15,780.
+This is far smaller than the supplied 256 / 61,619 static measure: with
+manifest strings, `__main__`, script roots, dynamic `__getattr__` and exact
+module resolution, almost all of those files are genuinely reachable.
+
+### Log gate
+
+`scripts/log_gate.py` fails on ERROR/CRITICAL lines, `Traceback`, and
+`ModuleNotFoundError`/`ImportError`/`AttributeError`. Its explicit allowlist
+contains exactly two documented WARNING-level patterns
+(`Failed to initialize LLM client at startup`, `Context-window guard:`).
+Three regression tests cover a repeating background error, benign warnings and
+a minimum observation window (`--window-marker`). Wired into the full and
+quick harness modes.
+
+### Verification results
+
+| Gate | Result |
+|---|---|
+| clean dependency install + `uv pip check` | OK |
+| reference integrity | 130 refs, 0 MISSING |
+| API health endpoints | 200 |
+| real HTTP proxy tests (fake upstreams) | 9/9 |
+| pytest (API stopped, isolated home) | **636 passed** |
+| web typecheck / build | 0 / 0 |
+| web vitest / node tests | 99 / 88 |
+| mastery + login pages | 200 / 200 |
+| WebSocket mastery turn | `done=completed`, 1 `rag` tool call/result, no web tool |
+| log gate (harness) | 0 violations |
+| five-minute log window | see final report |
+
+### Remaining work
+
+Live provider, real Rust corpus, `deeptutor doctor --online`, the
+`2230398e9221724a` index signature and the 558-chunk KB were verified by the
+user on the Mac, not on this VPS. The exact goal URL still shows
+"This learning map could not be found" locally because the Mac
+`mastery.sqlite3` rows are absent. No push, no PR; all work local on
+`cleanup/mastery-only`.
+

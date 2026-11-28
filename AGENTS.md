@@ -56,6 +56,9 @@ LiteLLM 1.101.0 proxy on `127.0.0.1:4000`, fake OpenAI upstream on
 runs a real WebSocket mastery turn with `rag` retrieval from a fixture KB.
 Run pytest with the API stopped and a separate runtime home (the runtime lease
 is exclusive, and a fixture KB skews KB-manager docstore-read assertions).
+The backend log must stay free of ERROR/CRITICAL lines: dead lifecycle hooks in
+a manifest once repeated a ModuleNotFoundError every few seconds while every
+other gate passed.
 
 ## Repeatable analyses
 
@@ -64,6 +67,15 @@ is exclusive, and a fixture KB skews KB-manager docstore-read assertions).
   `--check`.
 - `scripts/web_reachability.py` — reachable vs orphan TypeScript files from the
   mastery routes, auth, layout and retained web tests.
+- `scripts/check_references.py` — resolves every string-declared reference in
+  the six manifests (lifecycle hooks, class paths, config models, routes,
+  commands, manifest paths, dynamic `__getattr__` siblings, importlib strings).
+  Wired into pytest and `verify_round2.sh`; a new cleanup cannot delete a file
+  a manifest names.
+- `scripts/log_gate.py` — fails on ERROR/CRITICAL lines, tracebacks and import
+  exceptions in the backend log. Its allowlist names exactly two WARNING-level
+  patterns and is documented in the script. Run it after a mastery turn and for
+  the final five-minute window.
 - `scripts/litellm/tests/` — proxy policy and real HTTP proxy tests with fake
   upstreams. The fallback policy is unchanged: `deeptutor-chat` (OpenCode Go
   HungerG Free) is primary, OpenRouter Muse Ember is the paid fallback only
