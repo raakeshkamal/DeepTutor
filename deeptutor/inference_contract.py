@@ -99,8 +99,9 @@ class RequestSpec(_Strict):
 
 class DecisionSpec(_Strict):
     model: str
-    accept_threshold: float = Field(ge=0)
-    min_confidence: float = Field(default=0.5, ge=0, le=1)
+    # One number decides: the probability that the source pages state the fact
+    # the quiz answer key claims. No rubric and no second confidence gate.
+    accept_probability: float = Field(default=0.65, gt=0, le=1)
     timeout_seconds: float = Field(default=20.0, gt=0)
     settings_filename: str
     max_source_pages: int = Field(default=6, ge=1)

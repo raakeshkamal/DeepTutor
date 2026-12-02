@@ -2356,9 +2356,7 @@ async def test_quiz_refuses_a_restatement_of_a_correctly_answered_question(path_
     async def support(*args, **kwargs):
         return SupportVerdict(
             accepted=True,
-            score=3.0,
-            confidence=0.9,
-            provenance="adapted",
+            probability=0.9,
             reason="The source supports the question.",
         )
 

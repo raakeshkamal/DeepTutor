@@ -1,6 +1,13 @@
 # Replace the quiz source guard with a decision model
 
-Status: plan only. No code changed.
+Status: superseded. The five-level `score` rubric plus the `min_confidence`
+gate shipped and then refused answers whose score had already passed: a five
+level rubric spreads probability, so the top level rarely clears 0.5. It is
+replaced by one `noul` question with a single `accept_probability`. See
+`docs-for-dev/LLM_INTERFACE_CONTRACT.md` and `deeptutor/learning/source_support.py`.
+The plan below is kept as history.
+
+Original status: plan only. No code changed.
 
 ## The problem
 

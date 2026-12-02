@@ -109,8 +109,10 @@ request:
 
 decision:
   model: openrouter/google/gemini-decision-1
-  accept_threshold: 2.0
-  min_confidence: 0.5
+  # One number, one rule: the probability that the source pages state the fact
+  # the quiz answer key claims. Replaces a five-level rubric plus a separate
+  # confidence gate, which refused answers whose score had already passed.
+  accept_probability: 0.65
   timeout_seconds: 20.0
   settings_filename: source_support.json
   max_source_pages: 6

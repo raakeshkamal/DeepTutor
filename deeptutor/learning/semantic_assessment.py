@@ -412,7 +412,6 @@ async def bind_questions(store, progress, questions, config=None):
         by_id[question_id].source_evidence["assessment_contract"] = {
             "fingerprint": fingerprint(question_contract(by_id[question_id])),
             "citations": [{"index": source["index"]} for source in item["sources"]],
-            "provenance": verdicts[question_id].provenance,
         }
 
 

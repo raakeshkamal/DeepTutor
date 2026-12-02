@@ -1,13 +1,18 @@
-"""Judge quiz source support with one decision-model request.
+"""Judge quiz source support with one decision-model question.
 
 The old guard asked a chat model to copy source quotes, then checked each quote
-word for word. This module replaces both steps with one score question to a
-decision model. The learning engine still owns the answer key, the evidence
-checks, and the question fingerprint. The decision model only returns a score.
+word for word. This module replaces both steps with one yes/no probability
+question to a decision model. The learning engine still owns the answer key,
+the evidence checks, and the question fingerprint. The decision model only
+answers whether the pages state the fact the key claims.
+
+One question, one number, one threshold. There is no rubric, no expected
+value, and no second confidence gate: an indifferent answer cannot slip
+through on a mid-scale average.
 
 Every failure refuses the quiz. A refusal, a missing answer, an unexpected
-answer type, an unrenderable page, a transport error, or a low confidence all
-produce ``SupportVerdict(accepted=False)``.
+answer type, an unrenderable page, or a transport error all produce
+``SupportVerdict(accepted=False)``.
 """
 
 from __future__ import annotations
@@ -24,52 +29,48 @@ from deeptutor.inference_contract import get_inference_port
 # Every default is declared in inference.yaml. A missing runtime settings file
 # still works, because the contract is the seed.
 _DECISION = get_inference_port().contract.decision
-SUPPORT_ACCEPT_THRESHOLD = _DECISION.accept_threshold
+SUPPORT_ACCEPT_PROBABILITY = _DECISION.accept_probability
 SETTINGS_FILENAME = _DECISION.settings_filename
 MAX_SOURCE_PAGES = _DECISION.max_source_pages
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "decision_model": _DECISION.model,
-    "accept_threshold": _DECISION.accept_threshold,
-    "min_confidence": _DECISION.min_confidence,
+    "accept_probability": _DECISION.accept_probability,
     "timeout_seconds": _DECISION.timeout_seconds,
 }
 
-_SCORE_INSTRUCTIONS = (
-    "The state holds a quiz question, its answer key, and the source pages it was drawn from. "
-    "Decide how well the source pages support this exact question together with this exact "
-    "answer key. Judge meaning, not wording. A question that asks the learner to answer in "
-    "their own words is supported when the source states the underlying fact the key encodes. "
-    "Do not reward a claim that appears only in the question text."
+_SUPPORT_INSTRUCTIONS = (
+    "The state holds a quiz question, its private answer key, and the source pages the "
+    "question was drawn from. Decide whether the source pages state the underlying fact "
+    "that the answer key claims. Judge meaning, not wording: a key that fairly restates "
+    "the pages is supported. A question that asks the learner to answer in their own words "
+    "is supported when the pages state the fact the key encodes. Do not count a claim that "
+    "appears only in the question text. Answer true only when the pages support both the "
+    "question and this exact key."
 )
-_SCORE_CRITERIA = [
-    "Contradicted, or about a different topic than the pages.",
-    "The pages touch on the topic but state neither the asked fact nor the key.",
-    "The pages state the asked fact, but not at the depth or wording the key needs.",
-    "The pages state the asked fact and the key is a fair restatement of them.",
-    "The pages state the asked fact and the key matches them closely.",
-]
-_PROVENANCE_INSTRUCTIONS = "How does the answer key relate to the source pages?"
-_PROVENANCE_CRITERIA = {
-    "original": "The key is close to the source wording.",
-    "adapted": "The key is a fair restatement, not the source wording.",
+_SUPPORT_CRITERIA = {
+    "true": (
+        "The pages state the fact the question asks about and the private answer key is a "
+        "fair restatement of that fact."
+    ),
+    "false": (
+        "The pages contradict the key, never state the asked fact, or state it only inside "
+        "the question text rather than in the source material."
+    ),
 }
 
 
 @dataclass(frozen=True)
 class SourceSupportSettings:
     decision_model: str
-    accept_threshold: float
-    min_confidence: float
+    accept_probability: float
     timeout_seconds: float
 
 
 @dataclass(frozen=True)
 class SupportVerdict:
     accepted: bool
-    score: float
-    confidence: float
-    provenance: str
+    probability: float
     reason: str
 
 
@@ -77,8 +78,7 @@ def default_settings() -> SourceSupportSettings:
     """The seeded settings, used when the settings file is absent or broken."""
     return SourceSupportSettings(
         decision_model=str(DEFAULT_SETTINGS["decision_model"]),
-        accept_threshold=float(DEFAULT_SETTINGS["accept_threshold"]),
-        min_confidence=float(DEFAULT_SETTINGS["min_confidence"]),
+        accept_probability=float(DEFAULT_SETTINGS["accept_probability"]),
         timeout_seconds=float(DEFAULT_SETTINGS["timeout_seconds"]),
     )
 
@@ -112,8 +112,7 @@ def load_source_support_settings(project_root: Path | None = None) -> SourceSupp
     model = str(raw.get("decision_model") or "").strip() or base.decision_model
     return SourceSupportSettings(
         decision_model=model,
-        accept_threshold=_number("accept_threshold", 0.0, 4.0, base.accept_threshold),
-        min_confidence=_number("min_confidence", 0.0, 1.0, base.min_confidence),
+        accept_probability=_number("accept_probability", 0.0, 1.0, base.accept_probability),
         timeout_seconds=_number("timeout_seconds", 1.0, 120.0, base.timeout_seconds),
     )
 
@@ -226,18 +225,13 @@ def build_state(
 
 
 def decision_questions() -> dict[str, dict[str, Any]]:
-    """Both facets of one quiz go in one request."""
+    """One yes/no probability question for one quiz."""
     return {
-        "key_supported": {
-            "type": "score",
-            "instructions": _SCORE_INSTRUCTIONS,
-            "criteria": list(_SCORE_CRITERIA),
-        },
-        "provenance": {
-            "type": "choice",
-            "instructions": _PROVENANCE_INSTRUCTIONS,
-            "criteria": dict(_PROVENANCE_CRITERIA),
-        },
+        "supported": {
+            "type": "noul",
+            "instructions": _SUPPORT_INSTRUCTIONS,
+            "criteria": dict(_SUPPORT_CRITERIA),
+        }
     }
 
 
@@ -264,6 +258,13 @@ def build_batch_state(
             f"ACCEPTED EQUIVALENT TERMS {index}\n"
             + ", ".join(str(value) for value in accepted)
         )
+        option_bodies = _option_bodies(question)
+        if option_bodies:
+            state.append(
+                option_bodies.replace(
+                    "ANSWER OPTIONS (private)", f"ANSWER OPTIONS {index} (private)"
+                )
+            )
     for index, (page, url) in enumerate(zip(pages, image_urls), 1):
         ref = page.get("ref") or {}
         state.append(f"SOURCE PAGE {index} of {len(pages)} - {_page_label(ref)}")
@@ -273,23 +274,16 @@ def build_batch_state(
 
 
 def batch_decision_questions(count: int) -> dict[str, dict[str, Any]]:
-    """One score question and one provenance question per quiz question."""
+    """One yes/no probability question per quiz question."""
     out: dict[str, dict[str, Any]] = {}
     for index in range(count):
-        out[f"key_supported_{index}"] = {
-            "type": "score",
+        out[f"supported_{index}"] = {
+            "type": "noul",
             "instructions": (
-                f"Decide for quiz question {index + 1} of {count}, using its own answer key "
-                "and the source pages in the state. " + _SCORE_INSTRUCTIONS
+                f"Answer for quiz question {index + 1} of {count}, using its own private "
+                "answer key and the source pages in the state. " + _SUPPORT_INSTRUCTIONS
             ),
-            "criteria": list(_SCORE_CRITERIA),
-        }
-        out[f"provenance_{index}"] = {
-            "type": "choice",
-            "instructions": (
-                f"For quiz question {index + 1} of {count}: " + _PROVENANCE_INSTRUCTIONS
-            ),
-            "criteria": dict(_PROVENANCE_CRITERIA),
+            "criteria": dict(_SUPPORT_CRITERIA),
         }
     return out
 
@@ -314,14 +308,8 @@ async def _call_decision_model(
     )
 
 
-def _refused(reason: str, score: float = 0.0, confidence: float = 0.0) -> SupportVerdict:
-    return SupportVerdict(
-        accepted=False,
-        score=score,
-        confidence=confidence,
-        provenance="adapted",
-        reason=reason,
-    )
+def _refused(reason: str, probability: float = 0.0) -> SupportVerdict:
+    return SupportVerdict(accepted=False, probability=probability, reason=reason)
 
 
 def _field(answer: Any, name: str, default: Any = None) -> Any:
@@ -348,48 +336,44 @@ def _answers(response: Any) -> dict[str, Any]:
 
 def _verdict_for(
     answers: dict[str, Any],
-    score_key: str,
-    provenance_key: str,
+    key: str,
     settings: SourceSupportSettings,
 ) -> SupportVerdict:
-    """Refuse closed on every shape the provider can return."""
-    score_answer = answers.get(score_key)
-    if score_answer is None:
+    """Refuse closed on every shape the provider can return.
+
+    The ``noul`` answer is the probability that the pages state the fact the
+    private key claims. Acceptance is that one number against one threshold.
+    """
+    answer = answers.get(key)
+    if answer is None:
         return _refused("The decision model did not answer the support question.")
-    if _field(score_answer, "type") != "score":
+    if _field(answer, "type") != "noul":
         return _refused("The decision model refused the support question.")
-    score = _number(_field(score_answer, "score"))
-    if score is None:
-        return _refused("The decision model returned no support score.")
-    confidence = _number(_field(score_answer, "confidence"), 0.0)
-    confidence = 0.0 if confidence is None else confidence
-    if confidence < settings.min_confidence:
+    probability = _number(_field(answer, "probability"))
+    if probability is None:
+        # Providers differ on the field name for this one number.
+        probability = _number(_field(answer, "noul"))
+    if probability is None:
+        return _refused("The decision model returned no support probability.")
+    if probability < settings.accept_probability:
+        # Name both numbers. A refusal with no figures is unreadable in a log.
         return _refused(
-            "The decision model answer is below the confidence floor.", score, confidence
+            "The source pages do not state the fact this question and answer key "
+            f"claim ({probability:.2f} below the {settings.accept_probability:.2f} bar).",
+            probability,
         )
-    if score < settings.accept_threshold:
-        return _refused(
-            "The selected source does not support this exact question and answer key.",
-            score,
-            confidence,
-        )
-    provenance_answer = answers.get(provenance_key)
-    original = (
-        provenance_answer is not None
-        and _field(provenance_answer, "type") == "choice"
-        and _field(provenance_answer, "choice") == "original"
-    )
     return SupportVerdict(
         accepted=True,
-        score=score,
-        confidence=confidence,
-        provenance="original" if original else "adapted",
-        reason=f"Support score {score:.2f} meets the {settings.accept_threshold:.2f} bar.",
+        probability=probability,
+        reason=(
+            f"Support probability {probability:.2f} meets the "
+            f"{settings.accept_probability:.2f} bar."
+        ),
     )
 
 
 def _verdict(response: Any, settings: SourceSupportSettings) -> SupportVerdict:
-    return _verdict_for(_answers(response), "key_supported", "provenance", settings)
+    return _verdict_for(_answers(response), "supported", settings)
 
 
 async def judge_source_support(
@@ -471,8 +455,6 @@ async def judge_source_support_batch(
         return {q["question_id"]: _refused(reason) for q in questions}
     answers = _answers(response)
     return {
-        question["question_id"]: _verdict_for(
-            answers, f"key_supported_{index}", f"provenance_{index}", active
-        )
+        question["question_id"]: _verdict_for(answers, f"supported_{index}", active)
         for index, question in enumerate(questions)
     }
