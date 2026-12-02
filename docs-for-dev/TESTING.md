@@ -30,7 +30,10 @@ python -m ruff check .
 python -m ruff format --check .
 lint-imports
 python scripts/check_architecture.py
-python scripts/sync_module_requirements.py --check
+uv lock --check
+uv export --frozen --no-dev --no-emit-project --no-hashes -o /tmp/deeptutor-full.txt
+diff -u <(tail -n +3 requirements/full.txt) <(tail -n +3 /tmp/deeptutor-full.txt)
+uv run --frozen pytest tests/modules/test_dependency_declarations.py
 python scripts/check_repo_hygiene.py
 ```
 

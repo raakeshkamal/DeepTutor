@@ -316,10 +316,7 @@ Use **Python 3.11–3.14** and **Node.js 22 LTS** to match CI and Docker.
 ```bash
 git clone --branch dev https://github.com/HKUDS/DeepTutor.git
 cd DeepTutor
-python3 -m venv .venv && source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements/full.txt
-python -m pip install -e . --no-deps
+uv sync --frozen
 ( cd web && npm ci --legacy-peer-deps )
 deeptutor init
 deeptutor start --dev
@@ -822,11 +819,10 @@ Copilot-specific Responses compatibility is applied at dispatch without rewritin
 <details>
 <summary><b>CLI-only distribution</b></summary>
 
-The core wheel supplies CLI and SDK; `deeptutor-cli` is a compatibility metapackage. Source exposes all checked-in modules, so install their Python dependencies and skip frontend setup for CLI use:
+The core wheel supplies CLI and SDK; `deeptutor-cli` is a compatibility metapackage. Source exposes all checked-in modules, so install their locked Python dependencies and skip frontend setup for CLI use:
 
 ```bash
-python -m pip install -r requirements/full.txt
-python -m pip install -e . --no-deps
+uv sync --frozen --no-dev
 ```
 
 For a minimal installation, use the core wheel. Optional distributions contribute tools, capabilities, API routes, background services, and navigation. Modules share one Python environment and must match the core version. `deeptutor[full]` selects the common app modules at installation; individual features can still be removed later.

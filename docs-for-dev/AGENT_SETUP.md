@@ -36,14 +36,8 @@ For a new full-app installation of current `dev` (macOS/Linux example):
 ```bash
 git clone --branch dev https://github.com/HKUDS/DeepTutor.git
 cd DeepTutor
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements/full.txt
-python -m pip install -e . --no-deps
-cd web
-npm ci --legacy-peer-deps
-cd ..
+uv sync --frozen
+( cd web && npm ci --legacy-peer-deps )
 ```
 
 Use Python **3.11–3.14** and **Node.js 22 LTS** for this flow. Check the actual

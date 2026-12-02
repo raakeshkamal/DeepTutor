@@ -97,15 +97,15 @@ This seam depends on that version. Re-run policy tests before upgrading LiteLLM.
 Run the manager with the checkout environment:
 
 ```sh
-uv run --no-project --python .venv/bin/python python scripts/litellm/manage.py start
-uv run --no-project --python .venv/bin/python python scripts/litellm/manage.py status
-uv run --no-project --python .venv/bin/python python scripts/litellm/manage.py stop
+uv run --frozen python scripts/litellm/manage.py start
+uv run --frozen python scripts/litellm/manage.py status
+uv run --frozen python scripts/litellm/manage.py stop
 ```
 
 After live proxy checks succeed, configure the catalog explicitly:
 
 ```sh
-DEEPTUTOR_HOME="$HOME/deeptutor" uv run --no-project --python .venv/bin/python python scripts/litellm/configure.py --apply
+DEEPTUTOR_HOME="$HOME/deeptutor" uv run --frozen python scripts/litellm/configure.py --apply
 ```
 
 This creates a private rollback snapshot before changing the catalog.

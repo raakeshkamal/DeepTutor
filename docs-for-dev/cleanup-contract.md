@@ -567,3 +567,22 @@ user on the Mac, not on this VPS. The exact goal URL still shows
 `mastery.sqlite3` rows are absent. No push, no PR; all work local on
 `cleanup/mastery-only`.
 
+## pydantic-rework amendment: uv owns installation
+
+On `pydantic-rework`, `pyproject.toml` declares the complete runtime graph and
+the `dev` group. `uv.lock` pins it. Use `uv sync --frozen` and
+`uv run --frozen <command>` instead of installing `requirements/full.txt` by
+hand. The file remains as a compatibility export, generated with:
+
+```sh
+uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements/full.txt
+```
+
+The six manifests keep their module-scoped `requirements` lists for readiness
+checks only. `tests/modules/test_dependency_declarations.py` requires their
+union to equal `project.dependencies`. CI checks the lock and the export.
+
+Migration verification on the Mac: `uv sync --frozen`, `uv pip check`, six
+ready modules, fourteen registered tools, 129 references with zero missing,
+and 638 passed tests. The live stack was stopped for pytest.
+

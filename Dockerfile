@@ -94,11 +94,14 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
 # Add Rust to PATH
 ENV PATH="/root/.cargo/bin:${PATH}"
 
-# Copy requirements and install Python dependencies
-COPY requirements/ ./requirements/
-COPY requirements.txt ./
-RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+# Install the exact graph from uv.lock. requirements/full.txt remains a
+# compatibility artifact, but Docker resolves it from the lock itself.
+COPY pyproject.toml uv.lock README.md ./
+COPY deeptutor/__version__.py ./deeptutor/__version__.py
+RUN pip install --no-cache-dir "uv>=0.11.29,<0.12.0" && \
+    uv export --frozen --no-dev --no-emit-project --no-hashes \
+      --output-file /tmp/deeptutor-requirements.txt && \
+    uv pip install --system --requirement /tmp/deeptutor-requirements.txt
 
 # ============================================
 # Stage 3: Production Image
@@ -183,7 +186,7 @@ COPY --from=frontend-builder /app/web/public/ ./web/public/
 COPY deeptutor/ ./deeptutor/
 COPY deeptutor_cli/ ./deeptutor_cli/
 COPY scripts/ ./scripts/
-COPY pyproject.toml build_metadata.py ./
+COPY pyproject.toml uv.lock ./
 COPY requirements/ ./requirements/
 COPY requirements.txt ./
 

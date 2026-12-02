@@ -1,2 +1,2 @@
-# Source/Docker full profile. Generated module groups own dependency versions.
+# Compatibility entry point. The locked uv export owns the pinned graph.
 -r requirements/full.txt

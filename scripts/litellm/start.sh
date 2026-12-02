@@ -14,7 +14,7 @@ export DEEPTUTOR_HOME="$DT_HOME" DEEPTUTOR_CHAT_ENGINE=python NEXT_TELEMETRY_DIS
 cd "$SOURCE"
 
 listener() { lsof -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -1 || true; }
-proxy() { uv run --no-project --python "$VENV/bin/python" python "$PROXY" "$1"; }
+proxy() { uv run --frozen python "$PROXY" "$1"; }
 fork_backend() {
   local pid
   pid=$(listener "$API_PORT")

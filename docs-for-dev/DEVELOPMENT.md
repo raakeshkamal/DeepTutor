@@ -5,21 +5,32 @@
 ## Prepare a source environment
 
 Follow [Agent setup](AGENT_SETUP.md) for Python 3.11–3.14, Node.js 22 LTS,
-provider configuration and readiness. A source checkout exposes all modules;
-install its external dependencies before the editable core:
+provider configuration and readiness. A source checkout exposes all modules.
+Install uv 0.11.29 or a later 0.11 release, then sync the locked project:
 
 ```bash
-python -m pip install -r requirements/full.txt
-python -m pip install -e . --no-deps
-python scripts/install_extras.py dev
-cd web
-npm ci --legacy-peer-deps
-cd ..
+uv sync --frozen
+( cd web && npm ci --legacy-peer-deps )
 ```
 
-Use `scripts/install_extras.py` for optional source dependencies. Installing
-feature wheels over an editable checkout can obscure source ownership; use a
-separate environment for [wheel lifecycle testing](MODULES.md#validation).
+`pyproject.toml` declares the complete runtime graph and the `dev` dependency
+group. `uv.lock` pins that graph. Use `uv run --frozen <command>` for project
+commands. `uv sync` creates `.venv` and installs the project in editable mode.
+
+Add or upgrade dependencies with `uv add` and `uv remove`. Update the owning
+module manifest's `requirements` list in the same change. That list remains
+the module-scoped readiness check used by `deeptutor module list`.
+`tests/modules/test_dependency_declarations.py` rejects drift between the two.
+
+Regenerate the legacy requirements export after changing the lock:
+
+```bash
+uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements/full.txt
+```
+
+Commit `pyproject.toml`, `uv.lock`, the affected manifest, and the export
+together. Installing feature wheels over an editable checkout can obscure
+source ownership; use a separate environment for wheel lifecycle testing.
 System executables such as FFmpeg and LaTeX remain separate prerequisites for
 the features that need them.
 
