@@ -304,7 +304,7 @@ Tests: 3,574 collected at round start (supplied) → 651 collected after Stage 2
 * Gates 4/5 of the original plan (`deeptutor kb info`, `kb search`) are verified only against the fixture KB, not the Mac corpus.
 * The exact goal URL renders the mastery route shell (HTTP 200) but shows "This learning map could not be found" because the Mac `mastery.sqlite3` topic/session rows are absent; a fixture topic renders the full page.
 * Headless browser render is no longer available after pruning Playwright; page verification is HTTP-level.
-* Fallback policy in `scripts/litellm/config.yaml` and `proxy_hooks.py` was never changed: `deeptutor-chat` (OpenCode Go HungerG Free) primary, OpenRouter Muse Ember paid fallback only on explicit allowance exhaustion, Cohere Embed 5 Fast direct through OpenRouter.
+* Fallback policy reversed on request. `scripts/litellm/config.yaml` now names `deeptutor-chat` (OpenRouter Muse Ember) as the paid primary and `deeptutor-go` (OpenCode Go Hy4) as the free fallback. `proxy_hooks.is_provider_failure` authorizes that fallback on any provider-side failure and refuses it for a request-side rejection. Background routes (`deeptutor-go`, `deeptutor-worker`) have no fallback. Cohere Embed 5 Fast stays direct through OpenRouter.
 * No push, no PR. All work is local on `cleanup/mastery-only`.
 
 ## Round 3 — string-declared reference integrity

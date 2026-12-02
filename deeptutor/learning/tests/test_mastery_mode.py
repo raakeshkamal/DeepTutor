@@ -148,7 +148,7 @@ async def test_a_study_mode_conversation_cannot_replace_the_agreed_outline(path_
     # …and the agreed outline is untouched.
     status = json.loads(
         (
-            await MasteryStatusTool().execute(_mastery_path_id=path_id, _mastery_session_mode=STUDY)
+            await MasteryStatusTool().execute(_mastery_path_id=path_id, _mastery_session_mode=STUDY, full_map=True)
         ).content
     )
     assert [m["name"] for m in status["map"]["modules"]] == ["前向过程"]
@@ -344,6 +344,7 @@ async def test_status_names_the_goal_it_is_standing_in(path_id):
     status = json.loads(
         (
             await MasteryStatusTool().execute(
+                full_map=True,
                 _mastery_path_id=path_id, _mastery_session_mode=OUTLINE
             )
         ).content
@@ -368,6 +369,7 @@ async def test_a_freshly_created_goal_is_never_reported_as_belonging_nowhere(pat
     message = json.loads(
         (
             await MasteryStatusTool().execute(
+                full_map=True,
                 _mastery_path_id=path_id, _mastery_session_mode=OUTLINE
             )
         ).content
@@ -388,7 +390,7 @@ async def test_a_scratch_conversation_still_offers_the_goals_built_elsewhere(pat
     await _build("other_b")
 
     message = json.loads(
-        (await MasteryStatusTool().execute(_mastery_path_id="scratch_session")).content
+        (await MasteryStatusTool().execute(_mastery_path_id="scratch_session", full_map=True)).content
     )["message"]
     assert "not on a built path" in message
     assert "mastery_switch" in message
@@ -403,7 +405,7 @@ async def test_a_built_goal_reports_its_identity_too(path_id):
 
     status = json.loads(
         (
-            await MasteryStatusTool().execute(_mastery_path_id=path_id, _mastery_session_mode=STUDY)
+            await MasteryStatusTool().execute(_mastery_path_id=path_id, _mastery_session_mode=STUDY, full_map=True)
         ).content
     )
     assert status["status"] == "active"

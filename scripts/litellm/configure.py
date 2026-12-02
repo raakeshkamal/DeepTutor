@@ -10,16 +10,18 @@ from pathlib import Path
 import shutil
 
 # Display names only; the `deeptutor-chat` alias and every selection ID stay put.
-CHAT_PROFILE_NAME = "OpenCode Go Hy4 (via LiteLLM)"
-CHAT_MODEL_NAME = "Hy4 (Go; OpenRouter on quota exhaustion)"
+CHAT_PROFILE_NAME = "OpenRouter Muse Ember (via LiteLLM)"
+CHAT_MODEL_NAME = "Muse Ember (OpenRouter; Go on provider failure)"
+TASK_PROFILE_NAME = "OpenCode Go Hy4 (via LiteLLM)"
 TASK_MODEL_NAME = "Hy4 (Go)"
-# Hy4 reads text and images, so DeepTutor keeps offering attachments.
+TASK_MODEL_ROUTE = "deeptutor-go"
+# Ember reads text and images, so DeepTutor keeps offering attachments.
 CHAT_VISION = True
 CHAT_CONTEXT_WINDOW = 1_048_576
 
 
 def _move_background_jobs_to_go(out: dict) -> None:
-    """Background jobs share the Go route; their selection IDs stay put."""
+    """Background jobs use the free Go route; their selection IDs stay put."""
     task = out["services"].get("task")
     if not task or not task.get("active_profile_id"):
         return
@@ -27,12 +29,12 @@ def _move_background_jobs_to_go(out: dict) -> None:
     if profile is None or profile.get("connection_id") != "conn-litellm":
         return
     model = next((m for m in profile.get("models", []) if m["id"] == task.get("active_model_id")), None)
-    # Rename only the Go route or the earlier Muse pin; leave a foreign choice alone.
-    if model is None or model.get("model") not in {"deeptutor-chat", "deeptutor-openrouter"}:
+    # Rename only a previous chat pin; leave a foreign choice alone.
+    if model is None or model.get("model") not in {"deeptutor-chat", "deeptutor-openrouter", TASK_MODEL_ROUTE}:
         return
-    profile["name"] = CHAT_PROFILE_NAME
+    profile["name"] = TASK_PROFILE_NAME
     model.update(
-        name=TASK_MODEL_NAME, model="deeptutor-chat",
+        name=TASK_MODEL_NAME, model=TASK_MODEL_ROUTE,
         context_window=CHAT_CONTEXT_WINDOW, reasoning_effort="max",
     )
     model.setdefault("capabilities", {})["vision"] = CHAT_VISION
@@ -46,7 +48,7 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
     main = next(p for p in profiles if p["id"] == service["active_profile_id"])
     model = next(m for m in main["models"] if m["id"] == service["active_model_id"])
     if model["model"] == "deeptutor-chat":
-        # Upgrade existing installs to the Hy4 limits and capabilities.
+        # Upgrade existing installs to the Ember limits and capabilities.
         model.setdefault("capabilities", {})["vision"] = CHAT_VISION
         # Re-running after a model swap refreshes the visible label and limits.
         main["name"] = CHAT_PROFILE_NAME
@@ -86,7 +88,7 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
         task_profile = deepcopy(main)
         task_profile["id"] = "task-profile-litellm-go"
         task_model = deepcopy(next(m for m in main["models"] if m["id"] == service["active_model_id"]))
-        task_model.update(id="task-model-litellm-go", name=TASK_MODEL_NAME)
+        task_model.update(id="task-model-litellm-go", name=TASK_MODEL_NAME, model=TASK_MODEL_ROUTE)
         task_profile["models"] = [task_model]
         task.update(
             active_profile_id=task_profile["id"],
@@ -107,7 +109,7 @@ def main() -> None:
     key = (home / "litellm/proxy.key").read_text().strip()
     out = proxy_catalog(catalog, key)
     if not args.apply:
-        print("Dry run: chat and background jobs use Go; embeddings are unchanged.")
+        print("Dry run: chat uses the paid Ember primary with a free Go fallback; background jobs and embeddings are unchanged.")
         return
     from deeptutor.services.config.model_catalog import ModelCatalogService
 

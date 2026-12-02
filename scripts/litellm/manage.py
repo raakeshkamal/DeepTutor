@@ -20,7 +20,7 @@ PID_FILE = ROOT / "proxy.pid"
 KEY_FILE = ROOT / "proxy.key"
 SERVER = Path(__file__).with_name("serve.py").resolve()
 PYTHON = Path.home() / ".local/share/uv/tools/litellm/bin/python"
-MODELS = {"deeptutor-chat", "deeptutor-openrouter", "deeptutor-embeddings"}
+MODELS = {"deeptutor-chat", "deeptutor-go", "deeptutor-worker", "deeptutor-openrouter", "deeptutor-embeddings"}
 
 
 def managed_pid() -> int | None:

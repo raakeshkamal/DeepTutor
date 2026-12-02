@@ -492,13 +492,20 @@ export function ReviewCardsPopup({
   popup,
   onOpen,
   onMute,
+  offset = 20,
 }: {
   popup: Popup;
   onOpen: () => void;
   onMute: () => void;
+  /** Distance from the bottom of the viewport. The composer sits there, and
+   *  the notice must clear it rather than cover the send button. */
+  offset?: number;
 }) {
   return (
-    <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 shadow-lg">
+    <div
+      className="fixed right-5 z-50 max-w-[calc(100vw-2.5rem)] rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 shadow-lg"
+      style={{ bottom: offset }}
+    >
       <p className="text-[13px] text-[var(--foreground)]">
         {popup.count} waiting
         {popup.oldestDueAt ? ` · oldest due ${dateLabel(popup.oldestDueAt)}` : ""}

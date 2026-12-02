@@ -51,15 +51,20 @@ export function usePageBarOffers(name: SlotName) {
 export function PageBarSlot({
   name,
   className,
+  active = true,
   children,
 }: {
   name: SlotName
   /** Wrapper for the in-place rendering; none means no wrapper. */
   className?: string
+  /** `false` keeps the children in place even though the bar would take
+   *  them: a page that hands the bar more than it can show one row of
+   *  keeps the whole group in its own header instead. */
+  active?: boolean
   children: ReactNode
 }) {
   const target = useContext(PageChromeContext)?.slots[name] ?? null
-  if (target) return createPortal(children, target)
+  if (active && target) return createPortal(children, target)
   if (!className) return <>{children}</>
   return (
     <div data-page-actions={name === 'actions' || undefined} className={className}>

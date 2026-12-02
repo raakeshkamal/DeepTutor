@@ -5,19 +5,20 @@ It does not run an OpenCode agent or replace mastery behavior.
 
 ## Routing
 
-- `deeptutor-chat` calls Go's `hy4` through its OpenAI-compatible endpoint.
+- `deeptutor-chat` calls OpenRouter's `meta/muse-ember`. This is the paid primary.
+- Every chat turn bills OpenRouter at the rate on that account.
+- One free fallback calls Go's `hy4` through its OpenAI-compatible endpoint.
 - `hy4` is Tencent's Hy4, served on the Go subscription.
-- Each call draws on the Go allowance. The plan bills no per-request charge.
-- One paid fallback calls OpenRouter's `meta/muse-ember` after an explicit Go allowance rejection.
-- Authentication errors, temporary rate limits, timeouts, and server errors do not authorize paid fallback.
-- A model the subscription stops serving is a not-found error, so it also does not authorize paid fallback.
-- An OpenRouter failure ends the chain. There is no third model.
+- Each fallback call draws on the Go allowance. The plan bills no per-request charge.
+- Rate limits, timeouts, dropped connections, and server errors all authorize the free fallback.
+- A request the primary rejects as malformed, unauthenticated, forbidden, or absent does not fall back. The same request would fail again.
+- A Go failure ends the chain. There is no third model.
 - `deeptutor-openrouter` still supports explicit OpenRouter calls.
-- Background task jobs, including the mastery memory refresh, use `deeptutor-chat`.
-- They share the Go allowance with chat and follow the same single paid fallback.
+- Background task jobs, including the mastery memory refresh, use `deeptutor-go`.
+- They never reach the paid primary, and they have no fallback of their own.
 - `deeptutor-embeddings` is available and tested, but the active embedding profile remains direct.
 
-Keep OpenCode Console's **Extra Usage** disabled if exhausted Go requests must reach the OpenRouter fallback.
+Keep OpenCode Console's **Extra Usage** disabled if an exhausted Go allowance must fail the request instead of spending Console credit.
 Otherwise OpenCode can spend its own Console credit before returning an allowance error.
 Go usage shares the same allowance as other clients using that subscription.
 OpenCode documents coding-agent traffic requirements. A proxy does not change those requirements.
@@ -49,6 +50,8 @@ Keeping the active embedding profile unchanged preserves every existing index id
 Do not switch it to the proxy alias without a separate, verified metadata migration.
 
 The former main models were `xiaomi/mimo-v2.6-pro`, then `openai/gpt-6.1-terra`, followed by Muse Ember, then Go's `glm-5.3`, then Go's `deepseek-v4.1-flash`, then Go's `hungerg-free`.
+After that the router ran Go's `hungerg-free` and `hy4` as primary, with Muse Ember as the paid fallback.
+The order is now reversed: Muse Ember is primary and Go's `hy4` is the free fallback.
 A spare `z-ai/glm-5.3-flash` was removed before the fork migration.
 Terra used a 1,050,000-token context. A saved snapshot records `xhigh` effort.
 These are historical settings, not additional fallback routes.
@@ -129,17 +132,18 @@ uv run --no-project --python "$HOME/.local/share/uv/tools/litellm/bin/python" py
 ```
 
 After a restart, ask DeepTutor for one live turn through its own API.
-It proves the session header, the alias resolution, and the Go billing path together.
+It proves the session header, the alias resolution, and the paid billing path together.
 
 ```sh
 curl -sS --max-time 120 -X POST http://127.0.0.1:8001/api/system/test/llm -H 'Content-Type: application/json' -d '{}'
 tail -1 "$HOME/deeptutor/litellm/usage.jsonl"
 ```
 
-The usage line must show the upstream model name and `"billing_source": "go"`.
-A successful call also draws on the Go allowance, so keep the probe count low.
+The usage line must show `meta/muse-ember` and a non-zero `cost`.
+A fallback turn records `openai/hy4` with `"billing_source": "go"`.
+Every probe now spends OpenRouter credit, so keep the probe count low.
 
-Live checks must verify streaming, tool calls, Go billing, OpenRouter reasoning, and existing knowledge retrieval.
+Live checks must verify streaming, tool calls, OpenRouter reasoning, free-fallback billing, and existing knowledge retrieval.
 Never exhaust real allowance merely to test fallback. Use the local stub tests instead.
 
 ## Rollback

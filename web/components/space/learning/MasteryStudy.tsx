@@ -35,6 +35,7 @@ import {
   useChatStateAdapter,
 } from "@/features/chat/ChatStateAdapter";
 import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
+import { useDevice } from "@/hooks/useDevice";
 import { useMasteryOpening } from "@/hooks/useMasteryOpening";
 import { useMasteryStudySession } from "@/hooks/useMasteryStudySession";
 import { useMeasuredHeight } from "@/hooks/useMeasuredHeight";
@@ -533,7 +534,12 @@ export function MasteryStudy({
     (content: string) => copyText(content),
     [],
   );
-  const locationInBar = usePageBarOffers("instance");
+  // The bar holds the location and three control groups (review cards, mode,
+  // panel + progress). From `lg` down that is more than one row of a 52px
+  // bar, and the actions then stack into a column, so the session keeps its
+  // own header row, which has the width for all of them.
+  const { isDesktop } = useDevice();
+  const locationInBar = usePageBarOffers("instance") && isDesktop;
 
   if (!topic && !topicError) {
     return (
@@ -603,7 +609,7 @@ export function MasteryStudy({
             </Tooltip>
 
             <div className="ml-1.5 flex min-w-0 flex-1 items-baseline gap-2">
-              <h1 className="shrink-0 truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--foreground)]">
+              <h1 className="min-w-0 truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--foreground)]">
                 {displayName}
               </h1>
               <span
@@ -625,7 +631,7 @@ export function MasteryStudy({
             tools the tutor may use, so it is the answer to "why can't it just
             fix that for me" — and that question can only be asked by someone
             who can see the other two exist. */}
-        <PageBarSlot name="actions" className="contents">
+        <PageBarSlot name="actions" className="contents" active={locationInBar}>
         <ReviewCardsButton
           pile={review.pile}
           disabled={state.isStreaming || sessionLoading}
@@ -919,6 +925,7 @@ export function MasteryStudy({
       {review.popup ? (
         <ReviewCardsPopup
           popup={review.popup}
+          offset={composerHeight + 20}
           onOpen={review.openDrawer}
           onMute={() => review.closePopup(true)}
         />

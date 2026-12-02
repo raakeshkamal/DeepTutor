@@ -17,7 +17,10 @@ import unittest
 os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import litellm
-from proxy_hooks import QuotaOnlyRouter
+from proxy_hooks import (
+    GoFallbackRouter,
+    is_provider_failure,
+)
 import yaml
 
 litellm.suppress_debug_info = True
@@ -55,6 +58,28 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class _UpstreamError(Exception):
+    def __init__(self, message: str, status_code: int | None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class PredicateTests(unittest.TestCase):
+    def test_transport_failure_without_a_status_authorizes_fallback(self):
+        error = _UpstreamError("OpenAIException - Connection error.", None)
+        self.assertTrue(is_provider_failure(error))
+
+    def test_provider_side_statuses_authorize_fallback(self):
+        for status in (408, 429, 500, 502, 503, 504):
+            with self.subTest(status=status):
+                self.assertTrue(is_provider_failure(_UpstreamError("upstream failure", status)))
+
+    def test_request_side_statuses_never_authorize_fallback(self):
+        for status in (400, 401, 403, 404, 405, 409, 413, 422):
+            with self.subTest(status=status):
+                self.assertFalse(is_provider_failure(_UpstreamError("rejected", status)))
+
+
 class PolicyTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.servers = []
@@ -65,10 +90,21 @@ class PolicyTests(unittest.IsolatedAsyncioTestCase):
             self.servers.append(server)
         self.primary, self.fallback = self.servers
         config = yaml.safe_load(Path(__file__).resolve().parents[1].joinpath("config.yaml").read_text())
-        models = deepcopy(config["model_list"][:2])
-        for model, server in zip(models, self.servers):
-            model["litellm_params"].update(api_base=f"http://127.0.0.1:{server.server_port}/v1", api_key="test-placeholder", timeout=5)
-        self.router = QuotaOnlyRouter(model_list=models, **{**config["router_settings"], "timeout": 5, "stream_timeout": 5})
+        # Select by name: deeptutor-worker sits between chat and the free
+        # fallback, so a positional slice wires the stub to the wrong model.
+        models = [
+            deepcopy(m) for m in config["model_list"]
+            if m["model_name"] in {"deeptutor-chat", "deeptutor-go"}
+        ]
+        server_for = {"deeptutor-chat": self.primary, "deeptutor-go": self.fallback}
+        for model in models:
+            server = server_for[model["model_name"]]
+            model["litellm_params"].update(
+                api_base=f"http://127.0.0.1:{server.server_port}/v1",
+                api_key="test-placeholder",
+                timeout=5,
+            )
+        self.router = GoFallbackRouter(model_list=models, **{**config["router_settings"], "timeout": 5, "stream_timeout": 5})
 
     async def asyncTearDown(self):
         self.router.reset()
@@ -82,34 +118,49 @@ class PolicyTests(unittest.IsolatedAsyncioTestCase):
             return "".join([c.choices[0].delta.content or "" async for c in response if c.choices])
         return response.choices[0].message.content
 
-    async def test_healthy_go_does_not_call_openrouter(self):
+    async def test_healthy_primary_never_calls_the_free_route(self):
         self.assertEqual(await self.call(), "ok")
         self.assertEqual(len(self.primary.calls), 1)
         self.assertEqual(len(self.fallback.calls), 0)
+        self.assertEqual(self.primary.calls[0]["model"], "meta/muse-ember")
+        self.assertEqual(self.primary.calls[0]["reasoning_effort"], "max")
 
-    async def test_explicit_quota_exhaustion_calls_openrouter_once(self):
-        self.primary.status, self.primary.message = 429, "Go usage limit exceeded: weekly allowance"
+    async def test_rate_limit_uses_the_free_route_once(self):
+        self.primary.status, self.primary.message = 429, "temporarily rate limited"
         self.assertEqual(await self.call(), "ok")
         self.assertEqual(len(self.primary.calls), 1)
         self.assertEqual(len(self.fallback.calls), 1)
-        self.assertEqual(self.fallback.calls[0]["model"], "meta/muse-ember")
-        self.assertEqual(self.fallback.calls[0]["reasoning_effort"], "max")
+        self.assertEqual(self.fallback.calls[0]["model"], "hy4")
 
-    async def test_streaming_quota_fallback(self):
-        self.primary.status, self.primary.message = 429, "Go monthly quota exhausted"
+    async def test_streaming_provider_failure_uses_the_free_route(self):
+        self.primary.status, self.primary.message = 429, "temporarily rate limited"
         self.assertEqual(await self.call(stream=True), "ok")
         self.assertEqual(len(self.fallback.calls), 1)
 
-    async def test_openrouter_failure_ends_the_chain(self):
-        self.primary.status, self.primary.message = 429, "Go allowance exhausted"
+    async def test_connection_drop_uses_the_free_route_once(self):
+        self.primary.status = 500
+        self.primary.message = "OpenAIException - Connection error."
+        self.assertEqual(await self.call(), "ok")
+        self.assertEqual(len(self.primary.calls), 1)
+        self.assertEqual(len(self.fallback.calls), 1)
+        self.assertEqual(self.fallback.calls[0]["model"], "hy4")
+
+    async def test_streaming_connection_drop_falls_back(self):
+        self.primary.status = 500
+        self.primary.message = "OpenAIException - Connection error."
+        self.assertEqual(await self.call(stream=True), "ok")
+        self.assertEqual(len(self.primary.calls), 1)
+
+    async def test_free_route_failure_ends_the_chain(self):
+        self.primary.status, self.primary.message = 500, "upstream failure"
         self.fallback.status, self.fallback.message = 500, "test upstream failure"
         with self.assertRaises(Exception):
             await self.call()
         self.assertEqual(len(self.primary.calls), 1)
         self.assertEqual(len(self.fallback.calls), 1)
 
-    async def test_other_go_errors_never_spend_openrouter_credit(self):
-        for status, message in [(401, "invalid credentials"), (403, "privacy restriction"), (500, "upstream failure"), (429, "temporary rate limit")]:
+    async def test_request_side_errors_never_leave_the_primary(self):
+        for status, message in [(400, "malformed request"), (401, "invalid credentials"), (403, "privacy restriction"), (404, "unknown model"), (422, "unprocessable entity")]:
             with self.subTest(status=status):
                 self.primary.status, self.primary.message = status, message
                 with self.assertRaises(Exception):

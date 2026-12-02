@@ -16,20 +16,28 @@ logger = logging.getLogger(__name__)
 # apply to these even when a test redirects api_base to a local stub.
 GO_MODEL_NAMES = frozenset({"hy4", "openai/hy4"})
 
-
-def is_go_allowance_exhausted(error: Exception) -> bool:
-    """Only an explicit Go usage-limit rejection authorizes paid fallback."""
-    if getattr(error, "status_code", None) not in {402, 403, 429}:
-        return False
-    message = str(error).lower()
-    return any(term in message for term in (
-        "allowance", "usage limit", "usage_limit", "quota", "monthly limit",
-        "weekly limit", "5-hour limit", "5 hour limit", "subscription limit",
-    ))
+# A request the paid primary rejected on its own terms fails the same way on
+# the free route, so these statuses never start a second attempt.
+_REQUEST_SIDE_STATUS = frozenset({400, 401, 403, 404, 405, 409, 413, 422})
 
 
-class QuotaOnlyRouter(litellm.Router):
-    """Keep LiteLLM's own routing, but restrict its one paid fallback.
+def is_provider_failure(error: Exception) -> bool:
+    """Any failure on the paid primary's own side authorizes the free fallback.
+
+    A missing status code means a transport-level failure, which is exactly
+    the case the fallback exists for. Rate limits, timeouts, server errors and
+    dropped connections all carry a status the free route can serve.
+    """
+    status = getattr(error, "status_code", None)
+    return status is None or status not in _REQUEST_SIDE_STATUS
+
+
+class GoFallbackRouter(litellm.Router):
+    """Keep LiteLLM's own routing, but spend nothing on the one fallback.
+
+    The paid model is primary, so the only fallback is the free Go route.
+    Nothing is billed when it runs, so any provider-side failure may use it.
+    A malformed or unauthenticated request would fail again, so it does not.
 
     This overrides a version-sensitive router seam. serve.py pins the version;
     tests exercise it with actual proxy requests, including streamed failures.
@@ -40,9 +48,11 @@ class QuotaOnlyRouter(litellm.Router):
         content_policy_fallbacks, model_group, args, kwargs,
         include_fallback_errors=False,
     ):
-        if model_group != "deeptutor-chat" or not is_go_allowance_exhausted(e):
+        if model_group != "deeptutor-chat":
             raise e
-        logger.warning("Go allowance exhausted; using paid OpenRouter for this request.")
+        if not is_provider_failure(e):
+            raise e
+        logger.warning("Paid primary failed; using the free Go route for this request.")
         return await super().async_function_with_fallbacks_common_utils(
             e, disable_fallbacks, fallbacks, context_window_fallbacks,
             content_policy_fallbacks, model_group, args, kwargs,
@@ -88,7 +98,7 @@ class ProxyObserver(CustomLogger):
         model_id = str((info.get("model_info") or {}).get("id") or "")
         if "opencode.ai" in base or model_id.startswith("deeptutor-go-"):
             route = "go"
-        elif "openrouter.ai" in base or model_id.startswith("deeptutor-openrouter-") or info.get("custom_llm_provider") == "openrouter":
+        elif "openrouter.ai" in base or model_id.startswith(("deeptutor-openrouter-", "deeptutor-chat-muse")) or info.get("custom_llm_provider") == "openrouter":
             route = "openrouter"
         else:
             return None

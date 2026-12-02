@@ -40,11 +40,11 @@ def main() -> None:
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
     os.environ.pop("DATABASE_URL", None)
     import litellm
-    from proxy_hooks import QuotaOnlyRouter
+    from proxy_hooks import GoFallbackRouter
 
     # Keep the standard proxy and its native streaming/embedding implementations.
-    # Only the final decision to spend on fallback is narrowed by this subclass.
-    litellm.Router = QuotaOnlyRouter
+    # Only the final decision to leave the paid primary is narrowed by this subclass.
+    litellm.Router = GoFallbackRouter
     config = os.environ.get("DEEPTUTOR_LITELLM_CONFIG", str(Path(__file__).with_name("config.yaml")))
     port = str(int(os.environ.get("DEEPTUTOR_LITELLM_PORT", "4000")))
     sys.argv = ["litellm", "--config", config, "--host", "127.0.0.1", "--port", port, "--num_workers", "1"]

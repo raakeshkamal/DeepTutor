@@ -516,7 +516,7 @@ async def test_repair_question_tool_voids_wrong_key_from_question_bank(
         path_id,
         [{"name": "Logic", "knowledge_points": [{"name": "Truth tables", "type": "memory"}]}],
     )
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
+    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
     kp_id = status["next"]["knowledge_point_id"]
     quiz = tool_payload(
         await MasteryQuizTool().execute(
@@ -597,7 +597,7 @@ async def test_defer_advances_route_without_marking_mastered(path_id):
             }
         ],
     )
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
+    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
     first_id = status["next"]["knowledge_point_id"]
     await MasteryQuizTool().execute(
         _mastery_path_id=path_id,
@@ -641,7 +641,7 @@ async def test_skip_question_stays_on_the_same_objective(path_id):
             }
         ],
     )
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
+    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
     first_id = status["next"]["knowledge_point_id"]
     await MasteryQuizTool().execute(
         _mastery_path_id=path_id,

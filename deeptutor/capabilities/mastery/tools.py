@@ -861,8 +861,9 @@ class MasteryStatusTool(BaseTool):
                 "when supplied; otherwise call this FIRST. Refresh after changing "
                 "the path, mode, outline, or progress when updated state is needed. "
                 "Never guess the next objective or reuse an earlier turn's snapshot. "
-                "The automatic working brief omits unrelated outline details; call this tool "
-                "for the full map before selecting another lesson or editing the outline."
+                "The default working brief omits unrelated outline details; pass "
+                "full_map=true for the whole outline before selecting another lesson "
+                "or editing the outline."
             ),
             parameters=[
                 ToolParameter(
@@ -870,7 +871,13 @@ class MasteryStatusTool(BaseTool):
                     type="boolean",
                     required=False,
                     description="Read all bounded path teaching notes only for explicit inspection/correction or obsolete-note cleanup. Default returns current objective notes only.",
-                )
+                ),
+                ToolParameter(
+                    name="full_map",
+                    type="boolean",
+                    required=False,
+                    description="Return the whole outline map. Use only when selecting another lesson or editing the outline. Default returns the compact working brief.",
+                ),
             ],
         )
 
@@ -881,6 +888,9 @@ class MasteryStatusTool(BaseTool):
         include_history = kwargs.get("include_teaching_history", False)
         if type(include_history) is not bool:
             return ToolResult(content="include_teaching_history must be a boolean.", success=False)
+        full_map = kwargs.get("full_map", False)
+        if type(full_map) is not bool:
+            return ToolResult(content="full_map must be a boolean.", success=False)
         service = _new_service()
         progress = _load_path(service, path_id)
         # Which goal this is, in the learner's own words. The tutor had no way
@@ -1005,7 +1015,15 @@ class MasteryStatusTool(BaseTool):
                     "Never grade an unanswered question or copy its answer key as a reply."
                 )
             payload["pending_interaction"] = pending_interaction
-        if kwargs.get("_working_brief"):
+        # The compact working brief is the default. The old full dump stays
+        # available behind one explicit flag for outline work.
+        if "full_map" in kwargs:
+            compact = not full_map
+        elif "_working_brief" in kwargs:
+            compact = bool(kwargs["_working_brief"])
+        else:
+            compact = True
+        if compact:
             payload = self._working_brief(payload, progress)
         return _json_result(payload, meta_key="mastery_status")
 
@@ -2426,7 +2444,10 @@ async def _ensure_assessment_packet(
     if _objective_packet_is_incomplete(service.store, progress, kp_id):
         # These sources already failed this objective; grade from knowledge.
         return None, False
-    from deeptutor.learning.lesson_evidence import LessonUnavailable, prepare_lesson
+    from deeptutor.capabilities.mastery.pydantic_runtime.lesson_agent import (
+        prepare_lesson,
+    )
+    from deeptutor.learning.lesson_evidence import LessonUnavailable
     from deeptutor.runtime.stream_bus import get_bus
     from deeptutor.services.llm.config import get_llm_config
 
@@ -4230,10 +4251,12 @@ class MasteryPrepareLessonTool(BaseTool):
         )
 
     async def execute(self, **kwargs: Any) -> ToolResult:
+        from deeptutor.capabilities.mastery.pydantic_runtime.lesson_agent import (
+            prepare_lesson,
+        )
         from deeptutor.learning.lesson_evidence import (
             LessonUnavailable,
             lesson_context,
-            prepare_lesson,
         )
         from deeptutor.services.llm.config import get_llm_config
 

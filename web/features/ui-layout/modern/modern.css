@@ -702,6 +702,13 @@ button.dt-record-toggle:focus-visible { outline: 2px solid var(--ring); outline-
 .dt-page-bar-meta:empty, .dt-page-bar-actions:empty { display: none; }
 .dt-page-bar-actions { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; margin-left: auto; }
 .dt-page-bar-actions > * { max-width: 100%; }
+/* A study session hands the bar three control groups (review cards, mode,
+   progress) beside a two-part crumb. Flex would rather shrink that group to
+   a column than shrink the crumb, so the three stack onto three lines and the
+   bar doubles in height. Keep the controls on one line and let the location
+   truncate instead; the session drops out of the bar below `lg` (see
+   MasteryStudy) where even one line does not fit. */
+body:has(.dt-study-head) .dt-page-bar-actions { flex-shrink: 0; }
 /* Whatever a page hands up reads as one toolbar: the same 30px row as the
    crumbs, no borders or shadows, muted text that fills on hover. The page's
    primary action keeps its weight through ink, not a blue slab — it takes

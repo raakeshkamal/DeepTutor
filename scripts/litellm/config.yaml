@@ -2,7 +2,28 @@
 model_list:
   - model_name: deeptutor-chat
     litellm_params:
-      # Tencent Hy4 on the Go endpoint.
+      # Muse Ember through OpenRouter. This is the paid primary.
+      # The pinned LiteLLM OpenRouter adapter rejects Ember reasoning_effort.
+      # Use the compatible endpoint explicitly, preserving its native max value.
+      model: openai/meta/muse-ember
+      api_base: https://openrouter.ai/api/v1
+      allowed_openai_params: [reasoning_effort]
+      api_key: os.environ/OPENROUTER_API_KEY
+      timeout: 600
+      max_retries: 0
+      reasoning_effort: max
+      extra_headers:
+        HTTP-Referer: https://github.com/HKUDS/DeepTutor
+        X-OpenRouter-Title: DeepTutor
+    model_info:
+      id: deeptutor-chat-muse
+      mode: chat
+      max_tokens: 1048576
+      max_input_tokens: 1048576
+      max_output_tokens: 131072
+  - model_name: deeptutor-go
+    litellm_params:
+      # Tencent Hy4 on the Go endpoint. This is the free fallback for chat.
       # Each call draws on the Go allowance; the plan bills no per-request charge.
       # It publishes the effort levels none and high, and accepts the others.
       # It returns its reasoning text, so DeepTutor shows the thinking stream.
@@ -77,7 +98,7 @@ router_settings:
   stream_timeout: 600
   disable_cooldowns: true
   fallbacks:
-    - deeptutor-chat: [deeptutor-openrouter]
+    - deeptutor-chat: [deeptutor-go]
   context_window_fallbacks: []
   content_policy_fallbacks: []
 

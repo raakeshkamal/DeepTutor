@@ -77,9 +77,11 @@ other gate passed.
   patterns and is documented in the script. Run it after a mastery turn and for
   the final five-minute window.
 - `scripts/litellm/tests/` — proxy policy and real HTTP proxy tests with fake
-  upstreams. The fallback policy is unchanged: `deeptutor-chat` (OpenCode Go
-  HungerG Free) is primary, OpenRouter Muse Ember is the paid fallback only
-  for explicit allowance exhaustion, Cohere Embed 5 Fast stays direct.
+  upstreams. `deeptutor-chat` is Muse Ember on OpenRouter, the paid primary.
+  `deeptutor-go` (OpenCode Go Hy4) is the free fallback. It serves any
+  provider-side failure, but not a request the primary rejected as malformed
+  or unauthenticated. Background jobs use `deeptutor-go` directly and never
+  reach the paid primary. Cohere Embed 5 Fast stays direct.
 
 ## Contract
 

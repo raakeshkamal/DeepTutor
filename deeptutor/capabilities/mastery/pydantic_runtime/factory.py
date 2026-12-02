@@ -21,7 +21,7 @@ from pydantic_ai_harness import DetectLoops
 from deeptutor.learning.semantic_assessment import Verdict
 
 
-AgentRole = Literal["tutor", "assessor", "card_writer"]
+AgentRole = Literal["tutor", "assessor", "card_writer", "lesson"]
 _PLACEHOLDER_SESSION = "__deeptutor_conversation__"
 _GATEWAY_URL = "http://127.0.0.1:4000/v1"
 
@@ -47,18 +47,19 @@ class GatewaySettings:
 class RunBudget:
     """The two independent limits for one agent run."""
 
-    usage_limits: UsageLimits
+    usage_limits: UsageLimits | None
     timeout: float
 
 
-# Request limits bound a run; ``timeout=`` is the wall clock. The limits must
-# leave room for a delegate: the assessor's requests are counted in the same
-# total as the tutor's when usage is shared, so a tight tutor limit aborts the
-# delegate and the learner sees "Not graded" with nothing wrong in the answer.
+# The wall clock is the only guard. Counting tool calls or model requests stops
+# a turn before it writes an answer: one preparation plus a few searches plus a
+# final reply already exceeds a small limit. Agents still get DetectLoops, so an
+# identical repeated tool call is caught without a numeric cap.
 _BUDGETS: dict[AgentRole, RunBudget] = {
-    "tutor": RunBudget(UsageLimits(request_limit=8, tool_calls_limit=8), 600.0),
-    "assessor": RunBudget(UsageLimits(request_limit=3, tool_calls_limit=3), 180.0),
-    "card_writer": RunBudget(UsageLimits(request_limit=4, tool_calls_limit=6), 180.0),
+    "tutor": RunBudget(None, 300.0),
+    "assessor": RunBudget(None, 180.0),
+    "card_writer": RunBudget(None, 180.0),
+    "lesson": RunBudget(None, 180.0),
 }
 
 
@@ -78,7 +79,7 @@ def resolved_session_header(session_id: str, *, owner_id: str = "", workspace_id
 
 
 class AgentFactory:
-    """Build tutor, assessor, and card-writer agents with one policy."""
+    """Build tutor, assessor, card-writer and lesson agents with one policy."""
 
     def __init__(
         self,
@@ -110,7 +111,11 @@ class AgentFactory:
 
         if model is None:
             gateway = self._gateway or GatewaySettings.from_runtime()
-            model_name = self._tutor_model if role in {"tutor", "assessor"} else self._worker_model
+            model_name = (
+                self._tutor_model
+                if role in {"tutor", "assessor", "lesson"}
+                else self._worker_model
+            )
             model = OpenAIChatModel(
                 model_name,
                 provider=OpenAIProvider(base_url=gateway.base_url, api_key=gateway.api_key),
@@ -131,6 +136,9 @@ class AgentFactory:
                 ),
             )
         budget = self.budget(role)
+        # The lesson agent selects sources, so it thinks at the same level as
+        # the tutor and assessor. Only the card writer stays on a short,
+        # unthinking structured pass.
         capabilities = [
             Thinking(effort=False if role == "card_writer" else "max"),
             DetectLoops(action="error"),

@@ -184,8 +184,8 @@ def openai_sdk_client_kwargs(
         if http_client is None:
             http_client = httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=10.0))
         http_client.event_hooks["request"].append(_set_conversation_session_header)
-        # The gateway owns retries and quota fallback. Do not repeat the
-        # whole paid fallback sequence in the SDK after the final failure.
+        # The gateway owns retries and its model fallback. Do not repeat the
+        # whole fallback sequence in the SDK after the final failure.
         kwargs.setdefault("max_retries", 0)
     if http_client is not None:
         kwargs["http_client"] = http_client

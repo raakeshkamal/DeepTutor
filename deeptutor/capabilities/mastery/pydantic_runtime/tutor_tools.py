@@ -50,6 +50,7 @@ class MasteryTools(AbstractToolset[None]):
         self.assessment_attempted = False
         self.calls = 0
         self.image_count = 0
+        self.tool_names: set[str] = set()
         self.sources: list[dict[str, Any]] = []
 
     @property
@@ -59,6 +60,10 @@ class MasteryTools(AbstractToolset[None]):
     async def get_tools(self, ctx: RunContext[None]) -> dict[str, ToolsetTool[None]]:
         tools = {}
         for definition in self.registry.get_definitions(list(MASTERY_TOOL_NAMES)):
+            # The engine records delivered teaching itself. Exposing this tool
+            # only costs the tutor a whole model round to write a quote.
+            if definition.name == "mastery_note_explained":
+                continue
             schema = deepcopy(definition.to_openai_schema()["function"]["parameters"])
             if definition.name == "mastery_mode":
                 schema["properties"]["mode"].update(enum=["outline", "study"], description="outline | study")
@@ -135,7 +140,20 @@ class MasteryTools(AbstractToolset[None]):
                 )
             return bound
 
+        if (
+            name == "mastery_status"
+            and self.calls == 0
+            and not args.get("full_map")
+            and self.context.extension("mastery").get("status_snapshot")
+        ):
+            # pre_loop already read status without a model call and injected
+            # the working brief. Do not pay for the same read twice.
+            return (
+                "The current-turn mastery_status snapshot is already in your "
+                "instructions. Use it. No new read was made."
+            )
         self.calls += 1
+        self.tool_names.add(name)
         outcome = await dispatch_tool_calls(
             tool_calls=[{
                 "name": name,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from typing import Any
 from uuid import uuid4
@@ -44,6 +45,8 @@ If a study question is open and the learner answered it, grade the saved answer.
 If they asked for help instead, leave the question open and answer their request.
 Use the available source tools to choose and inspect material. Do not claim to have read
 material that you did not inspect. Do not teach from a knowledge base with a stale index.
+When mastery_prepare_lesson returns a ready packet, teach from that packet now. Do not
+call rag again for the same objective in this turn. Do not search for a better page.
 Use mastery_quiz for assessed questions; it ends the turn after posting the card.
 Write any lead-in before calling it. Never expose an answer key for an open question.
 Keep grading and recorded mastery in the tools. Never claim a grade was saved without a receipt.
@@ -64,17 +67,77 @@ class TutorRunFailed(RuntimeError):
     retryable = False
 
 
+def _summary(context: UnifiedContext) -> str:
+    """The stored conversation summary arrives as a stable system row."""
+    for row in context.conversation_history:
+        if row.get("role") == "system" and isinstance(row.get("content"), str):
+            return row["content"]
+    return ""
+
+
 def _history(context: UnifiedContext) -> list[ModelMessage]:
+    """Keep the sliding window short. The stored summary carries older turns."""
     messages: list[ModelMessage] = []
-    for row in context.conversation_history[-16:]:
-        content = row.get("content")
-        if not isinstance(content, str) or not content:
-            continue
-        if row.get("role") == "user":
+    recent = [
+        row
+        for row in context.conversation_history
+        if row.get("role") in {"user", "assistant"}
+        and isinstance(row.get("content"), str)
+        and row["content"]
+    ][-2:]
+    for row in recent:
+        content = row["content"]
+        if row["role"] == "user":
             messages.append(ModelRequest(parts=[UserPromptPart(content)]))
-        elif row.get("role") == "assistant":
+        else:
             messages.append(ModelResponse(parts=[TextPart(content)]))
     return messages
+
+
+async def _record_teaching(context, stream, mastery, tools, brief) -> None:
+    """Record a delivered explanation with the engine's own evidence.
+
+    The engine already holds the published text. It picks the quote and runs
+    the same proof-of-delivery check. The tutor spends no model round here.
+    """
+    if "mastery_prepare_lesson" not in tools.tool_names:
+        return
+    if context.metadata.get("mastery_card_grade"):
+        return
+    if context.metadata.get("mastery_session_mode") == "outline":
+        return
+    if brief is None:
+        return
+    published = "".join(
+        text for _, _, text in stream.public_content_snapshot(source=SOURCE, stage=STAGE)
+    )
+    quote = published[:2000].strip()
+    if len(quote) < 24:
+        return
+    try:
+        raw = brief.content
+        status = json.loads(raw[raw.find("{") :])
+        kp_id = str(status["next"]["knowledge_point_id"])
+    except (ValueError, KeyError, TypeError):
+        return
+    from deeptutor.capabilities.mastery.tools import MasteryNoteExplainedTool
+
+    bound = mastery.augment_kwargs(
+        "mastery_note_explained",
+        {
+            "knowledge_point_id": kp_id,
+            "summary": published[:500],
+            "explanation_quote": quote,
+        },
+        context,
+    )
+    try:
+        outcome = await MasteryNoteExplainedTool().execute(**bound)
+    except Exception as exc:
+        logger.warning("Teaching record failed: %s", type(exc).__name__)
+        return
+    if not outcome.success:
+        logger.warning("Teaching record refused: %s", str(outcome.content)[:200])
 
 
 def _user_prompt(context: UnifiedContext) -> str | list[Any]:
@@ -107,6 +170,7 @@ async def run_mastery_tutor(context: UnifiedContext, stream: StreamBus) -> None:
 async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
     mastery = MasteryLoopCapability()
     brief = await mastery.pre_loop(context, stream)
+    summary = _summary(context)
     instructions = [
         _INSTRUCTIONS,
         "Knowledge bases attached to this lesson: " + (", ".join(context.knowledge_bases) or "none"),
@@ -114,6 +178,7 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
         context.sidebar_context,
         brief.content if brief is not None else "",
         mastery.pre_loop_seed(context),
+        f"[Conversation summary]\n{summary}" if summary else "",
     ]
     if context.metadata.get("mastery_session_mode") == "outline":
         instructions.append("This is an outline conversation. Do not teach or grade a lesson here.")
@@ -169,6 +234,7 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
     if result is None:
         if not stream.public_content_snapshot(source=SOURCE, stage=STAGE):
             raise TutorRunFailed("The tutor did not return a result.")
+        await _record_teaching(context, stream, mastery, tools, brief)
         await stream.result(
             {"completed": True, "engine": "pydantic_ai", "stopped_at_budget": True}, source=SOURCE
         )
@@ -178,6 +244,7 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
     if tools.sources:
         await stream.sources(tools.sources, source=SOURCE, stage=STAGE)
     public_text = "".join(text for _, _, text in stream.public_content_snapshot(source=SOURCE, stage=STAGE))
+    await _record_teaching(context, stream, mastery, tools, brief)
     await stream.result(
         {"completed": True, "response": public_text, "engine": "pydantic_ai"}, source=SOURCE
     )
