@@ -32,9 +32,21 @@ needed. Exact answers skip the model. The engine still commits the verdict.
 Passing grades enqueue card-writing jobs in the mastery database. The job
 uses `deeptutor-worker`, which has no paid fallback. The date scheduler only
 moves due cards into the available pile. The mastery API lists that pile.
-Pop, put back, composer routing, the learner-facing drawer, and deletion of
-the old loop files are pending. The running local stack was not redeployed.
-Verification used offline fixtures, not a live provider call.
+
+Review is now a learner choice. Pop refuses a busy lesson, an open study
+question, a card being prepared, or an already pinned card. Put back changes no
+learning state. Reload and session exit restore a pinned card automatically.
+The composer sends a pinned answer to the independent assessor through a
+separate card endpoint, so no review question or grade enters `messages`.
+Exact cards skip the model. An ungraded result says "Not graded" and keeps
+the card open. The engine commits the saved grade and the next due date.
+
+The side drawer shows the count, oldest due date, worker health, a one-hour
+notice, check-now, clear, and preparation cancellation. The three chat mode
+buttons are now two. Review mode is no longer an endpoint choice. Generated
+frontend contracts were refreshed with the new routes. Deletion of old loop
+files remains separate deferred cleanup. Verification used offline fixtures
+and one exact-answer smoke test, not a live paid model call.
 
 ---
 

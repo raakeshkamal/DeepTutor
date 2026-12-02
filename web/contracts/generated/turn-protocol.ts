@@ -55,7 +55,11 @@ export type MasterySessionMode = string | null;
 export type QuestionId1 = string;
 export type Mcp = string[];
 export type MemoryReferences = (
-  "recent" | "profile" | "scope" | "preferences" | "summary"
+  | "recent"
+  | "profile"
+  | "scope"
+  | "preferences"
+  | "summary"
 )[];
 export type NoteDocumentId = string | null;
 export type BlockId = string;
@@ -256,7 +260,12 @@ export type SessionId7 = string;
  * via the `definition` "TurnStatus".
  */
 export type TurnStatus =
-  "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled";
+  | "queued"
+  | "running"
+  | "waiting_input"
+  | "completed"
+  | "failed"
+  | "cancelled";
 export type UpdatedAt = number | null;
 export type CreatedAt1 = number | null;
 export type Id2 = string;

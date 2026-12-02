@@ -54,8 +54,9 @@ def test_factory_uses_test_models_and_fixed_budgets() -> None:
     assert tutor.name == "mastery_tutor"
     assert assessor.name == "mastery_assessor"
     assert writer.name == "mastery_card_writer"
-    assert factory.budget("tutor").usage_limits.request_limit == 4
-    assert factory.budget("assessor").timeout == 300.0
+    assert factory.budget("tutor").usage_limits.request_limit == 8
+    assert factory.budget("assessor").usage_limits.request_limit == 3
+    assert factory.budget("assessor").timeout == 180.0
     assert factory.budget("card_writer").timeout == 180.0
 
 

@@ -51,10 +51,14 @@ class RunBudget:
     timeout: float
 
 
+# Request limits bound a run; ``timeout=`` is the wall clock. The limits must
+# leave room for a delegate: the assessor's requests are counted in the same
+# total as the tutor's when usage is shared, so a tight tutor limit aborts the
+# delegate and the learner sees "Not graded" with nothing wrong in the answer.
 _BUDGETS: dict[AgentRole, RunBudget] = {
-    "tutor": RunBudget(UsageLimits(request_limit=4, tool_calls_limit=6), 600.0),
-    "assessor": RunBudget(UsageLimits(request_limit=3, tool_calls_limit=4), 300.0),
-    "card_writer": RunBudget(UsageLimits(request_limit=3, tool_calls_limit=4), 180.0),
+    "tutor": RunBudget(UsageLimits(request_limit=8, tool_calls_limit=8), 600.0),
+    "assessor": RunBudget(UsageLimits(request_limit=3, tool_calls_limit=3), 180.0),
+    "card_writer": RunBudget(UsageLimits(request_limit=4, tool_calls_limit=6), 180.0),
 }
 
 

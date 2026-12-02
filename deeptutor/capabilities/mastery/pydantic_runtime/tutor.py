@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel
 from pydantic_ai import AgentRunError, CancellationToken, RunTimedOut, ToolOutput
-from pydantic_ai.exceptions import ModelAPIError
+from pydantic_ai.exceptions import ModelAPIError, UsageLimitExceeded
 from pydantic_ai.messages import (
     ImageUrl,
     ModelMessage,
@@ -33,6 +34,8 @@ from deeptutor.runtime.stream_bus import StreamBus
 from deeptutor.services.session.scope import current_owner_id
 from deeptutor.services.workspace.context import current_workspace_id
 from deeptutor.services.workspace.knowledge import learning_source_access
+
+logger = logging.getLogger(__name__)
 
 _INSTRUCTIONS = """You are the mastery tutor. Answer the learner's current request only.
 Use current mastery state, not an older snapshot, for the objective and pending question.
@@ -153,11 +156,23 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
         token.cancel()
         raise
     except (RunTimedOut, TimeoutError):
+        logger.warning("Tutor run timed out after %ss.", budget.timeout)
         raise TutorRunFailed("The tutor reached its time limit.") from None
-    except (AgentRunError, ModelAPIError, OSError):
+    except UsageLimitExceeded as exc:
+        # A spent step budget stops the round; it is not a crash. Whatever the
+        # tutor already wrote stays with the learner.
+        logger.warning("Tutor stopped at its step budget: %s", exc)
+        result = None
+    except (AgentRunError, ModelAPIError, OSError) as exc:
+        logger.warning("Tutor run failed: %s: %s", type(exc).__name__, exc)
         raise TutorRunFailed("The tutor did not finish this turn.") from None
     if result is None:
-        raise TutorRunFailed("The tutor did not return a result.")
+        if not stream.public_content_snapshot(source=SOURCE, stage=STAGE):
+            raise TutorRunFailed("The tutor did not return a result.")
+        await stream.result(
+            {"completed": True, "engine": "pydantic_ai", "stopped_at_budget": True}, source=SOURCE
+        )
+        return
     if isinstance(result.output, _ToolFinish) and result.output.response:
         await stream.content(result.output.response, source=SOURCE, stage=STAGE)
     if tools.sources:

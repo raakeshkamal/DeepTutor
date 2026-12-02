@@ -123,7 +123,6 @@ class MasteryTools(AbstractToolset[None]):
                 session_id=self.context.session_id or ctx.run_id,
                 knowledge_bases=tuple(self.context.knowledge_bases),
                 usage=ctx.usage,
-                limits=ctx.usage_limits,
                 cancellation_token=self.cancellation_token,
             )
 

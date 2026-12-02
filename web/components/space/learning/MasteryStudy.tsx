@@ -56,6 +56,13 @@ import { workspaceActionNeedsConfiguration } from "@/lib/workspace-mode";
 import { ActivityHeader } from "@/components/activity";
 
 import { ModeSwitch } from "./ModeSwitch";
+import {
+  PinnedReviewCardView,
+  ReviewCardsButton,
+  ReviewCardsDrawer,
+  ReviewCardsPopup,
+  useReviewCards,
+} from "./ReviewCards";
 import { MasteryPathCrumb } from "@/components/layout/instance-crumbs";
 import { PageBarSlot, usePageBarOffers } from "@/components/layout/PageChrome";
 import { topicDisplayName, type Translate } from "./format";
@@ -205,6 +212,11 @@ export function MasteryStudy({
     routeSessionId,
     requestedMode,
   );
+  const review = useReviewCards({
+    pathId,
+    sessionId: state.sessionId ?? null,
+    busy: state.isStreaming || sessionLoading || Boolean(sessionError),
+  });
   const hasMessages = state.messages.length > 0;
   const prefillInputRef = useRef<((text: string) => void) | null>(null);
   const viewerPanelRef = useRef<SessionViewerPanelHandle | null>(null);
@@ -614,6 +626,11 @@ export function MasteryStudy({
             fix that for me" — and that question can only be asked by someone
             who can see the other two exist. */}
         <PageBarSlot name="actions" className="contents">
+        <ReviewCardsButton
+          pile={review.pile}
+          disabled={state.isStreaming || sessionLoading}
+          onClick={review.drawerOpen ? review.closeDrawer : review.openDrawer}
+        />
         <ModeSwitch
           mode={sessionMode}
           onSelect={changeMode}
@@ -848,6 +865,15 @@ export function MasteryStudy({
               ref={composerBoxRef}
               className="shrink-0 bg-[var(--background)]"
             >
+              {review.pinned ? (
+                <PinnedReviewCardView
+                  pinned={review.pinned}
+                  grade={review.grade}
+                  error={review.error}
+                  busy={review.answerBusy}
+                  onPutBack={() => void review.putBack()}
+                />
+              ) : null}
               <MasteryComposer
                 placeholder={t("Ask your tutor about “{{waypoint}}”…", {
                   waypoint: waypoint.name,
@@ -855,6 +881,9 @@ export function MasteryStudy({
                 askHint={askHint}
                 disabled={sessionLoading}
                 prefillInputRef={prefillInputRef}
+                pinnedCard={Boolean(review.pinned)}
+                onReviewAnswer={review.answerPinned}
+                reviewAnswerBusy={review.answerBusy}
               />
             </div>
           )}
@@ -875,6 +904,25 @@ export function MasteryStudy({
         onClose={() => setViewerOpen(false)}
         onAutoOpen={() => setViewerOpen(true)}
       />
+      {review.drawerOpen ? (
+        <ReviewCardsDrawer
+          pile={review.pile}
+          disabled={state.isStreaming || sessionLoading || Boolean(review.pinned)}
+          onClose={review.closeDrawer}
+          onPop={(cardId) => void review.popCard(cardId)}
+          onClear={(cardId) => void review.clearCard(cardId)}
+          onCheckNow={() => void review.checkNow()}
+          onClearPile={() => void review.clearPile()}
+          onCancelPreparation={() => void review.cancelPreparation()}
+        />
+      ) : null}
+      {review.popup ? (
+        <ReviewCardsPopup
+          popup={review.popup}
+          onOpen={review.openDrawer}
+          onMute={() => review.closePopup(true)}
+        />
+      ) : null}
       <ChatViewerBridges viewerPanelRef={viewerPanelRef} />
     </main>
   );

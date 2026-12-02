@@ -68,6 +68,20 @@ def _validate_book_id(book_id: str) -> None:
         raise HTTPException(status_code=400, detail="Invalid book_id")
 
 
+class ReviewCardSessionRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=200)
+
+
+class ReviewCardAnswerRequest(ReviewCardSessionRequest):
+    answer: str = Field(min_length=1, max_length=10000)
+
+
+def _review_card_store():
+    from deeptutor.learning.review_cards import ReviewCardStore
+
+    return ReviewCardStore(LearningStore())
+
+
 def _parse_modules(body_modules: list[dict]) -> list[LearningModule]:
     """Parse raw module dicts into LearningModule objects (shared by init/replace)."""
     modules: list[LearningModule] = []
@@ -649,14 +663,94 @@ async def get_topic(path_id: str):
 
 
 @router.get("/topics/{path_id}/review-cards")
-async def list_available_review_cards(path_id: str):
-    from deeptutor.learning.review_cards import ReviewCardStore
+async def list_available_review_cards(
+    path_id: str, session_id: str | None = None, release_popped: bool = False
+):
+    """List the learner's choice pile, never a chat message."""
+    _validate_book_id(path_id)
+    try:
+        return await asyncio.to_thread(
+            lambda: _review_card_store().available(
+                path_id, session_id=session_id, release_popped=release_popped
+            )
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Mastery path not found") from None
+
+
+@router.post("/topics/{path_id}/review-cards/{card_id}/pop")
+async def pop_review_card(path_id: str, card_id: str, body: ReviewCardSessionRequest):
+    """The learner's explicit pop. Refuse while the lesson is not idle."""
+    from deeptutor.services.session import get_session_store
 
     _validate_book_id(path_id)
     try:
-        return await asyncio.to_thread(lambda: ReviewCardStore(LearningStore()).available(path_id))
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Mastery path not found") from None
+        active = await get_session_store().get_active_turn(body.session_id)
+    except Exception:
+        active = {"status": "running"}  # Refuse when liveness is unknown.
+    result = await asyncio.to_thread(
+        lambda: _review_card_store().pop(
+            path_id, card_id, body.session_id, chat_busy=active is not None
+        )
+    )
+    if not result["ok"]:
+        raise HTTPException(status_code=409, detail=result["reason"])
+    return result["card"]
+
+
+@router.post("/topics/{path_id}/review-cards/{card_id}/put-back")
+async def put_back_review_card(path_id: str, card_id: str, body: ReviewCardSessionRequest):
+    """Return a pinned card to its pile with no learning-state change."""
+    _validate_book_id(path_id)
+    changed = await asyncio.to_thread(
+        lambda: _review_card_store().put_back(body.session_id, card_id)
+    )
+    return {"status": "available" if changed else "unchanged"}
+
+
+@router.post("/topics/{path_id}/review-cards/session-end")
+async def release_popped_review_card(path_id: str, body: ReviewCardSessionRequest):
+    """Auto put-back on reload or leaving the session."""
+    _validate_book_id(path_id)
+    changed = await asyncio.to_thread(lambda: _review_card_store().put_back(body.session_id))
+    return {"status": "available" if changed else "unchanged"}
+
+
+@router.post("/topics/{path_id}/review-cards/answer")
+async def answer_review_card(path_id: str, body: ReviewCardAnswerRequest):
+    """Grade the pinned answer. No chat message or turn event is written."""
+    from deeptutor.capabilities.mastery.pydantic_runtime.review_choice import (
+        grade_popped_card,
+    )
+
+    _validate_book_id(path_id)
+    return await grade_popped_card(path_id, body.session_id, body.answer)
+
+
+@router.delete("/topics/{path_id}/review-cards/{card_id}")
+async def clear_review_card(path_id: str, card_id: str):
+    """Remove one available card from the visible pile."""
+    _validate_book_id(path_id)
+    changed = await asyncio.to_thread(lambda: _review_card_store().clear(path_id, card_id))
+    return {"status": "closed" if changed else "unchanged"}
+
+
+@router.post("/topics/{path_id}/review-cards/cancel-preparation")
+async def cancel_review_card_preparation(path_id: str):
+    """Stop card preparation without another model request."""
+    _validate_book_id(path_id)
+    changed = await asyncio.to_thread(lambda: _review_card_store().cancel_preparation(path_id))
+    return {"status": "stopped", "jobs": changed}
+
+
+@router.post("/topics/{path_id}/review-cards/check-now")
+async def check_review_dates_now(path_id: str):
+    """Run the zero-model date check on demand."""
+    _validate_book_id(path_id)
+    changed = await asyncio.to_thread(
+        lambda: _review_card_store().make_due_available("manual-check")
+    )
+    return {"status": "checked", "updated": changed}
 
 
 @router.get("/topics/{path_id}/review-settings")
@@ -993,14 +1087,16 @@ async def set_session_mode(path_id: str, session_id: str, body: SetSessionModeRe
     with the sentence the tutor would have said, rather than silently putting
     the conversation somewhere its tools will then refuse to work.
     """
-    from deeptutor.capabilities.mastery.mode import MODES, admission_error, normalize_mode
+    from deeptutor.capabilities.mastery.mode import admission_error, normalize_mode
 
     _validate_book_id(path_id)
     requested = str(body.mode or "").strip().lower()
-    if requested not in MODES:
+    # Review is a card the learner chooses. It is no longer a chat mode.
+    allowed = ("outline", "study")
+    if requested not in allowed:
         raise HTTPException(
             status_code=422,
-            detail=f"mode must be one of: {', '.join(MODES)}",
+            detail=f"mode must be one of: {', '.join(allowed)}",
         )
 
     store = LearningStore()

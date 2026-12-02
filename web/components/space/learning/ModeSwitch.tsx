@@ -10,9 +10,9 @@ import {
 } from "@/lib/mastery-mode";
 
 /**
- * The three things a mastery conversation can be doing, with the live one marked.
+ * The two things a mastery conversation can be doing, with the live one marked.
  *
- * All three are shown, not just the current one. The mode decides which tools
+ * Both are shown, not just the current one. The mode decides which tools
  * the tutor may use, so it is the answer to "why can it not just fix that for
  * me" — and a learner can only ask that question if they can see the other two
  * modes exist. Naming only the current one made the mode look like a status
@@ -38,6 +38,9 @@ export function ModeSwitch({
   className?: string;
 }) {
   const { t } = useTranslation();
+  // Review is a card the learner chooses. It is no longer a chat mode.
+  const modes = MASTERY_MODES.filter((candidate) => candidate !== "review");
+  const activeMode = mode === "review" ? "study" : mode;
 
   return (
     <div
@@ -45,8 +48,8 @@ export function ModeSwitch({
       aria-label={t("Conversation mode")}
       className={`flex items-center gap-0.5 rounded-lg bg-[var(--muted)]/60 p-0.5 ${className}`}
     >
-      {MASTERY_MODES.map((candidate) => {
-        const active = candidate === mode;
+      {modes.map((candidate) => {
+        const active = candidate === activeMode;
         return (
           <Tooltip
             key={candidate}

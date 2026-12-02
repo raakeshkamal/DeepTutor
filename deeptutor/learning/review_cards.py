@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import json
 import sqlite3
 import time
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -218,7 +218,8 @@ class ReviewCardStore:
         now = time.time()
         with self._write() as conn:
             changed = conn.execute(
-                "UPDATE review_cards SET state = 'available' WHERE state = 'waiting' AND due_at <= ?",
+                """UPDATE review_cards SET state = 'available'
+                   WHERE state IN ('waiting', 'closed') AND due_at <= ?""",
                 (now,),
             ).rowcount
             conn.execute(
@@ -229,8 +230,169 @@ class ReviewCardStore:
             )
         return changed
 
-    def available(self, path_id: str) -> dict:
+    @staticmethod
+    def _public_card(row: sqlite3.Row) -> dict:
+        card = dict(row)
+        raw_options = card.pop("options_json", None)
+        raw_sources = card.pop("source_refs_json", None)
+        raw_terms = card.pop("equivalent_terms", "[]")
+        card["options"] = json.loads(raw_options) if raw_options else []
+        card["source_refs"] = json.loads(raw_sources) if raw_sources else []
+        card["equivalent_terms"] = json.loads(raw_terms) if raw_terms else []
+        return card
+
+    def pop(self, path_id: str, card_id: str, session_id: str, *, chat_busy: bool) -> dict:
+        """Pin a card for one session, refusing every non-idle state."""
+        now = time.time()
+        with self._write() as conn:
+            if chat_busy:
+                return {"ok": False, "reason": "Wait for the current turn to finish."}
+            if conn.execute(
+                "SELECT 1 FROM mastery_path_leases WHERE path_id = ?", (path_id,)
+            ).fetchone():
+                return {"ok": False, "reason": "The lesson is still busy."}
+            if conn.execute(
+                """SELECT 1 FROM mastery_interactions WHERE path_id = ?
+                   AND status IN ('registered', 'awaiting_input', 'answered') LIMIT 1""",
+                (path_id,),
+            ).fetchone():
+                return {"ok": False, "reason": "Answer the open study question first."}
+            if conn.execute(
+                "SELECT 1 FROM review_card_jobs WHERE status = 'writing' LIMIT 1"
+            ).fetchone():
+                return {"ok": False, "reason": "A review card is being prepared."}
+            if conn.execute(
+                """SELECT 1 FROM popped_card p JOIN review_cards c USING (card_id)
+                   WHERE c.path_id = ? AND c.state = 'popped' LIMIT 1""",
+                (path_id,),
+            ).fetchone():
+                return {"ok": False, "reason": "A review card is already pinned."}
+            row = conn.execute(
+                """SELECT * FROM review_cards
+                   WHERE path_id = ? AND card_id = ? AND state = 'available'""",
+                (path_id, card_id),
+            ).fetchone()
+            if row is None:
+                return {"ok": False, "reason": "That card is not in the waiting pile."}
+            conn.execute(
+                "UPDATE review_cards SET state = 'popped' WHERE card_id = ?", (card_id,)
+            )
+            conn.execute(
+                "INSERT INTO popped_card(session_id, card_id, popped_at) VALUES (?, ?, ?)",
+                (session_id, card_id, now),
+            )
+            card = self._public_card(row)
+            for key in ("expected_answer", "equivalent_terms", "explanation", "verdict_json"):
+                card.pop(key, None)
+            card["state"] = "popped"
+            return {"ok": True, "card": card}
+
+    def put_back(self, session_id: str, card_id: str | None = None) -> bool:
+        """Return a pinned card to the pile. This changes no learning state."""
+        with self._write() as conn:
+            row = conn.execute(
+                "SELECT card_id FROM popped_card WHERE session_id = ?", (session_id,)
+            ).fetchone()
+            if row is None or (card_id is not None and row["card_id"] != card_id):
+                return False
+            conn.execute(
+                """UPDATE review_cards SET state = 'available' WHERE card_id = ?
+                   AND state = 'popped'""",
+                (row["card_id"],),
+            )
+            conn.execute("DELETE FROM popped_card WHERE session_id = ?", (session_id,))
+        return True
+
+    def clear(self, path_id: str, card_id: str) -> bool:
+        """Close an available card. Saved grades and learning state stay."""
+        with self._write() as conn:
+            cursor = conn.execute(
+                """UPDATE review_cards SET state = 'closed', due_at = ?
+                   WHERE path_id = ? AND card_id = ? AND state = 'available'""",
+                (time.time() + 365 * 86400, path_id, card_id),
+            )
+        return cursor.rowcount == 1
+
+    def cancel_preparation(self, path_id: str) -> int:
+        """Stop pending card-writing jobs without asking the model to repeat."""
+        with self._write() as conn:
+            cursor = conn.execute(
+                """UPDATE review_card_jobs SET status = 'failed', updated_at = ?
+                   WHERE path_id = ? AND status IN ('queued', 'writing')""",
+                (time.time(), path_id),
+            )
+        return cursor.rowcount
+
+    def answer_contract(self, session_id: str, path_id: str) -> dict | None:
+        """The private grading contract for exactly the pinned card."""
+        with self.learning._connect() as conn:
+            row = conn.execute(
+                """SELECT c.* FROM popped_card p JOIN review_cards c USING (card_id)
+                   WHERE p.session_id = ? AND c.path_id = ? AND c.state = 'popped'""",
+                (session_id, path_id),
+            ).fetchone()
+        return self._public_card(row) if row is not None else None
+
+    @staticmethod
+    def _next_due_at(conn: sqlite3.Connection, path_id: str, kp_id: str, receipt: dict, now: float) -> float:
+        """Use the existing forgetting calculation to choose the next date."""
+        from deeptutor.learning.models import LearningEvidence
+        from deeptutor.learning.review_strategy import scheduler_for_progress
+
+        row = conn.execute("SELECT state_json FROM mastery_paths WHERE path_id = ?", (path_id,)).fetchone()
+        if row is None:
+            return now + 86400
+        progress = LearningProgress.model_validate_json(row["state_json"])
+        task = next((item for item in reviewable_tasks(progress) if item.knowledge_point_id == kp_id), None)
+        if task is None:
+            return now + 86400
+        result = receipt.get("result")
+        evidence = LearningEvidence(
+            knowledge_point_id=kp_id,
+            assessment_type="review",
+            result=result if result in {"correct", "incorrect", "partial"} else "incorrect",
+            quality={"correct": 1.0, "partial": 0.5}.get(result or "", 0.0),
+            timestamp=now,
+            learner_answer=str(receipt.get("learner_answer") or ""),
+            feedback=str(receipt.get("feedback") or ""),
+            reference_answer=str(receipt.get("reference_answer") or ""),
+        )
+        state = scheduler_for_progress(progress).schedule_review(
+            task.state, task.knowledge_type, evidence
+        )
+        return float(state.next_review_at)
+
+    def commit_grade(
+        self, session_id: str, path_id: str, card_id: str, receipt: dict[str, Any], learner_answer: str
+    ) -> bool:
+        """Engine-owned grade commit. The agent never writes this row."""
+        now = time.time()
+        with self._write() as conn:
+            row = conn.execute(
+                """SELECT c.knowledge_point_id FROM popped_card p
+                   JOIN review_cards c USING (card_id)
+                   WHERE p.session_id = ? AND p.card_id = ?
+                     AND c.path_id = ? AND c.state = 'popped'""",
+                (session_id, card_id, path_id),
+            ).fetchone()
+            if row is None:
+                return False
+            due_at = self._next_due_at(conn, path_id, row["knowledge_point_id"], receipt, now)
+            receipt = {**receipt, "learner_answer": learner_answer}
+            conn.execute(
+                """UPDATE review_cards SET state = 'closed', graded_at = ?,
+                   verdict_json = ?, due_at = ? WHERE card_id = ?""",
+                (now, json.dumps(receipt, ensure_ascii=False), due_at, card_id),
+            )
+            conn.execute("DELETE FROM popped_card WHERE session_id = ?", (session_id,))
+        return True
+
+    def available(
+        self, path_id: str, *, session_id: str | None = None, release_popped: bool = False
+    ) -> dict:
         """Public pile summary. The question and answer stay private until needed."""
+        if release_popped and session_id:
+            self.put_back(session_id)
         with self.learning._connect() as conn:
             conn.execute("BEGIN")
             path = conn.execute("SELECT 1 FROM mastery_paths WHERE path_id = ?", (path_id,)).fetchone()
@@ -241,18 +403,33 @@ class ReviewCardStore:
                    FROM review_cards WHERE path_id = ? AND state = 'available'""",
                 (path_id,),
             ).fetchone()
+            preparing = conn.execute(
+                "SELECT count(*) AS count FROM review_card_jobs WHERE path_id = ? AND status = 'writing'",
+                (path_id,),
+            ).fetchone()
             cards = conn.execute(
                 """SELECT card_id, objective_text, question_kind, difficulty, due_at
                    FROM review_cards WHERE path_id = ? AND state = 'available'
                    ORDER BY due_at, card_id LIMIT 50""",
                 (path_id,),
             ).fetchall()
+            pinned = conn.execute(
+                """SELECT c.* FROM popped_card p JOIN review_cards c USING (card_id)
+                   WHERE p.session_id = ? AND c.path_id = ? AND c.state = 'popped'""",
+                (session_id or "", path_id),
+            ).fetchone() if session_id and not release_popped else None
             worker = conn.execute(
                 "SELECT last_run_at FROM worker_state WHERE singleton = 1"
             ).fetchone()
             conn.commit()
-        return {
+        payload = {
             **dict(summary),
             "cards": [dict(card) for card in cards],
+            "preparing": int(preparing["count"]),
             "last_run_at": worker["last_run_at"] if worker else None,
+            "pinned": self._public_card(pinned) if pinned is not None else None,
         }
+        if payload["pinned"] is not None:
+            for key in ("expected_answer", "equivalent_terms", "explanation", "verdict_json"):
+                payload["pinned"].pop(key, None)
+        return payload

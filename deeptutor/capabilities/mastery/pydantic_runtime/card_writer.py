@@ -69,53 +69,94 @@ async def _write_cards(job: ReviewCardJob) -> list[CardDraft]:
     return []
 
 
-async def _workspace_ids() -> list[str | None]:
-    rows = await asyncio.to_thread(get_content_workspace_service().list_workspaces)
+_failures: dict[str, str] = {}
+
+
+def _note(kind: str, exc: BaseException | None = None) -> None:
+    """Log one line per changed failure, not the same warning every tick."""
+    if exc is None:
+        if _failures.pop(kind, None) is not None:
+            logger.info("Review %s recovered.", kind)
+        return
+    reason = f"{type(exc).__name__}: {exc}"
+    if _failures.get(kind) == reason:
+        logger.debug("Review %s still failing: %s", kind, reason)
+        return
+    _failures[kind] = reason
+    logger.warning("Review %s failed: %s", kind, reason)
+
+
+def _workspace_ids() -> list[str | None]:
+    """Learning data scopes: the default workspace plus real learner workspaces.
+
+    Built-in ``system`` and ``session`` scopes deliberately cannot hold
+    learning data, so they are never enumerated here.
+    """
+    try:
+        rows = get_content_workspace_service().list_workspaces()
+    except Exception as exc:
+        _note("workspace list", exc)
+        return [None]
+    _note("workspace list")
     return [None, *(
         row["workspace_id"] for row in rows
-        if not row.get("archived") and row.get("workspace_id")
+        if row.get("kind") == "workspace" and not row.get("archived")
     )]
+
+
+def _learning_databases() -> list[Any]:
+    """Open each scoped store that already exists. Never create one."""
+    stores = []
+    seen = set()
+    for workspace_id in _workspace_ids():
+        try:
+            with workspace_context(workspace_id):
+                if not LearningStore.default_db_path().is_file():
+                    continue
+                store = LearningStore()
+                if store.db_path in seen:
+                    continue
+                seen.add(store.db_path)
+                stores.append(store)
+        except Exception as exc:
+            _note("scope open", exc)
+    return stores
 
 
 async def _publish_due(leader_id: str) -> None:
     while True:
-        try:
-            seen = set()
-            for workspace_id in await _workspace_ids():
-                with workspace_context(workspace_id):
-                    db_path = LearningStore.default_db_path()
-                    if db_path in seen or not db_path.is_file():
-                        continue
-                    seen.add(db_path)
-                    store = ReviewCardStore(await asyncio.to_thread(LearningStore))
-                    await asyncio.to_thread(store.make_due_available, leader_id)
-        except Exception as exc:
-            logger.warning("Review date check failed: %s", type(exc).__name__)
+        for store in await asyncio.to_thread(_learning_databases):
+            try:
+                await asyncio.to_thread(ReviewCardStore(store).make_due_available, leader_id)
+                _note(f"dates {store.db_path}")
+            except Exception as exc:
+                _note(f"dates {store.db_path}", exc)
         await asyncio.sleep(TICK_INTERVAL_SECONDS)
 
 
 async def _process_card_jobs() -> None:
     while True:
-        try:
-            seen = set()
-            for workspace_id in await _workspace_ids():
-                with workspace_context(workspace_id):
-                    db_path = LearningStore.default_db_path()
-                    if db_path in seen or not db_path.is_file():
-                        continue
-                    seen.add(db_path)
-                    store = ReviewCardStore(await asyncio.to_thread(LearningStore))
-                    job = await asyncio.to_thread(store.claim)
-                    if job is None:
-                        continue
-                    try:
-                        drafts = await _write_cards(job)
-                    except Exception as exc:
-                        logger.warning("Review card preparation failed: %s", type(exc).__name__)
-                        drafts = []
-                    await asyncio.to_thread(store.settle, job, drafts)
-        except Exception as exc:
-            logger.warning("Review card job processing failed: %s", type(exc).__name__)
+        for store in await asyncio.to_thread(_learning_databases):
+            cards = ReviewCardStore(store)
+            try:
+                job = await asyncio.to_thread(cards.claim)
+            except Exception as exc:
+                _note(f"claim {store.db_path}", exc)
+                continue
+            if job is None:
+                continue
+            try:
+                drafts = await _write_cards(job)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                _note(f"card writer {store.db_path}", exc)
+                drafts = []
+            try:
+                await asyncio.to_thread(cards.settle, job, drafts)
+                _note(f"card writer {store.db_path}")
+            except Exception as exc:
+                _note(f"settle {store.db_path}", exc)
         await asyncio.sleep(5)
 
 

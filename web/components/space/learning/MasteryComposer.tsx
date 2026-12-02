@@ -43,6 +43,9 @@ export function MasteryComposer({
   askHint,
   disabled,
   prefillInputRef,
+  pinnedCard = false,
+  onReviewAnswer,
+  reviewAnswerBusy = false,
 }: {
   placeholder: string;
   /** A question the tutor suggests asking here; Tab takes it. "" for none. */
@@ -51,6 +54,10 @@ export function MasteryComposer({
   disabled?: boolean;
   /** Lets the screen drop a handed-off opening line into the textarea. */
   prefillInputRef?: React.MutableRefObject<((text: string) => void) | null>;
+  /** A review card is pinned. The composer accepts that answer only. */
+  pinnedCard?: boolean;
+  onReviewAnswer?: (content: string) => Promise<boolean> | boolean;
+  reviewAnswerBusy?: boolean;
 }) {
   const {
     state,
@@ -110,6 +117,22 @@ export function MasteryComposer({
           submission.memoryReferences,
         );
 
+      // A popped review card is not a chat turn. Its answer goes straight to
+      // the independent assessor and never enters the message table.
+      if (pinnedCard && onReviewAnswer) {
+        const answer = submission.content.trim();
+        if (!answer || reviewAnswerBusy) return;
+        void Promise.resolve(onReviewAnswer(answer))
+          .then((handled) => {
+            if (!handled) replyInputRef.current?.(answer);
+          })
+          .catch(() => {
+            notify("Not graded. No grade was saved.", { tone: "error" });
+            replyInputRef.current?.(answer);
+          });
+        return;
+      }
+
       // A turn paused on a question: what the learner typed is their answer,
       // not a new message. See ChatWorkspace's handleSend for the same routing
       // — including the fall-through, which is the part that matters: the
@@ -128,7 +151,17 @@ export function MasteryComposer({
       }
       sendAsNewMessage();
     },
-    [awaitingUserReply, disabled, sendMessage, submitUserReply, replyInputRef, t],
+    [
+      awaitingUserReply,
+      disabled,
+      onReviewAnswer,
+      pinnedCard,
+      replyInputRef,
+      reviewAnswerBusy,
+      sendMessage,
+      submitUserReply,
+      t,
+    ],
   );
 
   return (
@@ -151,8 +184,8 @@ export function MasteryComposer({
       // The suggested question *is* the placeholder once there is one: naming
       // the waypoint a third time says nothing the header has not, whereas the
       // question shows the learner a way in.
-      inputPlaceholder={askHint || placeholder}
-      inputPlaceholderCompletion={askHint}
+      inputPlaceholder={pinnedCard ? "Answer this card…" : askHint || placeholder}
+      inputPlaceholderCompletion={pinnedCard ? "" : askHint}
       prefillInputRef={replyInputRef}
       // A tutoring transcript fills a window faster than a chat one — a topic's
       // materials, the map, and the whole history of questions all ride along —

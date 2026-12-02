@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 from pydantic import BaseModel
@@ -28,6 +29,7 @@ provide a complete, correct reference answer independent of the learner's wordin
 Use rag to check the sources when needed. Never invent a quote or claim to have read
 something you did not retrieve. You propose a verdict; only the engine saves it.
 """
+logger = logging.getLogger(__name__)
 _NOT_GRADED = "Not graded. No grade was saved."
 
 
@@ -65,6 +67,11 @@ async def judge_saved_answers(
         raise AssessmentUnavailable(_NOT_GRADED)
     factory = AgentFactory()
     budget = factory.budget("assessor")
+    # Count this run on its own, then add its totals to the caller's usage.
+    # Passing the shared usage straight in makes the parent's requests consume
+    # the delegate's request limit.
+    shared_usage = usage
+    usage = RunUsage()
     try:
         agent = factory.build(
             "assessor",
@@ -73,10 +80,18 @@ async def judge_saved_answers(
             workspace_id=current_workspace_id(),
             instructions=_INSTRUCTIONS,
         )
+        searched = 0
         if knowledge_bases:
             @agent.tool_plain(retries=0)
             async def rag(kb_name: str, query: str) -> str:
-                """Inspect text from one of the approved knowledge bases."""
+                """Inspect text from one approved knowledge base, once per assessment."""
+                nonlocal searched
+                if searched >= 1:
+                    return (
+                        "No further search is available in this assessment. Grade the "
+                        "saved answer with the evidence you already have."
+                    )
+                searched += 1
                 if kb_name not in knowledge_bases:
                     return "That knowledge base is not attached to this assessment."
                 if not query.strip():
@@ -112,6 +127,7 @@ async def judge_saved_answers(
             async for event in events:
                 if isinstance(event, AgentRunResultEvent):
                     output = event.result.output
+        logger.info("Assessment finished for %s: requests=%s", ids, usage.requests)
         if isinstance(output, Verdict):
             verdicts = {ids[0]: output}
         elif isinstance(output, _BatchVerdicts) and len(output.verdicts) == len(ids):
@@ -122,6 +138,7 @@ async def judge_saved_answers(
         else:
             raise AssessmentUnavailable(_NOT_GRADED)
         if set(verdicts) != set(ids):
+            logger.warning("Assessment returned verdicts for the wrong questions: %s", sorted(verdicts))
             raise AssessmentUnavailable(_NOT_GRADED)
         for item in items:
             verdict = verdicts[item["question_id"]]
@@ -130,8 +147,13 @@ async def judge_saved_answers(
                     raise AssessmentUnavailable(_NOT_GRADED)
         return verdicts
     except RunTimedOut as exc:
+        logger.warning("Assessment timed out after %ss.", budget.timeout)
         raise AssessmentUnavailable(_NOT_GRADED) from exc
     except RunCancelled:
         raise
     except (AgentRunError, ModelAPIError, OSError) as exc:
+        logger.warning("Assessment run failed: %s: %s", type(exc).__name__, exc)
         raise AssessmentUnavailable(_NOT_GRADED) from exc
+    finally:
+        if shared_usage is not None:
+            shared_usage.incr(usage)
