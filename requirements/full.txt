@@ -31,6 +31,8 @@ anyio==4.16.0
     #   litellm
     #   mcp
     #   openai
+    #   pydantic-ai-slim
+    #   pydantic-graph
     #   sse-starlette
     #   starlette
     #   watchfiles
@@ -143,6 +145,10 @@ fsspec==2026.9.0
     # via
     #   huggingface-hub
     #   llama-index-core
+genai-prices==0.2.5
+    # via
+    #   pydantic-ai-harness
+    #   pydantic-ai-slim
 greenlet==3.5.6
     # via sqlalchemy
 griffe==2.4.1
@@ -154,6 +160,7 @@ griffelib==2.4.1
     #   griffe
     #   griffecli
     #   openai-agents
+    #   pydantic-ai-slim
 h11==0.16.0
     # via
     #   httpcore
@@ -186,9 +193,12 @@ httpx-sse==0.4.3
 httpx2==2.17.0
     # via
     #   anthropic
+    #   genai-prices
     #   huggingface-hub
     #   openai
     #   openai-agents
+    #   pydantic-ai-harness
+    #   pydantic-ai-slim
 httpx2-jsfetch==1.0 ; python_full_version >= '3.12' and sys_platform == 'emscripten'
     # via httpx2
 huggingface-hub==2.5.0
@@ -253,6 +263,8 @@ llama-index-vector-stores-faiss==0.8.0
     # via deeptutor
 llama-index-workflows==2.26.1
     # via llama-index-core
+logfire-api==6.1.0
+    # via pydantic-graph
 loguru==0.8.0
     # via deeptutor
 lxml==6.2.1
@@ -323,6 +335,7 @@ openai==3.62.2
     #   llama-index-llms-openai
     #   openai-agents
     #   pageindex
+    #   pydantic-ai-slim
 openai-agents==0.26.2
     # via pageindex
 openpyxl==3.1.5
@@ -331,6 +344,7 @@ opentelemetry-api==1.45.3
     # via
     #   anthropic
     #   fastapi
+    #   pydantic-ai-slim
 packaging==26.4
     # via
     #   deeptutor
@@ -386,6 +400,7 @@ pydantic==2.14.4
     #   dashscope
     #   deeptutor
     #   fastapi
+    #   genai-prices
     #   litellm
     #   llama-index-core
     #   llama-index-instrumentation
@@ -393,10 +408,20 @@ pydantic==2.14.4
     #   mcp
     #   openai
     #   openai-agents
+    #   pydantic-ai-slim
+    #   pydantic-graph
     #   pydantic-settings
     #   typer
+pydantic-ai-harness==0.77.0
+    # via deeptutor
+pydantic-ai-slim==2.77.0
+    # via
+    #   deeptutor
+    #   pydantic-ai-harness
 pydantic-core==2.50.5
     # via pydantic
+pydantic-graph==2.77.0
+    # via pydantic-ai-slim
 pydantic-settings==2.16.3
     # via
     #   deeptutor
@@ -537,6 +562,7 @@ tiktoken==0.14.0
     #   deeptutor
     #   litellm
     #   llama-index-core
+    #   pydantic-ai-slim
 tinytag==2.3.2
     # via llama-index-core
 tokenizers==0.23.3
@@ -550,6 +576,7 @@ truststore==0.10.5 ; sys_platform != 'emscripten'
     # via
     #   httpcore2
     #   httpx2
+    #   pydantic-ai-slim
 typer==0.29.3
     # via
     #   dashscope
@@ -590,6 +617,8 @@ typing-inspection==0.4.5
     #   fastapi
     #   mcp
     #   pydantic
+    #   pydantic-ai-slim
+    #   pydantic-graph
     #   pydantic-settings
 tzdata==2026.6
     # via deeptutor

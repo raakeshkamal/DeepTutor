@@ -37,6 +37,8 @@
     "tenacity>=8.0.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
+    "pydantic-ai-slim[openai]==2.77.0",
+    "pydantic-ai-harness==0.77.0",
     "packaging>=24.2",
     "jsonschema>=4.20.0,<5.0.0",
     "aiosqlite>=0.19.0",

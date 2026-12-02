@@ -210,7 +210,7 @@ def test_pending_non_choice_context_keeps_type_without_options_or_answer():
     }
 
 
-def test_next_objective_due_review_beats_new_ground():
+def test_next_objective_due_review_does_not_preempt_new_ground():
     kp1, kp2 = _kp("kp1", KnowledgeType.MEMORY), _kp("kp2", KnowledgeType.MEMORY)
     progress = _progress(kp1, kp2)
     progress.mastery_levels["kp1"] = 0.95  # mastered, but due for review
@@ -225,8 +225,8 @@ def test_next_objective_due_review_beats_new_ground():
         )
     ]
     step = policy.next_objective(progress)
-    assert step.action == "review"
-    assert step.knowledge_point_id == "kp1"
+    assert step.action == "probe"
+    assert step.knowledge_point_id == "kp2"
     assert step.forgetting_risk == 0.0
 
 
@@ -259,10 +259,9 @@ def test_due_reviews_order_by_forgetting_risk_before_priority():
     ]
     due = policy.due_reviews(progress, now=now)
     assert [task.knowledge_point_id for task in due] == ["kp_high", "kp_low"]
-    step = policy.next_objective(progress, now=now)
-    assert step.knowledge_point_id == "kp_high"
-    assert step.forgetting_risk == 0.85
-    assert "retrievability" in step.reason
+    # The scheduler still orders due work, but that work never enters the
+    # tutor's next-objective decision.
+    assert policy.next_objective(progress, now=now).action == "complete"
 
 
 def test_unmastered_due_tasks_do_not_become_review_work():

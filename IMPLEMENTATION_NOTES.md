@@ -7,6 +7,25 @@ and the order I want to build it.
 Evidence: file reads, Gortex symbol and text search, current PydanticAI docs,
 and the three provenance conversations in section 16 of the plan.
 
+## Execution status on `pydantic-rework`
+
+The uv migration is complete. `pyproject.toml` now declares the full graph,
+`uv.lock` is tracked, CI uses `uv sync --frozen`, and `requirements/full.txt`
+is a locked export. Module manifests remain readiness checks, with a drift
+test keeping them equal to the project dependencies.
+
+The first rework foundation is also present. `pydantic_runtime/factory.py`
+builds the three agents with pinned PydanticAI 2.77.0 and Harness 0.77.0.
+`streaming.py` maps events without duplicating the orchestrator's `done`.
+`delegation.py` forces a server-fed assessor call on the tutor's first step.
+These files are not mounted by the live capability yet.
+
+Due reviews no longer preempt `next_objective` or enter `mastery_status`.
+Dashboard counts and the scheduler remain unchanged. The old assessment error
+now names the real failure and never says retry. The full suite passes: 648
+Python tests, plus nine gateway tests. The local stack is running and its log
+gate reports zero violations.
+
 ---
 
 ## 1. What the plan gets right

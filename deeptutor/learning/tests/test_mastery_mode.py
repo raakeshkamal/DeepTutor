@@ -421,21 +421,17 @@ def _pack(language: str) -> dict:
     return yaml.safe_load((prompts / language / "mastery_loop.yaml").read_text(encoding="utf-8"))
 
 
-def test_study_never_offers_to_do_the_reviewing_itself(
+def test_study_never_injects_due_review_work(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The sentence this guards taught the tutor that due reviews are study's
-    to handle, so "I want to review" was answered by quizzing a due item
-    without leaving study — the learner asked for a mode and got a workaround.
-    """
+    """Study keeps one job; due review delivery lives outside the chat turn."""
     monkeypatch.chdir(tmp_path)
     for language in ("zh", "en"):
         study = _pack(language)["session"]["study"]
-        assert "mastery_status" in study
-        # It may say due reviews are visible; it may not say study does them.
+        assert "Due reviews show up in `mastery_status`" not in study
+        assert "到期复习项会出现在 `mastery_status`" not in study
         assert "surfaces due reviews itself" not in study
         assert "到期复习项它会自己告诉你" not in study
-        assert "review" in study
 
 
 def test_naming_an_activity_is_documented_as_a_mode_request(

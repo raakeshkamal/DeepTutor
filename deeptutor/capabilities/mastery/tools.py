@@ -795,17 +795,21 @@ async def _unbuilt_status_message(
     )
 
 
+def _tutor_map_summary(progress: LearningProgress) -> dict:
+    """Keep dashboard review counts out of the tutor's working snapshot."""
+
+    summary = map_summary(progress)
+    summary.pop("due_reviews", None)
+    return summary
+
+
 class MasteryStatusTool(BaseTool):
     """Read current state, or refresh a current-turn runtime snapshot."""
 
     @staticmethod
     def _working_brief(payload: dict, progress: LearningProgress, focus_id: str = "") -> dict:
         """Project relevant state; this never alters the stored path or transcript."""
-        from deeptutor.learning.policy import due_reviews
-
         selected = {payload["next"]["knowledge_point_id"], focus_id} - {""}
-        reviews = due_reviews(progress)
-        selected.update(task.knowledge_point_id for task in reviews[:3])
         if progress.pending_question is not None:
             selected.add(progress.pending_question.knowledge_point_id)
             selected.update(
@@ -836,12 +840,11 @@ class MasteryStatusTool(BaseTool):
         }
         for key in ("learning_stages", "visual_requirements"):
             payload[key] = {kp: value for kp, value in payload[key].items() if kp in selected}
-        payload["due_review_ids"] = [task.knowledge_point_id for task in reviews[:3]]
         payload["state_scope"] = "working_brief"
         payload["inspection_instruction"] = (
             "This is the current working brief, not the full outline. Counts describe the whole path; "
-            "only the current/focused objective, pending group, prerequisites and first three due "
-            "reviews are expanded. Call mastery_status for the full map before selecting an omitted "
+            "only the current/focused objective, pending group and prerequisites are expanded. "
+            "Call mastery_status for the full map before selecting an omitted "
             "lesson or editing the outline. "
             "Current learner requests and fresh corrections override historical summaries."
         )
@@ -927,7 +930,7 @@ class MasteryStatusTool(BaseTool):
             # reasons from the same fact its tool calls are checked against.
             "mode": normalize_mode(kwargs.get("_mastery_session_mode")),
             "next": next_objective(progress).to_dict(),
-            "map": map_summary(progress),
+            "map": _tutor_map_summary(progress),
             **_profile_status(progress, include_teaching_history=include_history),
             "learning_stages": {
                 kp.id: learning_stage(progress, kp.id)

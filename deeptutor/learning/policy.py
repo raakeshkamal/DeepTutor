@@ -287,10 +287,12 @@ def next_objective(
     """Decide the next thing to work on. Order of precedence:
 
     1. an outstanding posed question (grade it before moving on);
-    2. a due spaced-repetition review (don't let mastered ground decay);
-    3. the first not-yet-mastered objective in module/KP order (the gate IS
+    2. the first not-yet-mastered objective in module/KP order (the gate IS
        the cursor — mastered objectives are skipped);
-    4. otherwise the path is complete.
+    3. otherwise the path is complete.
+
+    Due reviews never enter this decision. Review delivery is a separate
+    learner choice, so a due date cannot preempt the current lesson.
     """
     pending = progress.pending_question
     if pending is not None:
@@ -313,30 +315,6 @@ def next_objective(
         )
 
     deferred_ids = set(progress.deferred_objectives)
-    due = [
-        task
-        for task in due_reviews(progress, now=now)
-        if task.knowledge_point_id not in deferred_ids
-    ]
-    if due:
-        kp, module_id, module_name = find_knowledge_point(progress, due[0].knowledge_point_id)
-        if kp is not None:
-            task = due[0]
-            return NextStep(
-                action="review",
-                module_id=module_id,
-                module_name=module_name,
-                knowledge_point_id=kp.id,
-                knowledge_point_name=kp.name,
-                knowledge_point_type=kp.type.value,
-                status=objective_status(progress, kp),
-                gate=gate_kind(kp),
-                mastery=display_mastery(progress, kp),
-                threshold=gate_threshold(kp.type),
-                reason=(task.reason or "This objective is due for spaced-repetition review."),
-                forgetting_risk=task.forgetting_risk,
-            )
-
     deferred_fallback: NextStep | None = None
     for module in sorted(progress.modules, key=lambda m: m.order):
         for kp in module.knowledge_points:
@@ -385,7 +363,7 @@ def next_objective(
     if deferred_fallback is not None:
         return deferred_fallback
 
-    return NextStep(action="complete", reason="All objectives are mastered and no reviews are due.")
+    return NextStep(action="complete", reason="All objectives are mastered.")
 
 
 def map_summary(progress: LearningProgress, *, now: float | None = None) -> dict:

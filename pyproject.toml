@@ -73,6 +73,8 @@ dependencies = [
     "redis>=5.0.0,<7.0.0",
     "anthropic>=0.30.0",
     "dashscope>=1.14.0",
+    "pydantic-ai-slim[openai]==2.77.0",
+    "pydantic-ai-harness==0.77.0",
 ]
 
 [dependency-groups]

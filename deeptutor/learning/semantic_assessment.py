@@ -169,7 +169,7 @@ async def _request(config, instruction, payload, sources=None, native_images=Non
         raise
     except Exception as exc:
         raise AssessmentUnavailable(
-            "Assessment is unavailable; retry. No grade was saved."
+            f"Assessment failed ({type(exc).__name__}): {exc}. No grade was saved."
         ) from exc
 
 

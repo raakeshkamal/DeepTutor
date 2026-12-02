@@ -6,10 +6,16 @@ path id injected server-side (never by the model)."""
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
-from deeptutor.learning.models import InteractionStatus, PendingQuestion
+from deeptutor.learning.models import (
+    InteractionStatus,
+    PendingQuestion,
+    RepetitionState,
+    ReviewTask,
+)
 from deeptutor.learning.storage import LearningStore
 from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 from deeptutor.tools.mastery_tool import (
@@ -228,6 +234,38 @@ async def test_status_points_at_first_objective(path_id):
     assert payload["status"] == "active"
     assert payload["next"]["action"] == "probe"
     assert payload["next"]["knowledge_point_type"] == "memory"
+
+
+@pytest.mark.asyncio
+async def test_status_never_injects_a_due_review_into_the_tutor_turn(path_id):
+    await _build_basic(path_id)
+    store = LearningStore()
+    progress = store.load(path_id)
+    mastered, unmastered = progress.modules[0].knowledge_points
+    progress.mastery_levels[mastered.id] = 0.95
+    due_at = time.time() - 10
+    progress.review_queue = [
+        ReviewTask(
+            id="due-review",
+            knowledge_point_id=mastered.id,
+            knowledge_type=mastered.type,
+            due_at=due_at,
+            priority=1,
+            state=RepetitionState(next_review_at=due_at),
+        )
+    ]
+    store.save(progress)
+
+    for working_brief in (False, True):
+        result = await MasteryStatusTool().execute(
+            _mastery_path_id=path_id,
+            _working_brief=working_brief,
+        )
+        payload = json.loads(result.content)
+        assert payload["next"]["action"] != "review"
+        assert payload["next"]["knowledge_point_id"] == unmastered.id
+        assert "due_reviews" not in payload["map"]
+        assert "due_review_ids" not in payload
 
 
 @pytest.mark.asyncio
