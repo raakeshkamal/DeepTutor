@@ -169,7 +169,7 @@ async def _request(config, instruction, payload, sources=None, native_images=Non
         raise
     except Exception as exc:
         raise AssessmentUnavailable(
-            f"Assessment failed ({type(exc).__name__}): {exc}. No grade was saved."
+            "Assessment is unavailable. No grade was saved."
         ) from exc
 
 
@@ -249,7 +249,7 @@ async def judge_answers(config, items):
         return result
     except (KeyError, TypeError, ValueError) as exc:
         raise AssessmentUnavailable(
-            "Invalid assessment response; retry. No grade was saved."
+            "The assessor returned an invalid result. No grade was saved."
         ) from exc
 
 

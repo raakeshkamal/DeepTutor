@@ -57,6 +57,7 @@ class PydanticStreamAdapter:
         self._stream = stream
         self._source = source
         self._stage = stage
+        self.forward_tools = True
 
     async def handle_event(self, event: Any) -> Any | None:
         """Publish one PydanticAI event and return a final result when present."""
@@ -83,7 +84,7 @@ class PydanticStreamAdapter:
                 )
             return None
 
-        if isinstance(event, PartEndEvent) and isinstance(event.part, ToolCallPart):
+        if self.forward_tools and isinstance(event, PartEndEvent) and isinstance(event.part, ToolCallPart):
             part = event.part
             await self._stream.tool_call(
                 part.tool_name,
@@ -94,14 +95,14 @@ class PydanticStreamAdapter:
             )
             return None
 
-        if isinstance(event, FunctionToolResultEvent):
+        if self.forward_tools and isinstance(event, FunctionToolResultEvent):
             part = event.part
             await self._stream.tool_result(
                 part.tool_name,
                 _tool_result_text(part.content),
                 source=self._source,
                 stage=self._stage,
-                metadata={"tool_call_id": part.tool_call_id, "outcome": part.outcome},
+                metadata={"tool_call_id": part.tool_call_id, "outcome": getattr(part, "outcome", "error")},
             )
             return None
 

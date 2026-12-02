@@ -22,6 +22,19 @@ model_list:
       # OpenCode's allowance is recorded separately by proxy_hooks.
       input_cost_per_token: 0
       output_cost_per_token: 0
+  - model_name: deeptutor-worker
+    litellm_params:
+      model: openai/hy4
+      api_base: https://opencode.ai/inference/go/openai/v1
+      api_key: os.environ/OPENCODE_GO_API_KEY
+      timeout: 120
+      max_retries: 0
+    model_info:
+      id: deeptutor-go-hy4-worker
+      mode: chat
+      max_output_tokens: 8192
+      input_cost_per_token: 0
+      output_cost_per_token: 0
   - model_name: deeptutor-openrouter
     litellm_params:
       # The pinned LiteLLM OpenRouter adapter rejects Ember reasoning_effort.

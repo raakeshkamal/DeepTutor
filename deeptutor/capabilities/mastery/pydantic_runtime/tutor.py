@@ -1,0 +1,168 @@
+"""The mastery turn producer. The shared runtime still owns turn completion."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+from uuid import uuid4
+
+from pydantic import BaseModel
+from pydantic_ai import AgentRunError, CancellationToken, RunTimedOut, ToolOutput
+from pydantic_ai.exceptions import ModelAPIError
+from pydantic_ai.messages import (
+    ImageUrl,
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    UserPromptPart,
+)
+
+from deeptutor.capabilities.mastery.loop import MasteryLoopCapability
+from deeptutor.capabilities.mastery.pydantic_runtime.assessor import topic_knowledge_bases
+from deeptutor.capabilities.mastery.pydantic_runtime.factory import AgentFactory
+from deeptutor.capabilities.mastery.pydantic_runtime.streaming import PydanticStreamAdapter
+from deeptutor.capabilities.mastery.pydantic_runtime.tutor_tools import (
+    FINISH_TOOL,
+    SOURCE,
+    STAGE,
+    MasteryTools,
+)
+from deeptutor.core.context import UnifiedContext
+from deeptutor.runtime.stream_bus import StreamBus
+from deeptutor.services.session.scope import current_owner_id
+from deeptutor.services.workspace.context import current_workspace_id
+from deeptutor.services.workspace.knowledge import learning_source_access
+
+_INSTRUCTIONS = """You are the mastery tutor. Answer the learner's current request only.
+Use current mastery state, not an older snapshot, for the objective and pending question.
+Never switch to review mode or start a spaced review. Revisit a lesson only when asked.
+If a study question is open and the learner answered it, grade the saved answer.
+If they asked for help instead, leave the question open and answer their request.
+Use the available source tools to choose and inspect material. Do not claim to have read
+material that you did not inspect. Do not teach from a knowledge base with a stale index.
+Use mastery_quiz for assessed questions; it ends the turn after posting the card.
+Write any lead-in before calling it. Never expose an answer key for an open question.
+Keep grading and recorded mastery in the tools. Never claim a grade was saved without a receipt.
+If a step fails, report the result and stop that step without asking for an automatic repeat.
+Ask about learner preferences only when the current request needs clarification.
+Use ordinary text for the final reply. Do not call finish_mastery_turn yourself.
+"""
+
+
+class _ToolFinish(BaseModel):
+    response: str
+
+
+class TutorRunFailed(RuntimeError):
+    """A safe error for the orchestrator to publish to the learner."""
+
+    error_code = "mastery_agent_failed"
+    retryable = False
+
+
+def _history(context: UnifiedContext) -> list[ModelMessage]:
+    messages: list[ModelMessage] = []
+    for row in context.conversation_history[-16:]:
+        content = row.get("content")
+        if not isinstance(content, str) or not content:
+            continue
+        if row.get("role") == "user":
+            messages.append(ModelRequest(parts=[UserPromptPart(content)]))
+        elif row.get("role") == "assistant":
+            messages.append(ModelResponse(parts=[TextPart(content)]))
+    return messages
+
+
+def _user_prompt(context: UnifiedContext) -> str | list[Any]:
+    parts: list[Any] = [context.user_message]
+    for attachment in context.attachments:
+        if attachment.extracted_text:
+            parts.append(f"Attached document: {attachment.filename}\n{attachment.extracted_text}")
+        if attachment.type == "image" and attachment.base64:
+            url = attachment.base64
+            if not url.startswith("data:image/"):
+                mime = attachment.mime_type or "image/png"
+                if not mime.startswith("image/"):
+                    continue
+                url = f"data:{mime};base64,{url}"
+            parts.append(ImageUrl(url=url))
+    return parts if len(parts) > 1 else context.user_message
+
+
+async def run_mastery_tutor(context: UnifiedContext, stream: StreamBus) -> None:
+    path_id = str(context.metadata.get("mastery_path_id") or "")
+    if context.metadata.get("mastery_session_mode") == "review":
+        context.metadata["mastery_session_mode"] = "study"
+    refs = await topic_knowledge_bases(path_id)
+    context.knowledge_bases = list(dict.fromkeys([*context.knowledge_bases, *refs]))
+    with learning_source_access(refs):
+        async with stream.stage(STAGE, source=SOURCE):
+            await _run_agent(context, stream)
+
+
+async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
+    mastery = MasteryLoopCapability()
+    brief = await mastery.pre_loop(context, stream)
+    instructions = [
+        _INSTRUCTIONS,
+        "Knowledge bases attached to this lesson: " + (", ".join(context.knowledge_bases) or "none"),
+        context.source_manifest,
+        context.sidebar_context,
+        brief.content if brief is not None else "",
+        mastery.pre_loop_seed(context),
+    ]
+    if context.metadata.get("mastery_session_mode") == "outline":
+        instructions.append("This is an outline conversation. Do not teach or grade a lesson here.")
+    if context.metadata.get("mastery_card_grade"):
+        instructions.append(
+            "The current job is feedback on the engine's receipt. Do not grade it again, "
+            "start a new lesson, or pose another card in this turn."
+        )
+    context.extension("published_assistant_content")["snapshot"] = lambda: (
+        stream.public_content_snapshot(source=SOURCE, stage=STAGE)
+    )
+    token = CancellationToken()
+    tools = MasteryTools(context, stream, mastery, cancellation_token=token)
+    factory = AgentFactory()
+    budget = factory.budget("tutor")
+    adapter = PydanticStreamAdapter(stream, source=SOURCE, stage=STAGE)
+    adapter.forward_tools = False  # Existing dispatcher owns the public tool events.
+    try:
+        agent = factory.build(
+            "tutor",
+            session_id=context.session_id or uuid4().hex,
+            owner_id=current_owner_id(),
+            workspace_id=current_workspace_id(),
+            instructions="\n\n".join(part for part in instructions if part),
+        )
+        async with agent.run_stream_events(
+            _user_prompt(context),
+            message_history=_history(context),
+            toolsets=[tools],
+            output_type=[str, ToolOutput(_ToolFinish, name=FINISH_TOOL)],
+            usage_limits=budget.usage_limits,
+            timeout=budget.timeout,
+            cancellation_token=token,
+        ) as events:
+            result = None
+            async for event in events:
+                if final := await adapter.handle_event(event):
+                    result = final
+    except asyncio.CancelledError:
+        token.cancel()
+        raise
+    except (RunTimedOut, TimeoutError):
+        raise TutorRunFailed("The tutor reached its time limit.") from None
+    except (AgentRunError, ModelAPIError, OSError):
+        raise TutorRunFailed("The tutor did not finish this turn.") from None
+    if result is None:
+        raise TutorRunFailed("The tutor did not return a result.")
+    if isinstance(result.output, _ToolFinish) and result.output.response:
+        await stream.content(result.output.response, source=SOURCE, stage=STAGE)
+    if tools.sources:
+        await stream.sources(tools.sources, source=SOURCE, stage=STAGE)
+    public_text = "".join(text for _, _, text in stream.public_content_snapshot(source=SOURCE, stage=STAGE))
+    await stream.result(
+        {"completed": True, "response": public_text, "engine": "pydantic_ai"}, source=SOURCE
+    )

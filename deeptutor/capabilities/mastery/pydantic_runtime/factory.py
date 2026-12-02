@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 import hashlib
 import os
 from pathlib import Path
 from typing import Any, Literal
-from collections.abc import Sequence
 
 from pydantic_ai import Agent, UsageLimits
 from pydantic_ai.capabilities import Thinking
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness import DetectLoops
@@ -22,14 +23,15 @@ from deeptutor.learning.semantic_assessment import Verdict
 
 AgentRole = Literal["tutor", "assessor", "card_writer"]
 _PLACEHOLDER_SESSION = "__deeptutor_conversation__"
+_GATEWAY_URL = "http://127.0.0.1:4000/v1"
 
 
 @dataclass(frozen=True, slots=True)
 class GatewaySettings:
     """Connection details for the existing local LiteLLM gateway."""
 
-    base_url: str = "http://127.0.0.1:4000/v1"
-    api_key: str = ""
+    base_url: str = _GATEWAY_URL
+    api_key: str = field(default="", repr=False)
 
     @classmethod
     def from_runtime(cls) -> GatewaySettings:
@@ -38,10 +40,7 @@ class GatewaySettings:
         key = key_path.read_text(encoding="utf-8").strip()
         if not key:
             raise RuntimeError("The LiteLLM gateway key is empty.")
-        return cls(
-            base_url=os.environ.get("DEEPTUTOR_LITELLM_BASE_URL", cls.base_url),
-            api_key=key,
-        )
+        return cls(api_key=key)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +110,14 @@ class AgentFactory:
             model = OpenAIChatModel(
                 model_name,
                 provider=OpenAIProvider(base_url=gateway.base_url, api_key=gateway.api_key),
+                # This is a gateway alias. The SDK cannot infer Hy4's features
+                # from its name. The gateway accepts max for this alias.
+                profile=OpenAIModelProfile(
+                    supports_thinking=True,
+                    openai_supports_reasoning=True,
+                    openai_chat_supports_max_reasoning_effort=True,
+                    openai_reasoning_efforts=("none", "high", "max"),
+                ),
                 settings=ModelSettings(
                     extra_headers={
                         "x-opencode-session": resolved_session_header(
@@ -121,7 +128,7 @@ class AgentFactory:
             )
         budget = self.budget(role)
         capabilities = [
-            Thinking(effort="max"),
+            Thinking(effort=False if role == "card_writer" else "max"),
             DetectLoops(action="error"),
             *extra_capabilities,
         ]
@@ -130,10 +137,12 @@ class AgentFactory:
             "name": f"mastery_{role}",
             "instructions": instructions,
             "capabilities": capabilities,
+            "retries": 0,
             "model_settings": ModelSettings(
                 first_event_timeout=20.0,
                 request_timeout=budget.timeout,
                 max_retries=0,
+                parallel_tool_calls=False,
             ),
         }
         if role == "assessor":

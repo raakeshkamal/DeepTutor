@@ -3138,7 +3138,8 @@ class LearningService:
             if not ungrounded:
                 validate_evidence(self._store, progress, kp_id, evidence)
             objective = objective_fingerprint(progress, kp_id)
-            decisions = await semantic.judge_answers(
+            judge = kwargs.pop("_assessment_judge", None) or semantic.judge_answers
+            decisions = await judge(
                 config,
                 [
                     {
@@ -3204,6 +3205,7 @@ class LearningService:
         from deeptutor.learning import semantic_assessment as semantic
         from deeptutor.learning.lesson_evidence import LessonUnavailable, objective_fingerprint
 
+        judge = kwargs.pop("_assessment_judge", None) or semantic.judge_answers
         question_id = kwargs.get("question_id", "")
         interaction = (
             self._store.get_interaction(book_id, question_id)
@@ -3319,7 +3321,7 @@ class LearningService:
                         }
                     )
             if items:
-                decisions = await semantic.judge_answers(config, items)
+                decisions = await judge(config, items)
                 verdicts.update({key: value.receipt() for key, value in decisions.items()})
         except (semantic.AssessmentUnavailable, LessonUnavailable) as exc:
             raise MasteryInteractionError(str(exc)) from exc

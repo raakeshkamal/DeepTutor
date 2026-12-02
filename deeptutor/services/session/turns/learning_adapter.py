@@ -194,13 +194,26 @@ class LearningTurnAdapter:
         # Grading is one deterministic engine operation and this tool is its
         # only entry point; calling it here keeps that logic in one place
         # rather than growing a second copy on the runtime side.
+        from deeptutor.capabilities.mastery.pydantic_runtime.assessor import (
+            judge_saved_answers,
+            topic_knowledge_bases,
+        )
         from deeptutor.capabilities.mastery.tools import MasteryGradeTool
+        from deeptutor.services.workspace.knowledge import learning_source_access
+
+        async def judge(_config, items):
+            refs = await topic_knowledge_bases(path_id)
+            with learning_source_access(refs):
+                return await judge_saved_answers(
+                    items, session_id=execution.session_id, knowledge_bases=refs
+                )
 
         try:
             result = await MasteryGradeTool().execute(
                 _mastery_path_id=path_id,
                 _session_id=execution.session_id,
                 _turn_id=execution.turn_id,
+                _assessment_judge=judge,
                 question_id=question_id,
                 **({"answers": answers} if answers is not None else {"answer": text}),
             )

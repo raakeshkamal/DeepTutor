@@ -19,9 +19,11 @@ def test_every_string_declared_reference_resolves() -> None:
     assert len(rows) >= 100
 
 
-def test_manifest_services_are_empty_on_mastery_only_build() -> None:
-    import json
-    from pathlib import Path
+def test_only_the_review_worker_is_registered() -> None:
+    from deeptutor.modules.catalog import manifests
 
-    for p in sorted(Path("deeptutor/modules/manifests").glob("*.json")):
-        assert json.loads(p.read_text()).get("services", []) == [], p
+    assert {
+        (module, service["id"])
+        for module, manifest in manifests().items()
+        for service in manifest["services"]
+    } == {("mastery", "review-cards")}

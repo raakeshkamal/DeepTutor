@@ -722,6 +722,9 @@ class LearningStore:
                         "INSERT INTO mastery_schema_migrations(name, applied_at) VALUES (?, ?)",
                         (migration, time.time()),
                     )
+                from deeptutor.learning.review_cards import migrate_review_cards
+
+                migrate_review_cards(conn)
                 conn.commit()
             self._initialized = True
             _initialized_db_paths.add(db_path)
@@ -1324,6 +1327,17 @@ class LearningStore:
                                 now,
                             ),
                         )
+                    passed_objectives = {
+                        payload["knowledge_point_id"]
+                        for event_type, payload, _, _ in tx.events
+                        if event_type == "evidence.recorded"
+                        and payload.get("result") == "correct"
+                        and payload.get("knowledge_point_id")
+                    }
+                    if passed_objectives:
+                        from deeptutor.learning.review_cards import queue_review_card_jobs
+
+                        queue_review_card_jobs(conn, tx.progress, passed_objectives, now)
                     committed_revision = revision
                     if tx.events:
                         committed_reason = tx.events[-1][0]

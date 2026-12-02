@@ -1,8 +1,4 @@
-"""PydanticAI runtime for the reworked mastery tutor.
-
-Nothing imports this package from the live capability yet. The streaming
-adapter and its offline tests must pass before the old loop is replaced.
-"""
+"""PydanticAI runtime for the mastery tutor."""
 
 from deeptutor.capabilities.mastery.pydantic_runtime.factory import (
     AgentFactory,

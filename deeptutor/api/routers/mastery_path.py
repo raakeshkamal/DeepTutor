@@ -648,6 +648,17 @@ async def get_topic(path_id: str):
     return await asyncio.to_thread(_topic_payload, LearningStore(), path_id)
 
 
+@router.get("/topics/{path_id}/review-cards")
+async def list_available_review_cards(path_id: str):
+    from deeptutor.learning.review_cards import ReviewCardStore
+
+    _validate_book_id(path_id)
+    try:
+        return await asyncio.to_thread(lambda: ReviewCardStore(LearningStore()).available(path_id))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Mastery path not found") from None
+
+
 @router.get("/topics/{path_id}/review-settings")
 async def get_review_settings(path_id: str):
     _validate_book_id(path_id)

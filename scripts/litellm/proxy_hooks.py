@@ -59,7 +59,7 @@ def _as_dict(value: Any) -> dict:
 class ProxyObserver(CustomLogger):
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         # Forward only the session identifier, never a client's authentication.
-        if data.get("model") == "deeptutor-chat":
+        if data.get("model") in {"deeptutor-chat", "deeptutor-worker"}:
             incoming = (data.get("proxy_server_request") or {}).get("headers") or {}
             incoming = {k.lower(): v for k, v in incoming.items()}
             session = incoming.get("x-opencode-session", "")

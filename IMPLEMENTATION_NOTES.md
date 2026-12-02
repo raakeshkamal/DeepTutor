@@ -17,14 +17,24 @@ test keeping them equal to the project dependencies.
 The first rework foundation is also present. `pydantic_runtime/factory.py`
 builds the three agents with pinned PydanticAI 2.77.0 and Harness 0.77.0.
 `streaming.py` maps events without duplicating the orchestrator's `done`.
-`delegation.py` forces a server-fed assessor call on the tutor's first step.
-These files are not mounted by the live capability yet.
+`delegation.py` has an offline-tested independent assessor delegate.
+`MasteryPathCapability` now routes chat turns through `pydantic_runtime/tutor.py`
+on this branch. The new tutor uses the existing path lease and tool dispatcher.
+The dispatcher still keeps private source text and answer keys out of public
+turn events. Posting a quiz still ends the turn without another model request.
 
 Due reviews no longer preempt `next_objective` or enter `mastery_status`.
-Dashboard counts and the scheduler remain unchanged. The old assessment error
-now names the real failure and never says retry. The full suite passes: 648
-Python tests, plus nine gateway tests. The local stack is running and its log
-gate reports zero violations.
+Dashboard counts and the scheduler remain unchanged. Assessment errors no longer
+include raw provider details or encourage a repeat. Study grading passes the
+engine's saved answers to the independent assessor when semantic judgment is
+needed. Exact answers skip the model. The engine still commits the verdict.
+
+Passing grades enqueue card-writing jobs in the mastery database. The job
+uses `deeptutor-worker`, which has no paid fallback. The date scheduler only
+moves due cards into the available pile. The mastery API lists that pile.
+Pop, put back, composer routing, the learner-facing drawer, and deletion of
+the old loop files are pending. The running local stack was not redeployed.
+Verification used offline fixtures, not a live provider call.
 
 ---
 

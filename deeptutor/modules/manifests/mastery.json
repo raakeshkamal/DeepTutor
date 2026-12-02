@@ -128,7 +128,13 @@
     "/mastery",
     "/learning/mastery"
   ],
-  "services": [],
+  "services": [
+    {
+      "id": "review-cards",
+      "start": "deeptutor.capabilities.mastery.pydantic_runtime.card_writer:start_review_worker",
+      "stop": "deeptutor.capabilities.mastery.pydantic_runtime.card_writer:stop_review_worker"
+    }
+  ],
   "requirements": [],
   "executables": [],
   "http_paths": []

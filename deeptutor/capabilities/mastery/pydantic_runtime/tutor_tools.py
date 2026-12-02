@@ -1,0 +1,216 @@
+"""Run existing mastery tools with their private and public results separated."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import json
+from typing import Any
+
+from jsonschema import Draft202012Validator
+from pydantic_ai import CancellationToken, RunContext
+from pydantic_ai.messages import ImageUrl, ModelRequest, UserPromptPart
+from pydantic_ai.tools import ToolDefinition, ToolReturn
+from pydantic_ai.toolsets import AbstractToolset, ToolsetTool
+from pydantic_core import SchemaValidator, core_schema
+
+from deeptutor.agents._shared.tool_composition import MASTERY_TOOL_NAMES
+from deeptutor.agents.loop.pipeline import (
+    _format_ask_user_prompt,
+    _format_user_reply_body,
+    _normalise_user_reply,
+)
+from deeptutor.capabilities.mastery.loop import MasteryLoopCapability
+from deeptutor.capabilities.mastery.pydantic_runtime.assessor import judge_saved_answers
+from deeptutor.core.context import UnifiedContext
+from deeptutor.core.stream import StreamEvent, StreamEventType
+from deeptutor.runtime.agentic.messages import image_content_hashes
+from deeptutor.runtime.agentic.tool_dispatch import DispatchOutcome, dispatch_tool_calls
+from deeptutor.runtime.registry.tool_registry import get_tool_registry
+from deeptutor.runtime.stream_bus import StreamBus
+
+SOURCE = "chat"
+STAGE = "responding"
+FINISH_TOOL = "finish_mastery_turn"
+_ARGS = SchemaValidator(core_schema.dict_schema(keys_schema=core_schema.str_schema()))
+
+
+class MasteryTools(AbstractToolset[None]):
+    """Expose only registered mastery tools and keep the existing event projections."""
+
+    def __init__(
+        self, context: UnifiedContext, stream: StreamBus, mastery: MasteryLoopCapability,
+        *, cancellation_token: CancellationToken | None = None,
+    ) -> None:
+        self.context = context
+        self.stream = stream
+        self.mastery = mastery
+        self.cancellation_token = cancellation_token
+        self.registry = get_tool_registry()
+        self.finished = False
+        self.assessment_attempted = False
+        self.calls = 0
+        self.image_count = 0
+        self.sources: list[dict[str, Any]] = []
+
+    @property
+    def id(self) -> str:
+        return "deeptutor-mastery"
+
+    async def get_tools(self, ctx: RunContext[None]) -> dict[str, ToolsetTool[None]]:
+        tools = {}
+        for definition in self.registry.get_definitions(list(MASTERY_TOOL_NAMES)):
+            schema = deepcopy(definition.to_openai_schema()["function"]["parameters"])
+            if definition.name == "mastery_mode":
+                schema["properties"]["mode"].update(enum=["outline", "study"], description="outline | study")
+                description = "Switch between outline and study when the learner asks."
+            else:
+                description = definition.description
+            tools[definition.name] = ToolsetTool(
+                toolset=self,
+                tool_def=ToolDefinition(
+                    name=definition.name,
+                    description=description,
+                    parameters_json_schema=schema,
+                    sequential=True,
+                    strict=False,
+                ),
+                args_validator=_ARGS,
+                max_retries=0,
+            )
+        return tools
+
+    def _bind(self, name: str, args: dict[str, Any], context: UnifiedContext) -> dict[str, Any]:
+        bound = self.mastery.augment_kwargs(name, args, context)
+        if name == "rag":
+            bound.setdefault("mode", "hybrid")
+            bound["_vision_supported"] = True  # Hy4 and its gateway fallback accept images.
+        return bound
+
+    async def call_tool(
+        self, name: str, tool_args: dict[str, Any], ctx: RunContext[None], tool: ToolsetTool[None]
+    ) -> str | ToolReturn:
+        if self.finished:
+            return "The turn is finished. No action was taken."
+        args = {key: value for key, value in tool_args.items() if not key.startswith("_")}
+        if not Draft202012Validator(tool.tool_def.parameters_json_schema).is_valid(args):
+            return "The tool arguments were invalid. No action was taken."
+        if name == "rag" and args.get("kb_name") not in self.context.knowledge_bases:
+            return "That knowledge base was not attached to this turn."
+
+        if name == "mastery_quiz":
+            # The provider has already responded to these parts. Merely
+            # preparing an image for a later request is not inspection.
+            visual_parts = [
+                {"type": "image_url", "image_url": {"url": content.url}}
+                for message in ctx.messages
+                if isinstance(message, ModelRequest)
+                for part in message.parts
+                if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
+                for content in part.content
+                if isinstance(content, ImageUrl)
+            ]
+            self.context.extension("source_visual_evidence")["image_hashes"] = image_content_hashes(
+                [{"content": visual_parts}]
+            )
+        if name in {"mastery_grade", "mastery_assess"}:
+            if self.assessment_attempted or self.context.metadata.get("mastery_card_grade"):
+                return "No new grade was saved. This turn already has an assessment outcome."
+            self.assessment_attempted = True
+
+        async def judge(_config, items):
+            return await judge_saved_answers(
+                items,
+                session_id=self.context.session_id or ctx.run_id,
+                knowledge_bases=tuple(self.context.knowledge_bases),
+                usage=ctx.usage,
+                limits=ctx.usage_limits,
+                cancellation_token=self.cancellation_token,
+            )
+
+        def bind(tool_name, tool_args, context):
+            bound = self._bind(tool_name, tool_args, context)
+            if tool_name in {"mastery_grade", "mastery_assess"}:
+                bound["_assessment_judge"] = judge
+                bound["_learner_message"] = context.metadata.get(
+                    "mastery_learner_message", context.user_message
+                )
+            return bound
+
+        self.calls += 1
+        outcome = await dispatch_tool_calls(
+            tool_calls=[{
+                "name": name,
+                "arguments": json.dumps(args, ensure_ascii=False),
+                "id": ctx.tool_call_id,
+            }],
+            context=self.context,
+            stream=self.stream,
+            source=SOURCE,
+            stage=STAGE,
+            iteration_index=self.calls,
+            registry=self.registry,
+            kwarg_augmenter=bind,
+            tool_error_message_factory=lambda name, cause: "The tool failed. No result is available.",
+        )
+        self.sources.extend(outcome.sources)
+        result = str(outcome.tool_messages[0]["content"])
+        if outcome.pause:
+            reply = await self._await_reply(outcome)
+            if reply is not None:
+                return reply
+            await self._finish(ctx)
+        else:
+            final = self.mastery.final_text_override(self.context, "")
+            if final is not None or outcome.terminate:
+                await self._finish(ctx, final or "")
+
+        # Private PDF pages are model-only. Public events were already projected
+        # by the dispatcher; never stream the raw PydanticAI tool return.
+        images = []
+        for message in outcome.model_messages:
+            for part in message.get("content", []):
+                if not isinstance(part, dict) or part.get("type") != "image_url":
+                    continue
+                url = part.get("image_url", {}).get("url", "")
+                if url.startswith("data:image/") and self.image_count < 2:
+                    images.append(ImageUrl(url=url))
+                    self.image_count += 1
+        return ToolReturn(result, content=images) if images else result
+
+    async def _finish(self, ctx: RunContext[None], response: str = "") -> None:
+        self.finished = True
+        await ctx.submit_output(FINISH_TOOL, {"response": response})
+
+    async def _await_reply(self, dispatch: DispatchOutcome) -> str | None:
+        questions = (dispatch.pause_payload or {}).get("ask_user") or {}
+        waiter = self.context.runtime.wait_for_user_reply
+        if waiter is None:
+            return None
+        await self.stream.emit(
+            StreamEvent(
+                type=StreamEventType.WAIT_FOR_INPUT,
+                source=SOURCE,
+                stage=STAGE,
+                content=_format_ask_user_prompt(questions),
+                metadata={"ask_user": questions, "tool_call_id": dispatch.pause_tool_call_id},
+            )
+        )
+        raw = await waiter()
+        if raw is None:
+            return None
+        reply, answers = _normalise_user_reply(raw)
+        await self.stream.progress(
+            "",
+            source=SOURCE,
+            stage=STAGE,
+            metadata={
+                "trace_kind": "user_reply",
+                "ask_user_resolved": True,
+                "ask_user_tool_call_id": dispatch.pause_tool_call_id,
+                "reply_preview": reply[:200],
+                **({"answers": answers} if answers else {}),
+            },
+        )
+        if self.context.interaction.end_loop:
+            return None
+        return _format_user_reply_body(reply, answers, questions)

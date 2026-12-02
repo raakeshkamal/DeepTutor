@@ -519,6 +519,7 @@ async def _reject_if_args_missing(
 RESERVED_ARGUMENT_NAMES = frozenset(
     {
         "_assessment_recorded",
+    "_assessment_judge",
         "_attached_kb_names",
         "_bind_active_mode",
         "_bind_active_path",
