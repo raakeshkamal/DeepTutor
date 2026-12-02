@@ -143,6 +143,49 @@ def test_low_confidence_is_refused_even_when_score_passes():
     assert "confidence" in verdict.reason
 
 
+def test_choice_quiz_sends_option_bodies_with_the_letter_key():
+    """A bare letter answer key must not be the only description of the key."""
+    question = dict(
+        _question(),
+        question_type="choice",
+        expected_answer="B",
+        options={
+            "A": "The SDK is installed and the build produced zephyr.elf.",
+            "B": "The firmware was flashed and is running on the board.",
+            "C": "All available toolchains are installed.",
+        },
+    )
+    transport = FakeTransport(
+        answers={"key_supported": _score(3.0), "provenance": _choice()}
+    )
+    verdict = asyncio.run(
+        judge_source_support(
+            question=question,
+            pages=_pages(2),
+            settings=default_settings(),
+            transport=transport,
+            image_urls=["data:image/png;base64,AA0", "data:image/png;base64,AA1"],
+        )
+    )
+    assert verdict.accepted is True
+    state = transport.calls[0]["state"]
+    options_text = next(part for part in state if isinstance(part, str) and part.startswith("ANSWER OPTIONS"))
+    assert "B: The firmware was flashed and is running on the board." in options_text
+    assert "A: The SDK is installed" in options_text
+    assert "ANSWER KEY (private)\nB" in state
+    # Option bodies are text, never nested image parts. The provider rejects those.
+    assert len([part for part in state if isinstance(part, dict)]) == 2
+
+
+def test_qualitative_quiz_has_no_options_text():
+    _, transport = _judge({"key_supported": _score(3.0), "provenance": _choice()})
+    state = transport.calls[0]["state"]
+    assert not any(
+        isinstance(part, str) and "ANSWER OPTIONS" in part for part in state
+    )
+    assert len(state) == 3 + 3 * 2  # three text items, then label/image/text per page
+
+
 def test_request_shape_has_one_top_level_image_per_page():
     _, transport = _judge(
         {"key_supported": _score(3.0), "provenance": _choice()}, page_count=3

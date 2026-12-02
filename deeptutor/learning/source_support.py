@@ -174,6 +174,29 @@ def _render_page_images(pages: list[dict[str, Any]]) -> list[str]:
     return urls if len(urls) == len(pages) else []
 
 
+def _option_bodies(question: dict[str, Any]) -> str:
+    """Render choice option bodies so a letter answer key has meaning.
+
+    ``question_contract`` supplies ``options`` as ``{label: body}``. A choice
+    question stores only a label in ``expected_answer``, so the judge sees a
+    bare letter unless the bodies are sent too. Qualitative questions have no
+    options and return an empty string.
+    """
+    options = question.get("options")
+    if isinstance(options, dict):
+        pairs = [(str(label), str(body)) for label, body in options.items()]
+    elif isinstance(options, (list, tuple)):
+        pairs = [
+            (str(item.get("label", "")), str(item.get("body", "")))
+            for item in options
+            if isinstance(item, dict)
+        ]
+    else:
+        return ""
+    lines = [f"{label}: {body}" for label, body in pairs if label and body]
+    return "ANSWER OPTIONS (private)\n" + "\n".join(lines) if lines else ""
+
+
 def build_state(
     question: dict[str, Any], pages: list[dict[str, Any]], image_urls: list[str]
 ) -> list[Any]:
@@ -191,6 +214,9 @@ def build_state(
         "ANSWER KEY (private)\n" + str(question.get("expected_answer") or ""),
         "ACCEPTED EQUIVALENT TERMS\n" + ", ".join(str(value) for value in accepted),
     ]
+    option_bodies = _option_bodies(question)
+    if option_bodies:
+        state.append(option_bodies)
     for index, (page, url) in enumerate(zip(pages, image_urls), 1):
         ref = page.get("ref") or {}
         state.append(f"SOURCE PAGE {index} of {len(pages)} - {_page_label(ref)}")
