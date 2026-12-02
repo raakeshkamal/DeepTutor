@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 # Models served by the Go endpoint. The User-Agent and the conversation header
 # apply to these even when a test redirects api_base to a local stub.
-GO_MODEL_NAMES = frozenset({"hungerg-free", "openai/hungerg-free"})
+GO_MODEL_NAMES = frozenset({"hy4", "openai/hy4"})
 
 
 def is_go_allowance_exhausted(error: Exception) -> bool:

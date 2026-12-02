@@ -5,12 +5,12 @@ It does not run an OpenCode agent or replace mastery behavior.
 
 ## Routing
 
-- `deeptutor-chat` calls Go's `hungerg-free` through its OpenAI-compatible endpoint.
-- `hungerg-free` is a stealth reasoning model, free for a limited time.
-- It reports no monthly draw against the Go allowance.
+- `deeptutor-chat` calls Go's `hy4` through its OpenAI-compatible endpoint.
+- `hy4` is Tencent's Hy4, served on the Go subscription.
+- Each call draws on the Go allowance. The plan bills no per-request charge.
 - One paid fallback calls OpenRouter's `meta/muse-ember` after an explicit Go allowance rejection.
 - Authentication errors, temporary rate limits, timeouts, and server errors do not authorize paid fallback.
-- A withdrawal of the free model is a not-found error, so it also does not authorize paid fallback.
+- A model the subscription stops serving is a not-found error, so it also does not authorize paid fallback.
 - An OpenRouter failure ends the chain. There is no third model.
 - `deeptutor-openrouter` still supports explicit OpenRouter calls.
 - Background task jobs, including the mastery memory refresh, use `deeptutor-chat`.
@@ -25,15 +25,16 @@ OpenCode documents coding-agent traffic requirements. A proxy does not change th
 ## Preserve the known model settings
 
 DeepSeek V4.1 Flash used a 1,000,000-token context and up to 384,000 output tokens.
-HungerG Free uses the same 1,000,000-token context and up to 65,536 output tokens.
+Hy4 publishes a 1,048,576-token context and up to 65,536 output tokens.
 DeepTutor's per-agent output limits all stay below 10,000 tokens, so the smaller cap fits.
-The active chat profile still records its context and `max` reasoning effort.
+The active chat profile records 1,048,576 as its context and keeps `max` reasoning effort.
 
-HungerG Free publishes no reasoning-effort levels and returns no reasoning text.
-A `reasoning_effort` value is accepted and silently ignored.
-The tutor still works, but DeepTutor shows no thinking stream for it.
-It also accepts images and video, so the vision override stays correct.
+Hy4 publishes the reasoning-effort levels `none` and `high`.
+Go accepts `max` as well and answers normally, so the existing setting stays unchanged.
+It returns its reasoning text, so DeepTutor shows the thinking stream again.
+It reads text, PNG, JPEG, WebP, and GIF, so the vision flag stays on.
 The existing per-agent output limits remain unchanged.
+The `hy4-preview` id is a separate, text-only model. Do not swap the two.
 
 Muse Ember retains its 1,048,576-token context and `max` reasoning setting.
 The pinned LiteLLM OpenRouter adapter rejects this model's reasoning parameter.
@@ -47,7 +48,7 @@ However, DeepTutor includes the endpoint URL in its index signature.
 Keeping the active embedding profile unchanged preserves every existing index identity.
 Do not switch it to the proxy alias without a separate, verified metadata migration.
 
-The former main models were `xiaomi/mimo-v2.6-pro`, then `openai/gpt-6.1-terra`, followed by Muse Ember, then Go's `glm-5.3`, then Go's `deepseek-v4.1-flash`.
+The former main models were `xiaomi/mimo-v2.6-pro`, then `openai/gpt-6.1-terra`, followed by Muse Ember, then Go's `glm-5.3`, then Go's `deepseek-v4.1-flash`, then Go's `hungerg-free`.
 A spare `z-ai/glm-5.3-flash` was removed before the fork migration.
 Terra used a 1,050,000-token context. A saved snapshot records `xhigh` effort.
 These are historical settings, not additional fallback routes.
@@ -125,8 +126,18 @@ The proxy policy tests use local upstream stubs. They never call paid providers.
 
 ```sh
 uv run --no-project --python "$HOME/.local/share/uv/tools/litellm/bin/python" python -m unittest discover -s scripts/litellm/tests -v
-uv run --no-project --python .venv/bin/python python -m pytest tests/services/llm/test_contextual_session_headers.py tests/services/test_local_litellm_catalog.py
 ```
+
+After a restart, ask DeepTutor for one live turn through its own API.
+It proves the session header, the alias resolution, and the Go billing path together.
+
+```sh
+curl -sS --max-time 120 -X POST http://127.0.0.1:8001/api/system/test/llm -H 'Content-Type: application/json' -d '{}'
+tail -1 "$HOME/deeptutor/litellm/usage.jsonl"
+```
+
+The usage line must show the upstream model name and `"billing_source": "go"`.
+A successful call also draws on the Go allowance, so keep the probe count low.
 
 Live checks must verify streaming, tool calls, Go billing, OpenRouter reasoning, and existing knowledge retrieval.
 Never exhaust real allowance merely to test fallback. Use the local stub tests instead.

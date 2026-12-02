@@ -2,19 +2,21 @@
 model_list:
   - model_name: deeptutor-chat
     litellm_params:
-      # Stealth reasoning model, free for a limited time.
-      # It reports no monthly draw against the Go allowance.
-      # It publishes no reasoning-effort levels and returns no reasoning text.
-      model: openai/hungerg-free
+      # Tencent Hy4 on the Go endpoint.
+      # Each call draws on the Go allowance; the plan bills no per-request charge.
+      # It publishes the effort levels none and high, and accepts the others.
+      # It returns its reasoning text, so DeepTutor shows the thinking stream.
+      # It reads text and images, so the vision flag stays on.
+      model: openai/hy4
       api_base: https://opencode.ai/inference/go/openai/v1
       api_key: os.environ/OPENCODE_GO_API_KEY
       timeout: 600
       max_retries: 0
     model_info:
-      id: deeptutor-go-hungerg
+      id: deeptutor-go-hy4
       mode: chat
-      max_tokens: 1000000
-      max_input_tokens: 1000000
+      max_tokens: 1048576
+      max_input_tokens: 1048576
       max_output_tokens: 65536
       # Subscription usage has no additional per-request charge.
       # OpenCode's allowance is recorded separately by proxy_hooks.

@@ -10,9 +10,12 @@ from pathlib import Path
 import shutil
 
 # Display names only; the `deeptutor-chat` alias and every selection ID stay put.
-CHAT_PROFILE_NAME = "OpenCode Go HungerG Free (via LiteLLM)"
-CHAT_MODEL_NAME = "HungerG Free (Go; OpenRouter on quota exhaustion)"
-TASK_MODEL_NAME = "HungerG Free (Go)"
+CHAT_PROFILE_NAME = "OpenCode Go Hy4 (via LiteLLM)"
+CHAT_MODEL_NAME = "Hy4 (Go; OpenRouter on quota exhaustion)"
+TASK_MODEL_NAME = "Hy4 (Go)"
+# Hy4 reads text and images, so DeepTutor keeps offering attachments.
+CHAT_VISION = True
+CHAT_CONTEXT_WINDOW = 1_048_576
 
 
 def _move_background_jobs_to_go(out: dict) -> None:
@@ -30,9 +33,9 @@ def _move_background_jobs_to_go(out: dict) -> None:
     profile["name"] = CHAT_PROFILE_NAME
     model.update(
         name=TASK_MODEL_NAME, model="deeptutor-chat",
-        context_window=1_000_000, reasoning_effort="max",
+        context_window=CHAT_CONTEXT_WINDOW, reasoning_effort="max",
     )
-    model.setdefault("capabilities", {})["vision"] = True
+    model.setdefault("capabilities", {})["vision"] = CHAT_VISION
 
 
 def proxy_catalog(catalog: dict, local_key: str) -> dict:
@@ -43,11 +46,11 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
     main = next(p for p in profiles if p["id"] == service["active_profile_id"])
     model = next(m for m in main["models"] if m["id"] == service["active_model_id"])
     if model["model"] == "deeptutor-chat":
-        # Upgrade existing installs without replacing an explicit override.
-        model.setdefault("capabilities", {}).setdefault("vision", True)
-        # Re-running after a model swap refreshes the visible label only.
+        # Upgrade existing installs to the Hy4 limits and capabilities.
+        model.setdefault("capabilities", {})["vision"] = CHAT_VISION
+        # Re-running after a model swap refreshes the visible label and limits.
         main["name"] = CHAT_PROFILE_NAME
-        model["name"] = CHAT_MODEL_NAME
+        model.update(name=CHAT_MODEL_NAME, context_window=CHAT_CONTEXT_WINDOW)
         _move_background_jobs_to_go(out)
         return out
     if model["model"] != "meta/muse-ember":
@@ -69,9 +72,9 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
             wire_api="chat_completions", extra_headers=deepcopy(headers),
         )
     main["name"] = CHAT_PROFILE_NAME
-    model.update(name=CHAT_MODEL_NAME, model="deeptutor-chat", context_window=1_000_000, reasoning_effort="max")
-    # DeepTutor sees the Custom alias, not the vision-capable upstream model ID.
-    model.setdefault("capabilities", {})["vision"] = True
+    model.update(name=CHAT_MODEL_NAME, model="deeptutor-chat", context_window=CHAT_CONTEXT_WINDOW, reasoning_effort="max")
+    # DeepTutor sees the Custom alias, not the upstream model ID.
+    model.setdefault("capabilities", {})["vision"] = CHAT_VISION
     original["id"] = "llm-profile-litellm-openrouter"
     original["name"] = "OpenRouter Muse Ember (via LiteLLM)"
     original["models"] = [deepcopy(next(m for m in original["models"] if m["id"] == service["active_model_id"]))]
