@@ -81,7 +81,9 @@ roles:
     alias: deeptutor-chat
     thinking: max
     timeout_seconds: 300.0
-    first_event_timeout_seconds: 20.0
+    # A max-reasoning model on an image-heavy lesson prompt needs time before
+    # its first stream event. 20s was too tight and failed real turns.
+    first_event_timeout_seconds: 90.0
   assessor:
     alias: deeptutor-chat
     thinking: max
@@ -96,7 +98,8 @@ roles:
     alias: deeptutor-chat
     thinking: max
     timeout_seconds: 180.0
-    first_event_timeout_seconds: 20.0
+    # Source selection also runs a max-reasoning model over rendered pages.
+    first_event_timeout_seconds: 90.0
 
 request:
   max_retries: 0
