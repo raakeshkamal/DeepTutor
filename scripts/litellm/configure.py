@@ -9,15 +9,29 @@ import os
 from pathlib import Path
 import shutil
 
-# Display names only; the `deeptutor-chat` alias and every selection ID stay put.
-CHAT_PROFILE_NAME = "OpenRouter Muse Ember (via LiteLLM)"
-CHAT_MODEL_NAME = "Muse Ember (OpenRouter; Go on provider failure)"
-TASK_PROFILE_NAME = "OpenCode Go Hy4 (via LiteLLM)"
-TASK_MODEL_NAME = "Hy4 (Go)"
-TASK_MODEL_ROUTE = "deeptutor-go"
-# Ember reads text and images, so DeepTutor keeps offering attachments.
-CHAT_VISION = True
-CHAT_CONTEXT_WINDOW = 1_048_576
+try:
+    from inference_yaml import catalog_labels, load_inference_yaml
+except ImportError:  # imported as scripts.litellm.configure
+    from scripts.litellm.inference_yaml import catalog_labels, load_inference_yaml
+
+# Every label, alias, effort and capability comes from inference.yaml.
+_CATALOG = catalog_labels()
+_CONTRACT = load_inference_yaml()
+_GATEWAY = _CONTRACT["gateway"]
+
+CHAT_PROFILE_NAME = _CATALOG["chat_profile_name"]
+CHAT_MODEL_NAME = _CATALOG["chat_model_name"]
+TASK_PROFILE_NAME = _CATALOG["task_profile_name"]
+TASK_MODEL_NAME = _CATALOG["task_model_name"]
+TASK_MODEL_ROUTE = _CATALOG["task_model_route"]
+CHAT_VISION = _CATALOG["chat_vision"]
+CHAT_CONTEXT_WINDOW = _CATALOG["chat_context_window"]
+CHAT_REASONING_EFFORT = _CATALOG["chat_reasoning_effort"]
+CHAT_ALIAS = _CATALOG["chat_alias"]
+OPENROUTER_ALIAS = _CATALOG["openrouter_alias"]
+LEGACY_OPENROUTER_MODEL = _CATALOG["legacy_openrouter_model"]
+LITELLM_CONNECTION_ID = _CATALOG["litellm_connection_id"]
+PLACEHOLDER_SESSION = _CATALOG["placeholder_session"]
 
 
 def _move_background_jobs_to_go(out: dict) -> None:
@@ -30,12 +44,12 @@ def _move_background_jobs_to_go(out: dict) -> None:
         return
     model = next((m for m in profile.get("models", []) if m["id"] == task.get("active_model_id")), None)
     # Rename only a previous chat pin; leave a foreign choice alone.
-    if model is None or model.get("model") not in {"deeptutor-chat", "deeptutor-openrouter", TASK_MODEL_ROUTE}:
+    if model is None or model.get("model") not in {CHAT_ALIAS, OPENROUTER_ALIAS, TASK_MODEL_ROUTE}:
         return
     profile["name"] = TASK_PROFILE_NAME
     model.update(
         name=TASK_MODEL_NAME, model=TASK_MODEL_ROUTE,
-        context_window=CHAT_CONTEXT_WINDOW, reasoning_effort="max",
+        context_window=CHAT_CONTEXT_WINDOW, reasoning_effort=CHAT_REASONING_EFFORT,
     )
     model.setdefault("capabilities", {})["vision"] = CHAT_VISION
 
@@ -47,7 +61,7 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
     service = out["services"]["llm"]
     main = next(p for p in profiles if p["id"] == service["active_profile_id"])
     model = next(m for m in main["models"] if m["id"] == service["active_model_id"])
-    if model["model"] == "deeptutor-chat":
+    if model["model"] == CHAT_ALIAS:
         # Upgrade existing installs to the Ember limits and capabilities.
         model.setdefault("capabilities", {})["vision"] = CHAT_VISION
         # Re-running after a model swap refreshes the visible label and limits.
@@ -55,12 +69,12 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
         model.update(name=CHAT_MODEL_NAME, context_window=CHAT_CONTEXT_WINDOW)
         _move_background_jobs_to_go(out)
         return out
-    if model["model"] != "meta/muse-ember":
+    if model["model"] != LEGACY_OPENROUTER_MODEL:
         raise ValueError("The active model changed; inspect it before configuring this wrapper.")
-    headers = {"x-opencode-session": "__deeptutor_conversation__"}
+    headers = {_GATEWAY["session_header"]: PLACEHOLDER_SESSION}
     connection = {
-        "id": "conn-litellm", "name": "LiteLLM local", "provider": "custom",
-        "api_key": local_key, "base_url": "http://127.0.0.1:4000/v1",
+        "id": LITELLM_CONNECTION_ID, "name": "LiteLLM local", "provider": "custom",
+        "api_key": local_key, "base_url": _GATEWAY["base_url"],
         "api_format": "openai_chat", "api_version": "", "extra_headers": headers,
     }
     if any(c["id"] == connection["id"] for c in out.get("connections", [])):
@@ -74,13 +88,13 @@ def proxy_catalog(catalog: dict, local_key: str) -> dict:
             wire_api="chat_completions", extra_headers=deepcopy(headers),
         )
     main["name"] = CHAT_PROFILE_NAME
-    model.update(name=CHAT_MODEL_NAME, model="deeptutor-chat", context_window=CHAT_CONTEXT_WINDOW, reasoning_effort="max")
+    model.update(name=CHAT_MODEL_NAME, model=CHAT_ALIAS, context_window=CHAT_CONTEXT_WINDOW, reasoning_effort=CHAT_REASONING_EFFORT)
     # DeepTutor sees the Custom alias, not the upstream model ID.
     model.setdefault("capabilities", {})["vision"] = CHAT_VISION
     original["id"] = "llm-profile-litellm-openrouter"
-    original["name"] = "OpenRouter Muse Ember (via LiteLLM)"
+    original["name"] = CHAT_PROFILE_NAME
     original["models"] = [deepcopy(next(m for m in original["models"] if m["id"] == service["active_model_id"]))]
-    original["models"][0].update(id="llm-model-litellm-muse", model="deeptutor-openrouter")
+    original["models"][0].update(id="llm-model-litellm-muse", model=OPENROUTER_ALIAS)
     profiles.append(original)
     # Background jobs share the Go allowance instead of paid OpenRouter.
     task = out["services"].setdefault("task", {})

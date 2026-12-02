@@ -4,68 +4,40 @@ from __future__ import annotations
 
 from typing import Any
 
+from deeptutor.inference_contract import get_inference_port
+
+# Every model-family decision is declared in inference.yaml. Only the wire
+# shapes (how a style name becomes a provider payload) stay as code below.
+_TABLES = get_inference_port().contract.provider_thinking
+
 #: Reasoning level to ask for on a second attempt, after a first one spent its
-#: whole ``max_tokens`` budget thinking and returned no answer. ``"low"``
-#: rather than ``"minimal"``: local/Qwen models served via vLLM reject
-#: ``"minimal"``, and it disables thinking outright rather than trimming it.
-RETRY_REASONING_EFFORT = "low"
+#: whole ``max_tokens`` budget thinking and returned no answer.
+RETRY_REASONING_EFFORT = _TABLES.retry_reasoning_effort
 
 _THINKING_STYLE_MAP = {
     "thinking_type": lambda enabled: {"thinking": {"type": "enabled" if enabled else "disabled"}},
     "enable_thinking": lambda enabled: {"enable_thinking": enabled},
     "reasoning_split": lambda enabled: {"reasoning_split": enabled},
 }
-# These values are used by callers that need a guaranteed reader-facing
-# response.  ``minimal``/``minimum`` are retained as off sentinels for
-# provider-native thinking controls for backwards compatibility; OpenRouter
-# receives the canonical ``none`` value below.
-_THINKING_OFF_EFFORTS = frozenset({"none", "minimal", "minimum"})
-_PROVIDER_THINKING_STYLES = {
-    "deepseek": "thinking_type",
-    "volcengine": "thinking_type",
-    "volcengine_coding_plan": "thinking_type",
-    "byteplus": "thinking_type",
-    "byteplus_coding_plan": "thinking_type",
-    "dashscope": "enable_thinking",
-    "minimax": "reasoning_split",
-}
+_THINKING_OFF_EFFORTS = frozenset(_TABLES.off_efforts)
+_EFFORT_LEVELS = frozenset(_TABLES.effort_levels)
+_PROVIDER_THINKING_STYLES = dict(_TABLES.provider_styles)
 _PROVIDER_REASONING_PATTERNS = {
-    "deepseek": ("deepseek-v4-pro", "deepseek-reasoner"),
-    "dashscope": ("qwen3", "qwen-3", "qwq", "qwen-plus"),
+    name: tuple(patterns) for name, patterns in _TABLES.provider_reasoning_patterns.items()
 }
-# Models that ship with thinking enabled by default and burn the entire
-# `max_tokens` budget on reasoning unless we explicitly turn it off via the
-# top-level ``reasoning_effort`` field. Substring match — also catches the
-# ``models/<id>`` prefix some clients use.
 _PROVIDER_DEFAULT_OFF_PATTERNS: dict[str, tuple[str, ...]] = {
-    "gemini": ("gemini-2.5", "gemini-3"),
+    name: tuple(patterns) for name, patterns in _TABLES.default_off_patterns.items()
 }
-# Models matched above that cannot turn thinking off at all: they reject
-# ``reasoning_effort="none"`` with a 400, and "minimal" is the lowest level
-# they accept (#734). Kept beside the patterns it narrows so adding a family
-# to one table is an obvious prompt to check the other.
 _MINIMAL_NOT_OFF_PATTERNS: dict[str, tuple[str, ...]] = {
-    "gemini": ("gemini-3", "gemini-2.5-pro"),
+    name: tuple(patterns) for name, patterns in _TABLES.minimal_not_off_patterns.items()
 }
-_CUSTOM_MODEL_THINKING_STYLES: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("qwen3", "qwen-3", "qwq", "qwen-plus"), "enable_thinking"),
-    (("deepseek-v4-pro", "deepseek-reasoner", "deepseek-r1"), "thinking_type"),
+_CUSTOM_MODEL_THINKING_STYLES: tuple[tuple[tuple[str, ...], str], ...] = tuple(
+    (tuple(entry.patterns), entry.style) for entry in _TABLES.custom_model_thinking_styles
 )
-# Models we send an explicit "thinking off" to, by model substring and by
-# (provider, model) pair. Both are deliberately EMPTY.
-#
-# ``deepseek-v4-flash`` used to be listed here to dodge the mid-conversation
-# ``reasoning_content must be passed back`` 400 (#1058). That is not what fixes
-# it — echoing the previous round's reasoning on the assistant turn that issued
-# the tool calls is, and that landed in the same change (see
-# ``assistant_message_with_tool_calls``). Keeping the switch off as well bought
-# nothing and cost every flash user their entire reasoning stream: the model
-# emits reasoning happily, and we were the ones suppressing it.
-#
-# Add a model here only when the provider itself cannot be made to work with
-# thinking on — not to work around a payload we control.
-_THINKING_DISABLED_BY_DEFAULT_MODELS: tuple[str, ...] = ()
-_THINKING_DISABLED_BY_DEFAULT: tuple[tuple[str, str], ...] = ()
+_THINKING_DISABLED_BY_DEFAULT_MODELS = tuple(_TABLES.disabled_by_default_models)
+_THINKING_DISABLED_BY_DEFAULT = tuple(
+    (provider, model) for provider, model in _TABLES.disabled_by_default
+)
 
 
 def minimax_reasoning_kwargs(
@@ -77,14 +49,14 @@ def minimax_reasoning_kwargs(
     https://platform.minimax.io/docs/api-reference/text-anthropic-api.
     """
     name = model.lower()
-    if name not in {"minimax-m3.1-flash", "minimax-m3"}:
+    if name not in set(_TABLES.minimax_models):
         return None
-    if name == "minimax-m3":
+    if name == _TABLES.minimax_base_model:
         if not effort and not anthropic:
             # Omission retains each protocol's own default, including when an
             # agentic OpenAI facade forwards this request to Anthropic Messages.
             return {}
-        enabled = effort not in {"none", "minimal", "minimum"} if effort else not anthropic
+        enabled = effort not in _THINKING_OFF_EFFORTS if effort else not anthropic
         thinking = {"type": "adaptive" if enabled else "disabled"}
         return {"thinking": thinking} if anthropic else {"extra_body": {"thinking": thinking}}
     # Flash always uses adaptive reasoning. Saved off/binary values fall back
@@ -95,7 +67,7 @@ def minimax_reasoning_kwargs(
         if anthropic
         else {"extra_body": {"thinking": thinking, "reasoning_split": True}}
     )
-    if effort in {"low", "medium", "high", "xhigh", "max"}:
+    if effort in _EFFORT_LEVELS:
         if anthropic:
             result["output_config"] = {"effort": effort}
         else:
@@ -192,8 +164,8 @@ def build_openai_compatible_reasoning_kwargs(
             return minimax
     if (
         provider_name == "openrouter"
-        and model_name.lower() == "minimax/minimax-m3.1-flash:free"
-        and reasoning_effort in {"none", "minimal", "minimum"}
+        and model_name.lower() == _TABLES.openrouter_flash_model
+        and reasoning_effort in _THINKING_OFF_EFFORTS
     ):
         return {}
     if reasoning_effort == "":
@@ -225,7 +197,7 @@ def build_openai_compatible_reasoning_kwargs(
     resolved_effort = reasoning_effort
     if resolved_effort is None:
         if patterns and _matches(model_name, patterns):
-            resolved_effort = "high"
+            resolved_effort = _TABLES.default_inferred_effort
         else:
             resolved_effort = default_reasoning_effort_for(provider_name, model_name)
     elif str(resolved_effort).strip().lower() == "none":

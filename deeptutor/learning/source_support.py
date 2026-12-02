@@ -19,17 +19,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# A single named constant, so the accept bar is tunable without editing the prompt.
-SUPPORT_ACCEPT_THRESHOLD = 2.0
+from deeptutor.inference_contract import get_inference_port
 
-SETTINGS_FILENAME = "source_support.json"
-MAX_SOURCE_PAGES = 6
+# Every default is declared in inference.yaml. A missing runtime settings file
+# still works, because the contract is the seed.
+_DECISION = get_inference_port().contract.decision
+SUPPORT_ACCEPT_THRESHOLD = _DECISION.accept_threshold
+SETTINGS_FILENAME = _DECISION.settings_filename
+MAX_SOURCE_PAGES = _DECISION.max_source_pages
 
 DEFAULT_SETTINGS: dict[str, Any] = {
-    "decision_model": "openrouter/google/gemini-decision-1",
-    "accept_threshold": SUPPORT_ACCEPT_THRESHOLD,
-    "min_confidence": 0.5,
-    "timeout_seconds": 20.0,
+    "decision_model": _DECISION.model,
+    "accept_threshold": _DECISION.accept_threshold,
+    "min_confidence": _DECISION.min_confidence,
+    "timeout_seconds": _DECISION.timeout_seconds,
 }
 
 _SCORE_INSTRUCTIONS = (

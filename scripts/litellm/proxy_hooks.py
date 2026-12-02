@@ -10,15 +10,21 @@ from typing import Any
 import litellm
 from litellm.integrations.custom_logger import CustomLogger
 
+try:
+    from inference_yaml import proxy_policy
+except ImportError:  # imported as scripts.litellm.proxy_hooks
+    from scripts.litellm.inference_yaml import proxy_policy
+
 logger = logging.getLogger(__name__)
 
-# Models served by the Go endpoint. The User-Agent and the conversation header
-# apply to these even when a test redirects api_base to a local stub.
-GO_MODEL_NAMES = frozenset({"hy4", "openai/hy4"})
+# Provider decisions are declared in inference.yaml, not in this hook.
+_POLICY = proxy_policy()
+GO_MODEL_NAMES = frozenset(_POLICY["go_model_names"])
+_GO_API_BASE_PREFIX = _POLICY["go_api_base_prefix"]
 
 # A request the paid primary rejected on its own terms fails the same way on
 # the free route, so these statuses never start a second attempt.
-_REQUEST_SIDE_STATUS = frozenset({400, 401, 403, 404, 405, 409, 413, 422})
+_REQUEST_SIDE_STATUS = frozenset(_POLICY["request_side_status"])
 
 
 def is_provider_failure(error: Exception) -> bool:
@@ -48,7 +54,7 @@ class GoFallbackRouter(litellm.Router):
         content_policy_fallbacks, model_group, args, kwargs,
         include_fallback_errors=False,
     ):
-        if model_group != "deeptutor-chat":
+        if model_group != _POLICY["primary_model_group"]:
             raise e
         if not is_provider_failure(e):
             raise e
@@ -69,24 +75,26 @@ def _as_dict(value: Any) -> dict:
 class ProxyObserver(CustomLogger):
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         # Forward only the session identifier, never a client's authentication.
-        if data.get("model") in {"deeptutor-chat", "deeptutor-worker"}:
+        if data.get("model") in set(_POLICY["session_aliases"]):
             incoming = (data.get("proxy_server_request") or {}).get("headers") or {}
             incoming = {k.lower(): v for k, v in incoming.items()}
-            session = incoming.get("x-opencode-session", "")
-            if not session or session == "__deeptutor_conversation__":
+            header = _POLICY["session_header"]
+            session = incoming.get(header, "")
+            if not session or session == _POLICY["session_placeholder"]:
                 from fastapi import HTTPException
-                raise HTTPException(400, "A resolved x-opencode-session is required.")
+                raise HTTPException(400, f"A resolved {header} is required.")
             headers = dict(data.get("extra_headers") or {})
-            headers["x-opencode-session"] = session
+            headers[header] = session
             data["extra_headers"] = headers
         return data
 
     async def async_pre_call_deployment_hook(self, kwargs, call_type):
         headers = dict(kwargs.get("extra_headers") or {})
-        if str(kwargs.get("api_base", "")).startswith("https://opencode.ai/") or kwargs.get("model") in GO_MODEL_NAMES:
-            headers["User-Agent"] = "DeepTutor/1.7.4 (LiteLLM gateway)"
+        if str(kwargs.get("api_base", "")).startswith(_GO_API_BASE_PREFIX) or kwargs.get("model") in GO_MODEL_NAMES:
+            headers["User-Agent"] = _POLICY["user_agent"]
         else:
-            headers = {k: v for k, v in headers.items() if k.lower() != "x-opencode-session"}
+            session_header = _POLICY["session_header"]
+            headers = {k: v for k, v in headers.items() if k.lower() != session_header}
         kwargs["extra_headers"] = headers
         return kwargs
 
@@ -96,9 +104,13 @@ class ProxyObserver(CustomLogger):
         info = litellm_call_info or {}
         base = str(info.get("api_base") or "")
         model_id = str((info.get("model_info") or {}).get("id") or "")
-        if "opencode.ai" in base or model_id.startswith("deeptutor-go-"):
+        if _POLICY["go_route_host"] in base or model_id.startswith(tuple(_POLICY["go_model_id_prefixes"])):
             route = "go"
-        elif "openrouter.ai" in base or model_id.startswith(("deeptutor-openrouter-", "deeptutor-chat-muse")) or info.get("custom_llm_provider") == "openrouter":
+        elif (
+            _POLICY["openrouter_route_host"] in base
+            or model_id.startswith(tuple(_POLICY["openrouter_model_id_prefixes"]))
+            or info.get("custom_llm_provider") == _POLICY["openrouter_provider_name"]
+        ):
             route = "openrouter"
         else:
             return None

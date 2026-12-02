@@ -1,4 +1,9 @@
-"""One construction point for every PydanticAI mastery agent."""
+"""One construction point for every PydanticAI mastery agent.
+
+This module contains no model names, effort levels, timeouts, or capability
+flags. It asks :mod:`deeptutor.inference_contract` to resolve a role and uses
+whatever the validated ``inference.yaml`` declares.
+"""
 
 from __future__ import annotations
 
@@ -18,25 +23,27 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness import DetectLoops
 
+from deeptutor.inference_contract import ResolvedRole, get_inference_port
 from deeptutor.learning.semantic_assessment import Verdict
 
 
+# Agent roles are application concepts, not model decisions. The set stays in
+# code; everything each role *means* is declared in inference.yaml.
 AgentRole = Literal["tutor", "assessor", "card_writer", "lesson"]
-_PLACEHOLDER_SESSION = "__deeptutor_conversation__"
-_GATEWAY_URL = "http://127.0.0.1:4000/v1"
 
 
 @dataclass(frozen=True, slots=True)
 class GatewaySettings:
-    """Connection details for the existing local LiteLLM gateway."""
+    """Connection details resolved from the inference contract."""
 
-    base_url: str = _GATEWAY_URL
+    base_url: str = field(default_factory=lambda: get_inference_port().base_url)
     api_key: str = field(default="", repr=False)
 
     @classmethod
     def from_runtime(cls) -> GatewaySettings:
+        port = get_inference_port()
         home = Path(os.environ.get("DEEPTUTOR_HOME", str(Path.home() / "deeptutor")))
-        key_path = home / "litellm" / "proxy.key"
+        key_path = home / port.contract.gateway.api_key_file
         key = key_path.read_text(encoding="utf-8").strip()
         if not key:
             raise RuntimeError("The LiteLLM gateway key is empty.")
@@ -51,18 +58,6 @@ class RunBudget:
     timeout: float
 
 
-# The wall clock is the only guard. Counting tool calls or model requests stops
-# a turn before it writes an answer: one preparation plus a few searches plus a
-# final reply already exceeds a small limit. Agents still get DetectLoops, so an
-# identical repeated tool call is caught without a numeric cap.
-_BUDGETS: dict[AgentRole, RunBudget] = {
-    "tutor": RunBudget(None, 300.0),
-    "assessor": RunBudget(None, 180.0),
-    "card_writer": RunBudget(None, 180.0),
-    "lesson": RunBudget(None, 180.0),
-}
-
-
 def resolved_session_header(session_id: str, *, owner_id: str = "", workspace_id: str = "") -> str:
     """Return the gateway's required resolved session identity.
 
@@ -71,30 +66,44 @@ def resolved_session_header(session_id: str, *, owner_id: str = "", workspace_id
     learner or worker identity.
     """
 
+    placeholder = get_inference_port().contract.gateway.session_placeholder
     candidate = session_id.strip()
-    if not candidate or candidate == _PLACEHOLDER_SESSION:
+    if not candidate or candidate == placeholder:
         raise ValueError("A resolved session id is required for a mastery agent.")
     identity = f"{owner_id}:{workspace_id}:{candidate}"
     return "dt_" + hashlib.sha256(identity.encode()).hexdigest()
 
 
+def _profile_kwargs(resolved: ResolvedRole) -> dict[str, Any]:
+    """Turn declared profile data into provider-model constructor arguments."""
+    return {
+        key: tuple(value) if isinstance(value, list) else value
+        for key, value in resolved.profile.items()
+    }
+
+
 class AgentFactory:
-    """Build tutor, assessor, card-writer and lesson agents with one policy."""
+    """Build tutor, assessor, card-writer and lesson agents from one contract."""
 
     def __init__(
         self,
         gateway: GatewaySettings | None = None,
         *,
-        tutor_model: str = "deeptutor-chat",
-        worker_model: str = "deeptutor-worker",
+        tutor_model: str | None = None,
+        worker_model: str | None = None,
     ) -> None:
         self._gateway = gateway
+        # Explicit overrides survive for out-of-tree callers. The defaults now
+        # come from the role declaration, not from a Python literal.
         self._tutor_model = tutor_model
         self._worker_model = worker_model
 
     @staticmethod
     def budget(role: AgentRole) -> RunBudget:
-        return _BUDGETS[role]
+        resolved = get_inference_port().resolve(role)
+        # Usage limits are declared once for every role in the contract. An
+        # empty declaration means the wall clock is the only guard.
+        return RunBudget(None, resolved.timeout_seconds)
 
     def build(
         self,
@@ -109,38 +118,32 @@ class AgentFactory:
     ) -> Agent[Any, Any]:
         """Build one agent. Tests inject ``TestModel`` or ``FunctionModel``."""
 
+        port = get_inference_port()
+        resolved = port.resolve(role)
+        request = port.contract.request
+        gateway_spec = port.contract.gateway
+
         if model is None:
             gateway = self._gateway or GatewaySettings.from_runtime()
-            model_name = (
-                self._tutor_model
-                if role in {"tutor", "assessor", "lesson"}
-                else self._worker_model
+            # A legacy explicit override wins; otherwise the declared alias.
+            override = (
+                self._tutor_model if role in {"tutor", "assessor", "lesson"} else self._worker_model
             )
             model = OpenAIChatModel(
-                model_name,
+                override or resolved.alias,
                 provider=OpenAIProvider(base_url=gateway.base_url, api_key=gateway.api_key),
-                # This is a gateway alias. The SDK cannot infer Hy4's features
-                # from its name. The gateway accepts max for this alias.
-                profile=OpenAIModelProfile(
-                    supports_thinking=True,
-                    openai_supports_reasoning=True,
-                    openai_chat_supports_max_reasoning_effort=True,
-                    openai_reasoning_efforts=("none", "high", "max"),
-                ),
+                profile=OpenAIModelProfile(**_profile_kwargs(resolved)),
                 settings=ModelSettings(
                     extra_headers={
-                        "x-opencode-session": resolved_session_header(
+                        gateway_spec.session_header: resolved_session_header(
                             session_id, owner_id=owner_id, workspace_id=workspace_id
                         )
                     }
                 ),
             )
         budget = self.budget(role)
-        # The lesson agent selects sources, so it thinks at the same level as
-        # the tutor and assessor. Only the card writer stays on a short,
-        # unthinking structured pass.
         capabilities = [
-            Thinking(effort=False if role == "card_writer" else "max"),
+            Thinking(effort=resolved.thinking),
             DetectLoops(action="error"),
             *extra_capabilities,
         ]
@@ -149,12 +152,12 @@ class AgentFactory:
             "name": f"mastery_{role}",
             "instructions": instructions,
             "capabilities": capabilities,
-            "retries": 0,
+            "retries": request.retries,
             "model_settings": ModelSettings(
-                first_event_timeout=20.0,
+                first_event_timeout=resolved.first_event_timeout_seconds,
                 request_timeout=budget.timeout,
-                max_retries=0,
-                parallel_tool_calls=False,
+                max_retries=request.max_retries,
+                parallel_tool_calls=request.parallel_tool_calls,
             ),
         }
         if role == "assessor":
