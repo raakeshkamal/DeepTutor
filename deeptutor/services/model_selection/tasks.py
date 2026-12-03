@@ -61,11 +61,6 @@ class TaskKind(StrEnum):
     """
 
     SESSION_TITLE = "session_title"
-    CHAT_STARTERS = "chat_starters"
-    CHAT_ASK_HINT = "chat_ask_hint"
-    MASTERY_ASK_HINT = "mastery_ask_hint"
-    MASTERY_GOAL_NAME = "mastery_goal_name"
-    READING_ASK_HINT = "reading_ask_hint"
     READING_QUIZ = "reading_quiz"
     READING_VOCABULARY = "reading_vocabulary"
     READING_TRANSLATION = "reading_translation"
@@ -84,11 +79,6 @@ class TaskKindSpec:
 # first, then within it the call that runs most often.
 TASK_KINDS: tuple[TaskKindSpec, ...] = (
     TaskKindSpec(TaskKind.SESSION_TITLE, "chat"),
-    TaskKindSpec(TaskKind.CHAT_STARTERS, "chat"),
-    TaskKindSpec(TaskKind.CHAT_ASK_HINT, "chat"),
-    TaskKindSpec(TaskKind.MASTERY_GOAL_NAME, "mastery"),
-    TaskKindSpec(TaskKind.MASTERY_ASK_HINT, "mastery"),
-    TaskKindSpec(TaskKind.READING_ASK_HINT, "reading"),
     TaskKindSpec(TaskKind.READING_VOCABULARY, "reading"),
     TaskKindSpec(TaskKind.READING_TRANSLATION, "reading"),
     TaskKindSpec(TaskKind.READING_GUIDANCE, "reading"),

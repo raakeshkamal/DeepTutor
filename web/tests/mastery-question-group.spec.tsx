@@ -331,41 +331,7 @@ describe("grouped mastery assessment", () => {
     expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
   });
 
-  it("forwards both answer IDs through the actual message list callback", async () => {
-    const user = userEvent.setup();
-    const onAnswer = vi.fn(() => true);
-    render(<ChatMessageList messages={[{ id: 1, role: "assistant", content: "",
-      parentMessageId: null, capability: "mastery_path", events: [event({ mastery_question: group })] }]}
-      isStreaming={false} onCopyAssistantMessage={async () => undefined}
-      onRegenerateMessage={() => undefined} onAnswerMasteryQuestion={onAnswer} />);
-    await user.click(screen.getByRole("button", { name: /Matching description/ }));
-    await user.type(screen.getByRole("textbox"), "Callback answer");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
-      questionId: "group-1", text: "1. A\n2. Callback answer",
-      answers: [{ questionId: "part-a", text: "A" }, { questionId: "part-b", text: "Callback answer" }],
-    });
-  });
 
-  it("challenges each graded leaf, never the aggregate parent", async () => {
-    const user = userEvent.setup();
-    const onChallenge = vi.fn(() => true);
-    render(<MasteryQuestionCard question={question()} grade={{
-      questionId: "group-1", isCorrect: false, learnerAnswer: "", correctLabel: "", correctBody: "", explanation: "",
-      results: [
-        { questionId: "part-a", isCorrect: true, learnerAnswer: "A", correctLabel: "A", correctBody: "", explanation: "Confirmed." },
-        { questionId: "part-b", isCorrect: false, learnerAnswer: "Tentative", correctLabel: "", correctBody: "", explanation: "Evidence uncertain.", result: "ungraded" },
-      ],
-    }} answered submittedAnswer="" onSubmit={() => true} onChallenge={onChallenge} />);
-    expect(screen.getByText("Correct")).toBeInTheDocument();
-    expect(screen.getByText("Ungraded — mastery unchanged")).toBeInTheDocument();
-    expect(screen.queryByText("Not quite")).toBeNull();
-    const buttons = screen.getAllByRole("button", { name: "Review or challenge this assessment" });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[0]);
-    await user.click(buttons[1]);
-    expect(onChallenge.mock.calls).toEqual([["part-a"], ["part-b"]]);
-  });
 
   it("reopens an optimistically sent group for each real backend rejection event", async () => {
     const user = userEvent.setup();

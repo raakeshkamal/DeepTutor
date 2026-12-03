@@ -31,6 +31,8 @@ def path_id(tmp_path, monkeypatch):
 @pytest.fixture
 def judged(monkeypatch):
     """Ask for clarification first, then accept; record what was graded."""
+    from deeptutor.learning.service import LearningService
+
     answers: list[str] = []
 
     async def judge(_config, items):
@@ -46,7 +48,14 @@ def judged(monkeypatch):
         )
         return {item["question_id"]: verdict for item in items}
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
+    original = LearningService.assess_qualitative_semantic
+
+    async def wrapped(self, *args, **kwargs):
+        if kwargs.get("_assessment_judge") is None:
+            kwargs["_assessment_judge"] = judge
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(LearningService, "assess_qualitative_semantic", wrapped)
     return answers
 
 
@@ -66,15 +75,18 @@ async def _build(path_id):
     return f"{path_id}_m0_kp0"
 
 
-async def _assess(path_id, kp, message, *, session="s1", turn):
-    result = await MasteryAssessTool().execute(
-        _mastery_path_id=path_id,
-        _mastery_session_mode=STUDY,
-        _session_id=session,
-        _turn_id=turn,
-        knowledge_point_id=kp,
-        _learner_message=message,
-    )
+async def _assess(path_id, kp, message, *, session="s1", turn, judge=None):
+    kwargs = {
+        "_mastery_path_id": path_id,
+        "_mastery_session_mode": STUDY,
+        "_session_id": session,
+        "_turn_id": turn,
+        "knowledge_point_id": kp,
+        "_learner_message": message,
+    }
+    if judge is not None:
+        kwargs["_assessment_judge"] = judge
+    result = await MasteryAssessTool().execute(**kwargs)
     assert result.success, result.content
     return json.loads(result.content)
 
@@ -105,11 +117,10 @@ async def test_a_retried_clarification_turn_does_not_append_twice(path_id, monke
         )
         return {item["question_id"]: verdict for item in items}
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
     kp = await _build(path_id)
-    await _assess(path_id, kp, EXPLANATION, turn="t1")
-    await _assess(path_id, kp, CLARIFICATION, turn="t2")
-    await _assess(path_id, kp, CLARIFICATION, turn="t2")
+    await _assess(path_id, kp, EXPLANATION, turn="t1", judge=judge)
+    await _assess(path_id, kp, CLARIFICATION, turn="t2", judge=judge)
+    await _assess(path_id, kp, CLARIFICATION, turn="t2", judge=judge)
 
     assert answers[1] == answers[2] == f"{EXPLANATION}\n\n{CLARIFICATION}"
 
@@ -143,13 +154,17 @@ async def test_failed_assessment_retains_explanation_without_grading_or_duplicat
             kp: semantic_assessment.Verdict(result="correct", confidence=0.95, feedback="Complete")
         }
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
     service = LearningService()
     for _ in range(2):
         with pytest.raises(MasteryInteractionError, match="timed out"):
             await service.assess_qualitative_semantic(
-                path_id, kp, learner_answer=EXPLANATION, session_id="s1", turn_id="t1"
+                path_id,
+                kp,
+                learner_answer=EXPLANATION,
+                session_id="s1",
+                turn_id="t1",
+                _assessment_judge=judge,
             )
     assert not LearningStore().load(path_id).learning_evidence
-    await _assess(path_id, kp, CLARIFICATION, turn="t2")
+    await _assess(path_id, kp, CLARIFICATION, turn="t2", judge=judge)
     assert answers == [EXPLANATION, EXPLANATION, EXPLANATION + "\n\n" + CLARIFICATION]

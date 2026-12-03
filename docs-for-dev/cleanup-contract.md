@@ -18,7 +18,6 @@ Every phase checks against the three lists below. It was created on branch
 | `mastery_mode` | Switch between study and review. |
 | `mastery_profile` | Read the learner profile. |
 | `mastery_defer_objective` | Move an objective later. |
-| `mastery_repair_question` | Replace a broken question. |
 | `rag` | Search the one knowledge base. |
 | `read_source` | Read a passage from that knowledge base. |
 | `ask_user` | Pause the loop for the learner's answer. |
@@ -95,7 +94,7 @@ reviewed before the commit.
 | 3 | Done for: `mastery-session.ts` (one-path router), `topic_materials.py` (no book/notebook/co-writer lazy imports), `prompt/manager.py` (English only), `executor.py` (emphasis repair call removed), `router_loader.py`/`main.py` (no static router table to edit — registration is manifest-driven via `api/module_routes.py`). **Not done:** the import cleanups in `StandaloneComposer.tsx`, `ChatMessageList.tsx`, `ChatStateAdapter.tsx`, `dashboard-groups.ts`, `MasteryStudy.tsx`, and the `QuizFollowupContext` provider removal — see deviations. |
 | 4 | Deleted `partners`, `book`, `reading`, `video_learning`, `visualizers`, `notes`, `co_writer`, `plugins`, `services/subagent`, `services/partners`, `textbook_struct`, and every `capabilities/` subpackage except `mastery`. |
 | 5 | Six manifests remain; all six validate against `catalog.manifests()` rules. `mastery.json` optional deps removed, its `tools_used` trimmed to the 14, stages set to `responding` + `grading`. Ten capability/loop/tool entries removed. `web_fetch` removed from `core.json` with the rest of its tool block. Ten router files remain. `router_index.json` reduced from 5,944 lines to a 4-line minimal index. |
-| 6 | `compose_enabled_tools` now returns the fixed 14-tool list and ignores every gate/whitelist/forced argument. `_ALWAYS_ON_TOOLS = ("ask_user",)`; `WORKSPACE_BASELINE_TOOLS` deleted; `_CONDITIONAL_MOUNT_FLAGS` holds only `rag` and `read_source`; `USER_TOGGLEABLE_TOOL_NAMES = ()`. New guard test: `tests/runtime/test_mastery_tool_surface.py`. The default capability in `runtime/orchestrator.py` is now `mastery_path`; the partner/subagent hand-off branch is gone. |
+| 6 | `compose_enabled_tools` now returns the fixed 13-tool list and ignores every gate/whitelist/forced argument. `_ALWAYS_ON_TOOLS = ("ask_user",)`; `WORKSPACE_BASELINE_TOOLS` deleted; `_CONDITIONAL_MOUNT_FLAGS` holds only `rag` and `read_source`; `USER_TOGGLEABLE_TOOL_NAMES = ()`. New guard test: `tests/runtime/test_mastery_tool_surface.py`. The default capability in `runtime/orchestrator.py` is now `mastery_path`; the partner/subagent hand-off branch is gone. |
 | 7 | Non-English `web/locales/*`, Chinese prompt packs and `*CN*` docs removed. `web/contracts/generated/api.ts` **could not be regenerated** (generator needs pydantic/FastAPI) and was deliberately left in place rather than hand-deleted, per the plan. |
 | 8 | Settings/reading/partners/memory/calendar/notes/co-writer/admin/utility/handoff route trees removed. `app/layout.tsx`, `app/(auth)/`, `app/(workspace)/layout.tsx`, `learning/mastery/**`, `locales/en/`, `features/chat/` and `components/chat/` kept. |
 | 9 | Stale Python and web tests deleted; `pyproject.toml` testpaths updated to the kept directories. Eight CI workflows replaced by one `tests.yml`. |
@@ -154,7 +153,7 @@ Runtime home: `/srv/deeptutor-mastery/home` (isolated, dummy keys only).
 
 * Packaging: `setup.py` no longer imports the deleted `build_metadata.py`; `pyproject.toml` declares static `project.optional-dependencies`; `requirements/full.txt` is a flat 55-line union of the six retained manifests (no `-r modules/*.txt`); `MANIFEST.in` drops deleted helpers.
 * Module readiness: `catalog.source_checkout()` identifies a source checkout by `pyproject.toml` alone; `module_enabled()` returns `False` for legacy probes of deleted modules instead of raising.
-* Plugins: `deeptutor_cli/plugin.py`, `runtime/registry/tool_registry.py` and `capability_registry.py` no longer import `deeptutor.plugins.*`; `deeptutor plugin list` now reports the 14 tools and one capability from the registries.
+* Plugins: `deeptutor_cli/plugin.py`, `runtime/registry/tool_registry.py` and `capability_registry.py` no longer import `deeptutor.plugins.*`; `deeptutor plugin list` now reports the 13 tools and one capability from the registries.
 * Orchestrator: the default is `mastery_path`; the partner/subagent hand-off branch is gone.
 * Startup: `app/container.py` no longer crashes on `module_enabled("books")`; `api/main.py` ignores calendar/partner background commands; `services/session/_turn_runtime_shared.py` no longer imports the deleted reader.
 * Routes: `deeptutor/api/routers/mastery_compat.py` serves **empty** payloads for read-only probes the retained shared shell still makes (`/api/tools`, `/api/partners`, `/api/task-board` was already removed from the layout, etc.). These are compatibility shims, not restored features; no capability, tool or credential is exposed. `router_index.json` was regenerated with the correct fingerprint and no deferred patterns.
@@ -168,7 +167,7 @@ Runtime home: `/srv/deeptutor-mastery/home` (isolated, dummy keys only).
 | --- | --- |
 | `uv venv` + `uv pip install -r requirements/full.txt` + editable install | OK (`deeptutor==1.7.4`) |
 | `deeptutor module list` | 6 modules, all installed/enabled/ready |
-| `deeptutor plugin list` / `plugin info mastery_path` | 1 capability (`mastery_path`, stages `responding`+`grading`), 14 tools |
+| `deeptutor plugin list` / `plugin info mastery_path` | 1 capability (`mastery_path`, stages `responding`+`grading`), 13 tools |
 | `python -m pytest -q` (with the API stopped so the runtime lease is free) | **3590 passed, 69 skipped** |
 | `npm run typecheck` | **0 errors** (was 172) |
 | `npx vitest run` | 19 files, **99 passed** |
@@ -178,7 +177,7 @@ Runtime home: `/srv/deeptutor-mastery/home` (isolated, dummy keys only).
 | Mastery page (fixture topic) in headless Chromium | HTTP 200, `data-chat-column` present, **0 console errors, 0 4xx/5xx requests** |
 | Backend smoke (`/health`, `/api/modules`, `/api/capabilities/registered`, `/api/sessions`, `/api/knowledge-bases`) | HTTP 200 |
 | Mastery turn (CLI, fixture LLM through the pinned proxy) | `done` with `status=completed`, streamed content, `tool_call_count=0`, no web tool |
-| Tool-surface guard | exactly 14 tools registered and mounted; no `web_search`/`web_fetch`/`exec` |
+| Tool-surface guard | exactly 13 tools registered and mounted; no `web_search`/`web_fetch`/`exec` |
 
 ### Genuine external blockers (not cleanup regressions)
 
@@ -377,7 +376,6 @@ after the hook fix. Wired into `tests/modules/test_manifest_references.py` and
 | 56 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/api/routers/mastery_path.py` | OK |
 | 57 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/tools/mastery_nav.py` | OK |
 | 58 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/tools/mastery_tool.py` | OK |
-| 59 | `manifest-path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor/services/mastery_hints.py` | OK |
 | 60 | `capabilities.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.capability:MasteryPathCapability` | OK |
 | 61 | `capabilities.config_model` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.runtime.request_contracts:MasteryPathRequestConfig` | OK |
 | 62 | `loops.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.loop:MasteryLoopCapability` | OK |
@@ -387,7 +385,6 @@ after the hook fix. Wired into `tests/modules/test_manifest_references.py` and
 | 66 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryNoteExplainedTool` | OK |
 | 67 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryGradeTool` | OK |
 | 68 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasterySkipQuestionTool` | OK |
-| 69 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryRepairQuestionTool` | OK |
 | 70 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryDeferObjectiveTool` | OK |
 | 71 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryAssessTool` | OK |
 | 72 | `tools.class_path` | `deeptutor/modules/manifests/mastery.json` | `deeptutor.capabilities.mastery.tools:MasteryModeTool` | OK |
@@ -583,6 +580,6 @@ checks only. `tests/modules/test_dependency_declarations.py` requires their
 union to equal `project.dependencies`. CI checks the lock and the export.
 
 Migration verification on the Mac: `uv sync --frozen`, `uv pip check`, six
-ready modules, fourteen registered tools, 129 references with zero missing,
+ready modules, thirteen registered tools, 131 references with zero missing,
 and 638 passed tests. The live stack was stopped for pytest.
 

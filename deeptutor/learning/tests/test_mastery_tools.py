@@ -52,6 +52,7 @@ def path_id(tmp_path, monkeypatch):
     """Point the LearningStore at a temp workspace and yield a stable path id."""
     monkeypatch.setattr(LearningStore, "__init__", _store_init_factory(tmp_path))
     from deeptutor.learning import semantic_assessment
+    from deeptutor.learning.service import LearningService
 
     async def judge(_config, items):
         verdicts = {}
@@ -79,7 +80,24 @@ def path_id(tmp_path, monkeypatch):
             )
         return verdicts
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
+    def _inject_judge(original):
+        async def wrapped(self, *args, **kwargs):
+            if kwargs.get("_assessment_judge") is None:
+                kwargs["_assessment_judge"] = judge
+            return await original(self, *args, **kwargs)
+
+        return wrapped
+
+    monkeypatch.setattr(
+        LearningService,
+        "assess_qualitative_semantic",
+        _inject_judge(LearningService.assess_qualitative_semantic),
+    )
+    monkeypatch.setattr(
+        LearningService,
+        "grade_interaction_semantic",
+        _inject_judge(LearningService.grade_interaction_semantic),
+    )
     return "test_path"
 
 
@@ -1571,7 +1589,6 @@ async def test_assess_partial_reports_the_gap_and_waits_for_the_learner(path_id,
             for item in items
         }
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
     first = await _build_two_concepts(path_id)
     result = json.loads(
         (
@@ -1579,6 +1596,7 @@ async def test_assess_partial_reports_the_gap_and_waits_for_the_learner(path_id,
                 _mastery_path_id=path_id,
                 knowledge_point_id=first,
                 _learner_message="XOR is true when exactly one input is true.",
+                _assessment_judge=judge,
             )
         ).content
     )
@@ -1598,7 +1616,6 @@ async def test_assess_clarification_request_keeps_its_own_contract(path_id, monk
             for item in items
         }
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
     first = await _build_two_concepts(path_id)
     result = json.loads(
         (
@@ -1606,6 +1623,7 @@ async def test_assess_clarification_request_keeps_its_own_contract(path_id, monk
                 _mastery_path_id=path_id,
                 knowledge_point_id=first,
                 _learner_message="It depends on the inputs.",
+                _assessment_judge=judge,
             )
         ).content
     )

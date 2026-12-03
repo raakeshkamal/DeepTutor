@@ -102,7 +102,6 @@ MASTERY_TOOL_NAMES: tuple[str, ...] = (
     "mastery_note_explained",
     "mastery_grade",
     "mastery_skip_question",
-    "mastery_repair_question",
     "mastery_defer_objective",
     "mastery_assess",
     "mastery_build",
@@ -2540,125 +2539,6 @@ class MasterySkipQuestionTool(BaseTool):
         return _json_result(payload, meta_key="mastery_skip_question")
 
 
-class MasteryRepairQuestionTool(BaseTool):
-    """Void or re-key an invalid question so it cannot keep poisoning mastery."""
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="mastery_repair_question",
-            description=(
-                "Repair an invalid mastery question or an incorrect answer key. "
-                "action='void' removes the attempt from mastery, errors, review, "
-                "and the question bank's wrong-answer set. action='correct' "
-                "writes the true expected answer and re-grades the stored reply. "
-                "Use this when the learner reports a bad question; do not keep "
-                "quizzing the same objective on a known-wrong key."
-            ),
-            parameters=[
-                ToolParameter(
-                    name="action",
-                    type="string",
-                    description="void | correct",
-                    enum=["void", "correct"],
-                ),
-                ToolParameter(
-                    name="reason",
-                    type="string",
-                    description="Why this question or answer key is being repaired.",
-                ),
-                ToolParameter(
-                    name="question_id",
-                    type="string",
-                    description="Question to repair. Defaults to the active or latest question.",
-                    required=False,
-                ),
-                ToolParameter(
-                    name="expected_answer",
-                    type="string",
-                    description="The corrected answer key. Required when action is correct. For choice questions, pass the exact full body text of the correct option, never its letter.",
-                    required=False,
-                ),
-            ],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        refusal = _wrong_mode_result("mastery_repair_question", kwargs)
-        if refusal is not None:
-            return refusal
-        path_id = _resolve_path_id(kwargs)
-        if not path_id:
-            return _no_path_result()
-        from deeptutor.learning.review_strategy import scheduler_for_path
-        from deeptutor.learning.service import MasteryInteractionError
-
-        service = _new_service()
-        if _load_path(service, path_id) is None:
-            return _no_built_path_result("mastery_repair_question")
-        try:
-            progress, details = await service.repair_question_semantic(
-                path_id,
-                str(kwargs.get("question_id") or "").strip(),
-                action=str(kwargs.get("action") or ""),
-                expected_answer=str(kwargs.get("expected_answer") or ""),
-                reason=str(kwargs.get("reason") or ""),
-                scheduler=scheduler_for_path(service.store, path_id),
-                session_id=_resolve_session_id(kwargs),
-                turn_id=_resolve_turn_id(kwargs),
-            )
-        except MasteryInteractionError as exc:
-            return ToolResult(content=str(exc), success=False)
-
-        kp, _, section_title = find_knowledge_point(progress, details["knowledge_point_id"])
-        if details["session_id"] and details["question_id"]:
-            pending = PendingQuestion(
-                question_id=details["question_id"],
-                knowledge_point_id=details["knowledge_point_id"],
-                module_id=details["module_id"],
-                prompt=details["prompt"],
-                question_type=details["question_type"] or "short",
-                expected_answer=details["expected_answer"],
-                explanation=(
-                    f"Voided invalid question: {details['reason']}"
-                    if details["action"] == "void"
-                    else details["explanation"]
-                ),
-                difficulty=details["difficulty"],
-            )
-            await _sync_mastery_attempt_to_question_bank(
-                path_id=path_id,
-                session_id=details["session_id"],
-                turn_id=details["turn_id"],
-                pending=pending,
-                user_answer=details["user_answer"],
-                is_correct=False if details["action"] == "void" else details["is_correct"],
-                result="voided" if details["action"] == "void" else details.get("result", ""),
-                choice_options=details["options"] or None,
-                correct_answer=details["expected_answer"],
-                section_title=section_title or (kp.name if kp is not None else ""),
-            )
-        payload = {
-            "status": "repaired",
-            "result": details.get("result", ""),
-            "feedback": details.get("feedback", ""),
-            "action": details["action"],
-            "question_id": details["question_id"],
-            "knowledge_point_id": details["knowledge_point_id"],
-            "path_revision": progress.version,
-            "is_correct": details["is_correct"],
-            "mastery": round(display_mastery(progress, kp), 3) if kp is not None else 0.0,
-            "mastered": is_mastered(progress, kp) if kp is not None else False,
-            "next": next_objective(progress).to_dict(),
-            "instruction": (
-                "The invalid question no longer counts as learner error. "
-                "Continue from mastery_status.next."
-                if details["action"] == "void"
-                else "The answer key was corrected and the stored reply was re-graded. "
-                "Continue from mastery_status.next."
-            ),
-        }
-        return _json_result(payload, meta_key="mastery_repair_question")
-
-
 class MasteryDeferObjectiveTool(BaseTool):
     """Leave the current objective for later without claiming it is mastered."""
 
@@ -4187,7 +4067,6 @@ MASTERY_TOOL_TYPES: tuple[type[BaseTool], ...] = (
     MasteryQuizTool,
     MasteryGradeTool,
     MasterySkipQuestionTool,
-    MasteryRepairQuestionTool,
     MasteryDeferObjectiveTool,
     MasteryAssessTool,
     MasteryBuildTool,
@@ -4213,7 +4092,6 @@ __all__ = [
     "MasteryNoteExplainedTool",
     "MasteryProfileTool",
     "MasteryQuizTool",
-    "MasteryRepairQuestionTool",
     "MasteryReviseTool",
     "MasterySkipQuestionTool",
     "MasteryStatusTool",

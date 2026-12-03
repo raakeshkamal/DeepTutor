@@ -23,7 +23,6 @@ EXPECTED_TOOLS = frozenset(
         "mastery_mode",
         "mastery_profile",
         "mastery_defer_objective",
-        "mastery_repair_question",
         "rag",
         "read_source",
         "ask_user",
@@ -32,9 +31,9 @@ EXPECTED_TOOLS = frozenset(
 
 
 def test_mastery_surface_matches_the_contract() -> None:
-    assert len(MASTERY_TOOL_NAMES) == 14
+    assert len(MASTERY_TOOL_NAMES) == 13
     assert set(MASTERY_TOOL_NAMES) == EXPECTED_TOOLS
-    assert len(set(MASTERY_TOOL_NAMES)) == 14
+    assert len(set(MASTERY_TOOL_NAMES)) == 13
 
 
 def test_no_other_tool_can_be_mounted_on_a_mastery_turn() -> None:

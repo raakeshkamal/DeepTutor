@@ -81,7 +81,6 @@ def test_examining_belongs_to_study_and_review():
         "mastery_grade",
         "mastery_assess",
         "mastery_skip_question",
-        "mastery_repair_question",
         "mastery_defer_objective",
     ):
         assert owning_modes(tool) == (STUDY, REVIEW), tool
@@ -191,7 +190,6 @@ async def test_review_may_re_examine_something_already_mastered_even_when_not_du
             for item in items
         }
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
     await _build(path_id)
     kp = f"{path_id}_m0_kp0"
     passed = await MasteryAssessTool().execute(
@@ -200,6 +198,7 @@ async def test_review_may_re_examine_something_already_mastered_even_when_not_du
         knowledge_point_id=kp,
         _learner_message=learner_answer,
         explanation="解释得很清楚。",
+        _assessment_judge=judge,
     )
     assert passed.success, passed.content
     assert json.loads(passed.content)["mastered"] is True
@@ -210,6 +209,7 @@ async def test_review_may_re_examine_something_already_mastered_even_when_not_du
         knowledge_point_id=kp,
         _learner_message=learner_answer,
         explanation="复习时又讲了一遍。",
+        _assessment_judge=judge,
     )
     assert again.success is True
 

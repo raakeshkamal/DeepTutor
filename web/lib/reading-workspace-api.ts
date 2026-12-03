@@ -349,28 +349,6 @@ export async function createReadingConversation(
  * timeout, a sentence that came back looking like an answer), and the
  * composer then keeps the static placeholder it has always had.
  */
-export async function fetchReadingAskHint(
-  workspaceId: string,
-  params: { sessionId?: string; locator?: number; selection?: string } = {},
-  init?: RequestInit,
-): Promise<string> {
-  const query = new URLSearchParams();
-  if (params.sessionId) query.set("session_id", params.sessionId);
-  if (params.locator && params.locator > 0)
-    query.set("locator", String(params.locator));
-  if (params.selection) query.set("selection", params.selection);
-  const suffix = query.toString() ? `?${query}` : "";
-  try {
-    const result = await json<{ hint?: string }>(
-      `/workspaces/${workspaceId}/ask-hint${suffix}`,
-      init,
-    );
-    return typeof result.hint === "string" ? result.hint : "";
-  } catch {
-    // A missing hint is not a failure the reader should ever see.
-    return "";
-  }
-}
 
 /** Just enough to name a collection. See ``fetchReadingCollectionIndex``. */
 export interface ReadingCollectionLabel {

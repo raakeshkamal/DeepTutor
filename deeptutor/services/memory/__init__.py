@@ -6,7 +6,6 @@
 - ``paths``   : per-user path resolution
 - ``ids``     : ULID-style trace and entry id generators
 - ``store``   : public facade — :class:`MemoryStore`
-- ``consolidator``: LLM-driven L1→L2 and L2→L3 ops
 
 The v1 two-file `MemoryService` is gone. All callers go through
 :func:`get_memory_store` and the :class:`MemoryStore` facade.

@@ -40,7 +40,6 @@ import { useMasteryOpening } from "@/hooks/useMasteryOpening";
 import { useMasteryStudySession } from "@/hooks/useMasteryStudySession";
 import { useMeasuredHeight } from "@/hooks/useMeasuredHeight";
 import {
-  fetchMasteryAskHint,
   setMasterySessionMode as setMasterySessionMode_api,
   type MasteryTopic,
 } from "@/lib/learning-api";
@@ -343,34 +342,6 @@ export function MasteryStudy({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPendingPrompt(null);
   }, [pendingPrompt, topic, sessionError, sessionLoading]);
-
-  // A question worth asking here, written by the task model. Fetched when the
-  // turn settles rather than as it streams: what is worth asking next depends
-  // on what the tutor just finished saying. The composer is fully usable
-  // meanwhile — this only ever replaces a placeholder, so a slow or failed
-  // call costs nothing but the offer.
-  const [askHint, setAskHint] = useState("");
-  useEffect(() => {
-    if (state.isStreaming || sessionLoading || sessionError) return;
-    let cancelled = false;
-    void fetchMasteryAskHint(pathId, state.sessionId ?? "")
-      .then((hint) => {
-        if (!cancelled) setAskHint(hint);
-      })
-      .catch(() => {
-        // Keep whatever is showing; the static placeholder is a fine floor.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    pathId,
-    sessionError,
-    sessionLoading,
-    state.isStreaming,
-    state.messages.length,
-    state.sessionId,
-  ]);
 
   // A point crossing into "mastered" is the one real payoff this screen
   // offers, and the backend does not emit a "just mastered" event to key
@@ -832,11 +803,6 @@ export function MasteryStudy({
                       onSubmitUserReply={submitUserReply}
                       onAnswerMasteryQuestion={answerMasteryQuestion}
                       onSkipMasteryQuestion={skipMasteryQuestion}
-                      onChallengeMasteryQuestion={(questionId) => {
-                        if (state.isStreaming || sessionLoading || sessionError) return false;
-                        sendMessage(t('Please review assessment {{questionId}} against its original source evidence. If it is unsupported, invalidate it and recompute learning state. Do not grant mastery merely because I challenged it.', { questionId }));
-                        return true;
-                      }}
                       onPreviewAttachment={handlePreviewMessageAttachment}
                       onLoadMessageTrace={(messageId) =>
                         state.sessionId
@@ -884,7 +850,6 @@ export function MasteryStudy({
                 placeholder={t("Ask your tutor about “{{waypoint}}”…", {
                   waypoint: waypoint.name,
                 })}
-                askHint={askHint}
                 disabled={sessionLoading}
                 prefillInputRef={prefillInputRef}
                 pinnedCard={Boolean(review.pinned)}

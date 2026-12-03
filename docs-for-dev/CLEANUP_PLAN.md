@@ -23,7 +23,7 @@ http://127.0.0.1:3782/learning/mastery/topic_903af51c747e4b45aca69fd981e4bba3/se
 
 Keep the minimal frontend, minimal settings, the command line interface, and the code that builds a knowledge base. Keep the embedding index, document search, and the mastery path. Keep everything needed to use the knowledge base in a mastery turn. Delete everything else.
 
-One capability remains: `mastery_path`. Fourteen tools remain. One language remains: English. One knowledge base remains: `rust-month-of-lunches`. No web tools remain.
+One capability remains: `mastery_path`. Thirteen tools remain. One language remains: English. One knowledge base remains: `rust-month-of-lunches`. No web tools remain.
 
 ## The contract
 
@@ -43,7 +43,6 @@ This contract is the test oracle. Every later phase checks against it.
 | `mastery_mode` | Switch between study and review. |
 | `mastery_profile` | Read the learner profile. |
 | `mastery_defer_objective` | Move an objective later. |
-| `mastery_repair_question` | Replace a broken question. |
 | `rag` | Search the one knowledge base. |
 | `read_source` | Read a passage from that knowledge base. |
 | `ask_user` | Pause the loop for the learner's answer. |
@@ -216,7 +215,7 @@ Run these gates in order. Each one must pass before the next step.
 
 1. `python -m pip check`
 2. `deeptutor module list` shows six modules, all ready.
-3. `deeptutor plugin list` shows one capability and 14 tools.
+3. `deeptutor plugin list` shows one capability and 13 tools.
 4. `deeptutor kb info rust-month-of-lunches` shows `ready`, 558 chunks, and no reindex flag.
 5. `deeptutor kb search rust-month-of-lunches "ownership" --format json` returns sources.
 6. Kept Python tests pass.
@@ -238,7 +237,7 @@ Commit on `cleanup/mastery-only`. Push to `origin`. Open the pull request agains
 | Python covering tests | about 250 | about 60,000 |
 | Web covering tests | about 40 | about 6,000 |
 
-One capability. Fourteen tools. One language. One knowledge base. One command line interface. No web tools. No settings screen.
+One capability. Thirteen tools. One language. One knowledge base. One command line interface. No web tools. No settings screen.
 
 ## Open items
 

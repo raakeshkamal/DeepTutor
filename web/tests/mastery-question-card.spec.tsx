@@ -89,15 +89,6 @@ describe("MasteryQuestionCard", () => {
     fireEvent.error(screen.getByRole("img"));
     expect(screen.getByRole("alert")).toHaveTextContent("The source image is unavailable");
   });
-  it("keeps uncertain grades neutral and sends a source-review challenge", async () => {
-    const user = userEvent.setup();
-    const onChallenge = vi.fn(() => true);
-    render(<MasteryQuestionCard question={question()} grade={{ questionId: "q-free", isCorrect: false, result: "ungraded", learnerAnswer: "ambiguous", correctLabel: "", correctBody: "", explanation: "Source evidence needs clarification." }} answered submittedAnswer="" onSubmit={() => true} onChallenge={onChallenge} />);
-    expect(screen.getByText("Ungraded — mastery unchanged")).toBeInTheDocument();
-    expect(screen.queryByText("Not quite")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Review or challenge this assessment" }));
-    expect(onChallenge).toHaveBeenCalledWith("q-free");
-  });
   it("enables submit from a free-text-only question", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn(() => true);

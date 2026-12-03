@@ -84,9 +84,6 @@ from deeptutor.services.settings.page_customization import (
     LearningPageCustomization,
     PageCustomization,
 )
-from deeptutor.services.settings.starter_settings import (
-    TRACE_COUNT_RANGE as STARTER_TRACE_COUNT_RANGE,
-)
 from deeptutor.tools.builtin import USER_TOGGLEABLE_TOOL_NAMES
 
 router = APIRouter()
@@ -370,21 +367,6 @@ class ModelCapabilitiesQuery(BaseModel):
     model: str = ""
 
 
-class ProviderProbePayload(BaseModel):
-    binding: str = "openai"
-    base_url: str = ""
-    api_key: str | list[str] | None = None
-    api_format: str = "auto"
-    api_version: str = ""
-    extra_headers: dict[str, str] | str | None = None
-    proxy: str = ""
-    service: Literal["llm", "task", "embedding", "search", "tts", "stt", "imagegen", "videogen"] = (
-        "llm"
-    )
-    profile_id: str | None = None
-    connection_id: str | None = None
-
-
 class NetworkSettingsUpdate(BaseModel):
     backend_port: int = Field(ge=1, le=65535)
     frontend_port: int = Field(ge=1, le=65535)
@@ -412,20 +394,6 @@ class ChatAttachmentSettingsUpdate(BaseModel):
     max_chars_total: int = Field(
         ge=CHAT_ATTACHMENT_CHARS_RANGE[0], le=CHAT_ATTACHMENT_CHARS_RANGE[1]
     )
-
-
-class ChatStarterSettingsUpdate(BaseModel):
-    """How much recent activity shapes the home screen's starting points, and
-    whether the chat composer offers a predicted next line.
-
-    Bounds mirror ``starter_settings.TRACE_COUNT_RANGE`` so the API rejects
-    loudly what the file layer would silently clamp. ``ask_hint_enabled`` left
-    out (``None``) keeps the stored value, so a client that only knows
-    ``trace_count`` cannot switch the hint back on by accident.
-    """
-
-    trace_count: int = Field(ge=STARTER_TRACE_COUNT_RANGE[0], le=STARTER_TRACE_COUNT_RANGE[1])
-    ask_hint_enabled: Optional[bool] = None
 
 
 class WebFetchSettingsUpdate(BaseModel):
@@ -1226,34 +1194,6 @@ async def get_chat_attachment_settings():
     """Chat attachment policy. Readable by any user — the composer needs the
     caps to gate file picks client-side; only the PUT is admin-gated."""
     return _chat_attachments_payload()
-
-
-@router.get("/chat-starters")
-async def get_chat_starter_settings():
-    """How many recent activities shape the home screen's starting points, and
-    whether the chat composer offers a predicted next line.
-
-    Per user and not admin-gated, unlike the attachment caps next door: these
-    change one prompt built from the caller's own memory, or skip one call, not
-    any resource other people share.
-    """
-    from deeptutor.services.settings.starter_settings import (
-        TRACE_COUNT_RANGE,
-        get_starter_settings,
-    )
-
-    return {"settings": get_starter_settings(), "bounds": {"trace_count": TRACE_COUNT_RANGE}}
-
-
-@router.put("/chat-starters")
-async def update_chat_starter_settings(payload: ChatStarterSettingsUpdate):
-    from deeptutor.services.settings.starter_settings import (
-        TRACE_COUNT_RANGE,
-        save_starter_settings,
-    )
-
-    saved = save_starter_settings(payload.model_dump(exclude_none=True))
-    return {"settings": saved, "bounds": {"trace_count": TRACE_COUNT_RANGE}}
 
 
 @router.put("/chat-attachments")
@@ -2059,54 +1999,6 @@ async def apply_catalog(payload: CatalogPayload | None = None):
         "catalog": redact_catalog_secrets(catalog_after),
         "runtime": applied,
     }
-
-
-@router.post("/test-provider")
-async def test_provider_connection(payload: ProviderProbePayload):
-    """Test current form credentials, resolving masks from draft/live settings by ID."""
-    _require_settings_admin()
-    from deeptutor.services.settings.provider_probe import probe_provider, probe_search_provider
-
-    current = get_model_catalog_service().load()
-    saved = get_settings_draft_service().load().get("catalog")
-    source = restore_catalog_secrets(saved, current) if isinstance(saved, dict) else current
-    fields = payload.model_dump()
-    if payload.connection_id:
-        fields["id"] = payload.connection_id
-        proposed = {"connections": [fields]}
-        resolved = restore_catalog_secrets(proposed, source)["connections"][0]
-    else:
-        fields["id"] = payload.profile_id
-        proposed = {"services": {payload.service: {"profiles": [fields]}}}
-        resolved = restore_catalog_secrets(proposed, source)["services"][payload.service][
-            "profiles"
-        ][0]
-    from deeptutor.services.keypool import primary_api_key
-
-    key = primary_api_key(resolved.get("api_key"))
-    headers = resolved.get("extra_headers") or {}
-    if isinstance(headers, str):
-        try:
-            headers = json.loads(headers)
-        except (ValueError, TypeError) as exc:
-            raise HTTPException(status_code=400, detail="Invalid extra headers JSON.") from exc
-    if not isinstance(headers, dict) or any(not isinstance(v, str) for v in headers.values()):
-        raise HTTPException(status_code=400, detail="Extra headers must contain text values.")
-    if (
-        (payload.api_key == CATALOG_SECRET_MASK and not key)
-        or key == CATALOG_SECRET_MASK
-        or any(v == CATALOG_SECRET_MASK for v in headers.values())
-    ):
-        raise HTTPException(
-            status_code=400, detail="Saved credentials were not found. Enter the key again."
-        )
-    if payload.service == "search":
-        return await probe_search_provider(
-            payload.binding, payload.base_url, key, proxy=payload.proxy
-        )
-    return await probe_provider(
-        payload.binding, payload.base_url, key, payload.api_format, headers, payload.api_version
-    )
 
 
 @router.post("/fetch-models")

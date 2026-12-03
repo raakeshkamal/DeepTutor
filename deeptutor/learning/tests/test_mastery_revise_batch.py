@@ -330,13 +330,13 @@ async def test_batch_refuses_when_any_module_touches_mastered_work(path_id, monk
             for item in items
         }
 
-    monkeypatch.setattr(semantic_assessment, "judge_answers", judge)
     built = await _build_three_modules(path_id)
     assessed = await MasteryAssessTool().execute(
         _mastery_path_id=path_id,
         knowledge_point_id="test_path_m1_kp0",
         _learner_message=learner_answer,
         feedback="学习者用自己的话说清了合取与析取的区别。",
+        _assessment_judge=judge,
     )
     assert assessed.success, assessed.content
     assert json.loads(assessed.content)["mastered"] is True

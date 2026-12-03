@@ -1,7 +1,7 @@
 # DeepTutor — mastery-only build
 
 This branch (`cleanup/mastery-only`) is a deliberately reduced DeepTutor. It is
-not the upstream product. One capability, fourteen tools, one language, one
+not the upstream product. One capability, thirteen tools, one language, one
 knowledge base, no web tools, no settings screen, no desktop app.
 
 ## What exists
@@ -11,10 +11,10 @@ knowledge base, no web tools, no settings screen, no desktop app.
   `ChatOrchestrator`, which always selects `mastery_path`.
 - **One capability:** `mastery_path`, stages `responding` and `grading`,
   implemented in `deeptutor/capabilities/mastery/`.
-- **Fourteen tools:** `mastery_prepare_lesson`, `mastery_status`, `mastery_quiz`,
+- **Thirteen tools:** `mastery_prepare_lesson`, `mastery_status`, `mastery_quiz`,
   `mastery_assess`, `mastery_grade`, `mastery_note_explained`,
   `mastery_skip_question`, `mastery_mode`, `mastery_profile`,
-  `mastery_defer_objective`, `mastery_repair_question`, `rag`, `read_source`,
+  `mastery_defer_objective`, `rag`, `read_source`,
   `ask_user`. `compose_enabled_tools()` returns exactly this list and ignores
   all composer toggles, context gates and whitelists.
 - **Six module manifests:** `core`, `parsing`, `knowledge`, `mastery`, `server`,
@@ -85,7 +85,7 @@ other gate passed.
 
 ## Contract
 
-`docs-for-dev/cleanup-contract.md` is the test oracle (14 tools, turn contract,
+`docs-for-dev/cleanup-contract.md` is the test oracle (13 tools, turn contract,
 KB build contract, deviations, verification results, remaining work).
 `docs-for-dev/CLEANUP_PLAN.md` is the original schedule. Do not restore deleted
 features to make a gate pass; report the blocker instead.

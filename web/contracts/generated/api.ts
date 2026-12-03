@@ -2569,29 +2569,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/mastery-paths/topics/{path_id}/ask-hint": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Topic Ask Hint
-     * @description One question the learner could ask here, for the composer placeholder.
-     *
-     *     Written by the task model, never blocking: an empty ``hint`` means the
-     *     composer keeps the static placeholder it has always had.
-     */
-    readonly get: operations["get_topic_ask_hint_api_mastery_paths_topics__path_id__ask_hint_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/mastery-paths/topics/{path_id}/map": {
     readonly parameters: {
       readonly query?: never;
@@ -3039,26 +3016,6 @@ export interface paths {
     readonly patch: operations["rename_session_api_sessions__session_id__patch"];
     readonly trace?: never;
   };
-  readonly "/api/sessions/{session_id}/ask-hint": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Session Ask Hint
-     * @description One line the user is likely to type next, for the home composer placeholder.
-     */
-    readonly get: operations["get_session_ask_hint_api_sessions__session_id__ask_hint_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/sessions/{session_id}/branch-selection": {
     readonly parameters: {
       readonly query?: never;
@@ -3487,32 +3444,6 @@ export interface paths {
      *     user-adjustable; the chat surface reads it client-side.
      */
     readonly put: operations["update_chat_response_timeout_api_settings_chat_response_timeout_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/settings/chat-starters": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Chat Starter Settings
-     * @description How many recent activities shape the home screen's starting points, and
-     *     whether the chat composer offers a predicted next line.
-     *
-     *     Per user and not admin-gated, unlike the attachment caps next door: these
-     *     change one prompt built from the caller's own memory, or skip one call, not
-     *     any resource other people share.
-     */
-    readonly get: operations["get_chat_starter_settings_api_settings_chat_starters_get"];
-    /** Update Chat Starter Settings */
-    readonly put: operations["update_chat_starter_settings_api_settings_chat_starters_put"];
     readonly post?: never;
     readonly delete?: never;
     readonly options?: never;
@@ -4384,26 +4315,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/settings/test-provider": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Test Provider Connection
-     * @description Test current form credentials, resolving masks from draft/live settings by ID.
-     */
-    readonly post: operations["test_provider_connection_api_settings_test_provider_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/settings/tests/{service}/{run_id}/cancel": {
     readonly parameters: {
       readonly query?: never;
@@ -4833,69 +4744,6 @@ export interface paths {
     readonly get: operations["get_system_status_api_system_status_get"];
     readonly put?: never;
     readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/system/test/embeddings": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Test Embeddings Connection
-     * @description Test Embeddings model connection by sending a simple embedding request
-     *
-     *     Returns:
-     *         Test result with success status and response time
-     */
-    readonly post: operations["test_embeddings_connection_api_system_test_embeddings_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/system/test/llm": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Test Llm Connection
-     * @description Test LLM model connection by sending a simple completion request
-     *
-     *     Returns:
-     *         Test result with success status and response time
-     */
-    readonly post: operations["test_llm_connection_api_system_test_llm_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/system/test/search": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /** Test Search Connection */
-    readonly post: operations["test_search_connection_api_system_test_search_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -5374,22 +5222,6 @@ export interface components {
     readonly ChatResponseTimeoutUpdate: {
       /** Chat Response Timeout */
       readonly chat_response_timeout: number;
-    };
-    /**
-     * ChatStarterSettingsUpdate
-     * @description How much recent activity shapes the home screen's starting points, and
-     *     whether the chat composer offers a predicted next line.
-     *
-     *     Bounds mirror ``starter_settings.TRACE_COUNT_RANGE`` so the API rejects
-     *     loudly what the file layer would silently clamp. ``ask_hint_enabled`` left
-     *     out (``None``) keeps the stored value, so a client that only knows
-     *     ``trace_count`` cannot switch the hint back on by accident.
-     */
-    readonly ChatStarterSettingsUpdate: {
-      /** Ask Hint Enabled */
-      readonly ask_hint_enabled?: boolean | null;
-      /** Trace Count */
-      readonly trace_count: number;
     };
     /** CodexOAuthCallbackPayload */
     readonly CodexOAuthCallbackPayload: {
@@ -6750,61 +6582,6 @@ export interface components {
       /** Mode */
       readonly mode: string;
     };
-    /** ProviderProbePayload */
-    readonly ProviderProbePayload: {
-      /**
-       * Api Format
-       * @default auto
-       */
-      readonly api_format: string;
-      /** Api Key */
-      readonly api_key?: string | readonly string[] | null;
-      /**
-       * Api Version
-       * @default
-       */
-      readonly api_version: string;
-      /**
-       * Base Url
-       * @default
-       */
-      readonly base_url: string;
-      /**
-       * Binding
-       * @default openai
-       */
-      readonly binding: string;
-      /** Connection Id */
-      readonly connection_id?: string | null;
-      /** Extra Headers */
-      readonly extra_headers?:
-        | {
-            readonly [key: string]: string;
-          }
-        | string
-        | null;
-      /** Profile Id */
-      readonly profile_id?: string | null;
-      /**
-       * Proxy
-       * @default
-       */
-      readonly proxy: string;
-      /**
-       * Service
-       * @default llm
-       * @enum {string}
-       */
-      readonly service:
-        | "llm"
-        | "task"
-        | "embedding"
-        | "search"
-        | "tts"
-        | "stt"
-        | "imagegen"
-        | "videogen";
-    };
     /** QuizResultItem */
     readonly QuizResultItem: {
       /**
@@ -7366,19 +7143,6 @@ export interface components {
       readonly new_files: number;
       /** Task Id */
       readonly task_id: string | null;
-    };
-    /** TestResponse */
-    readonly TestResponse: {
-      /** Error */
-      readonly error?: string | null;
-      /** Message */
-      readonly message: string;
-      /** Model */
-      readonly model?: string | null;
-      /** Response Time Ms */
-      readonly response_time_ms?: number | null;
-      /** Success */
-      readonly success: boolean;
     };
     /** ThemeUpdate */
     readonly ThemeUpdate: {
@@ -8205,8 +7969,6 @@ export type SchemaChatPageCustomization =
   components["schemas"]["ChatPageCustomization"];
 export type SchemaChatResponseTimeoutUpdate =
   components["schemas"]["ChatResponseTimeoutUpdate"];
-export type SchemaChatStarterSettingsUpdate =
-  components["schemas"]["ChatStarterSettingsUpdate"];
 export type SchemaCodexOAuthCallbackPayload =
   components["schemas"]["CodexOAuthCallbackPayload"];
 export type SchemaCodexReasoningEffortUpdate =
@@ -8356,8 +8118,6 @@ export type SchemaProviderEditPayload =
   components["schemas"]["ProviderEditPayload"];
 export type SchemaProviderModeUpdate =
   components["schemas"]["ProviderModeUpdate"];
-export type SchemaProviderProbePayload =
-  components["schemas"]["ProviderProbePayload"];
 export type SchemaQuizResultItem = components["schemas"]["QuizResultItem"];
 export type SchemaQuizResultsRequest =
   components["schemas"]["QuizResultsRequest"];
@@ -8424,7 +8184,6 @@ export type SchemaSupportedFileTypesInfo =
   components["schemas"]["SupportedFileTypesInfo"];
 export type SchemaSyncFolderResponse =
   components["schemas"]["SyncFolderResponse"];
-export type SchemaTestResponse = components["schemas"]["TestResponse"];
 export type SchemaThemeUpdate = components["schemas"]["ThemeUpdate"];
 export type SchemaTikaRemoteTest = components["schemas"]["TikaRemoteTest"];
 export type SchemaTimedMediaViewport =
@@ -13641,43 +13400,6 @@ export interface operations {
       };
     };
   };
-  readonly get_topic_ask_hint_api_mastery_paths_topics__path_id__ask_hint_get: {
-    readonly parameters: {
-      readonly query?: {
-        readonly session_id?: string;
-      };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly path_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly edit_topic_map_api_mastery_paths_topics__path_id__map_put: {
     readonly parameters: {
       readonly query?: never;
@@ -14579,43 +14301,6 @@ export interface operations {
       };
     };
   };
-  readonly get_session_ask_hint_api_sessions__session_id__ask_hint_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly session_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly update_branch_selection_api_sessions__session_id__branch_selection_put: {
     readonly parameters: {
       readonly query?: never;
@@ -15502,76 +15187,6 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["ChatResponseTimeoutUpdate"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_chat_starter_settings_api_settings_chat_starters_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_chat_starter_settings_api_settings_chat_starters_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["ChatStarterSettingsUpdate"];
       };
     };
     readonly responses: {
@@ -17373,43 +16988,6 @@ export interface operations {
       };
     };
   };
-  readonly test_provider_connection_api_settings_test_provider_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["ProviderProbePayload"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly cancel_service_test_api_settings_tests__service___run_id__cancel_post: {
     readonly parameters: {
       readonly query?: never;
@@ -18182,105 +17760,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly test_embeddings_connection_api_system_test_embeddings_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["TestResponse"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly test_llm_connection_api_system_test_llm_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["TestResponse"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly test_search_connection_api_system_test_search_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["TestResponse"];
         };
       };
       /** @description Validation Error */

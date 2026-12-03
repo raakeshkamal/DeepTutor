@@ -114,7 +114,6 @@ interface MasteryQuestionCardProps {
   /** Drop this question and let the tutor move on. Absent where the surface
    *  cannot start a turn of its own, which hides the control entirely. */
   onSkip?: (questionId: string) => void | boolean | Promise<void | boolean>;
-  onChallenge?: (questionId: string) => void | boolean | Promise<void | boolean>;
 }
 
 /** The same native controls, with submission owned by their group instead. */
@@ -125,7 +124,7 @@ interface GroupInput {
 
 const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
   question, grade, answered, skipped, submittedAnswer, onSubmit, onSkip,
-  onChallenge, groupInput, rejectionKey,
+  groupInput, rejectionKey,
 }: MasteryQuestionCardProps & { groupInput?: GroupInput }) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<string>(() => grade?.final === false ? grade.learnerAnswer : "");
@@ -308,7 +307,6 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
             </div>
           ) : null}
           {grade.feedback && grade.feedback !== grade.explanation && <div className="mt-1 text-[12.5px]"><LearningText size={12.5}><InlineMarkdown content={grade.feedback} /></LearningText></div>}
-          {onChallenge && <button type="button" className="mt-2 text-xs underline" onClick={() => onChallenge(question.questionId)}>{t("Review or challenge this assessment")}</button>}
         </div>
       ) : null}
 
@@ -369,7 +367,7 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
 });
 
 function GroupedMasteryQuestionCard({
-  question, grade, answered, skipped, onSubmit, onSkip, onChallenge, rejectionKey,
+  question, grade, answered, skipped, onSubmit, onSkip, rejectionKey,
 }: MasteryQuestionCardProps) {
   const { t } = useTranslation();
   const [answers, setAnswers] = useState<Record<string, { text: string; available: boolean }>>({});
@@ -424,7 +422,7 @@ function GroupedMasteryQuestionCard({
       const partGrade = grade?.results?.find((result) => result.questionId === part.questionId) ?? null;
       return <SingleMasteryQuestionCard key={part.questionId} question={part} grade={partGrade}
         answered={settled || (Boolean(partGrade) && partGrade?.final !== false)} skipped={skipped} submittedAnswer={partGrade?.learnerAnswer ?? ""}
-        onSubmit={onSubmit} onChallenge={onChallenge} groupInput={{ locked, onChange: updateAnswer }} />;
+        onSubmit={onSubmit} groupInput={{ locked, onChange: updateAnswer }} />;
     })}
     {!settled ? <div className="mt-3 flex items-center justify-between gap-3">
       <span className={failed || skipFailed ? "text-xs text-[var(--destructive)]" : "text-xs text-[var(--muted-foreground)]"}>

@@ -11,8 +11,7 @@
     "deeptutor/learning",
     "deeptutor/api/routers/mastery_path.py",
     "deeptutor/tools/mastery_nav.py",
-    "deeptutor/tools/mastery_tool.py",
-    "deeptutor/services/mastery_hints.py"
+    "deeptutor/tools/mastery_tool.py"
   ],
   "capabilities": {
     "mastery_path": {
@@ -32,7 +31,6 @@
           "mastery_note_explained",
           "mastery_grade",
           "mastery_skip_question",
-          "mastery_repair_question",
           "mastery_defer_objective",
           "mastery_assess",
           "mastery_mode",
@@ -77,10 +75,6 @@
     "mastery_skip_question": {
       "class_path": "deeptutor.capabilities.mastery.tools:MasterySkipQuestionTool",
       "order": 49
-    },
-    "mastery_repair_question": {
-      "class_path": "deeptutor.capabilities.mastery.tools:MasteryRepairQuestionTool",
-      "order": 50
     },
     "mastery_defer_objective": {
       "class_path": "deeptutor.capabilities.mastery.tools:MasteryDeferObjectiveTool",

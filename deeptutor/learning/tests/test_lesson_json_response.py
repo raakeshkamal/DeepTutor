@@ -120,8 +120,6 @@ def test_ask_reports_invalid_json_after_the_retry(monkeypatch):
 
 
 def test_assessment_requests_share_the_parser_and_retry(monkeypatch):
-    from deeptutor.learning import semantic_assessment as semantic
-
     efforts = []
 
     async def complete(**kwargs):
@@ -132,5 +130,5 @@ def test_assessment_requests_share_the_parser_and_retry(monkeypatch):
         return 'Verdicts follow.\n```json\n{"verdicts": []}\n```'
 
     monkeypatch.setattr("deeptutor.services.llm.factory.complete_with_config", complete)
-    assert asyncio.run(semantic._request(_config(), "Judge", {})) == {"verdicts": []}
+    assert asyncio.run(lessons._ask(_config(), "Return only JSON", {})) == {"verdicts": []}
     assert efforts == ["max", RETRY_REASONING_EFFORT]

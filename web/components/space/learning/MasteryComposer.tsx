@@ -40,7 +40,6 @@ import { notify } from "@/lib/notifications";
 
 export function MasteryComposer({
   placeholder,
-  askHint,
   disabled,
   prefillInputRef,
   pinnedCard = false,
@@ -48,8 +47,6 @@ export function MasteryComposer({
   reviewAnswerBusy = false,
 }: {
   placeholder: string;
-  /** A question the tutor suggests asking here; Tab takes it. "" for none. */
-  askHint?: string;
   /** The session is still opening — nothing can be sent yet. */
   disabled?: boolean;
   /** Lets the screen drop a handed-off opening line into the textarea. */
@@ -181,11 +178,7 @@ export function MasteryComposer({
       onResourceSelectionChange={setResourceSelection}
       onSubmit={handleSubmit}
       onCancelStreaming={cancelStreamingTurn}
-      // The suggested question *is* the placeholder once there is one: naming
-      // the waypoint a third time says nothing the header has not, whereas the
-      // question shows the learner a way in.
-      inputPlaceholder={pinnedCard ? "Answer this card…" : askHint || placeholder}
-      inputPlaceholderCompletion={pinnedCard ? "" : askHint}
+      inputPlaceholder={pinnedCard ? "Answer this card…" : placeholder}
       prefillInputRef={replyInputRef}
       // A tutoring transcript fills a window faster than a chat one — a topic's
       // materials, the map, and the whole history of questions all ride along —

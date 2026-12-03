@@ -31,7 +31,6 @@ MASTERY_TOOL_NAMES: tuple[str, ...] = (
     "mastery_mode",
     "mastery_profile",
     "mastery_defer_objective",
-    "mastery_repair_question",
     "rag",
     "read_source",
     "ask_user",

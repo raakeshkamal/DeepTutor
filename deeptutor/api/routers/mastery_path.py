@@ -626,17 +626,9 @@ async def create_topic(body: ConfirmTopicRequest):
         emoji=body.emoji.strip() or "🧭",
         map_seed=store._default_map_seed(path_id),
     )
-    # A name is a different object from a goal: the goal is the sentence they
-    # wrote, the name is the label they will recognise in a list months later.
-    # The task model writes it; the truncated goal stands in when it cannot.
-    resolved_name = body.name.strip()
-    if not resolved_name:
-        from deeptutor.learning.topic_naming import suggest_topic_name
-
-        resolved_name = await suggest_topic_name(
-            body.goal,
-            source_labels=[source.label for source in sources],
-        ) or _provisional_name(body.goal)
+    # Use an explicit name when supplied. Otherwise derive a deterministic
+    # short label from the goal text.
+    resolved_name = body.name.strip() or _provisional_name(body.goal)
     service = LearningService(store)
     try:
         progress = await asyncio.to_thread(
@@ -1115,19 +1107,6 @@ async def set_session_mode(path_id: str, session_id: str, body: SetSessionModeRe
         raise HTTPException(status_code=404, detail="Session not found")
     await session_store.update_session_preferences(session_id, {"mastery_session_mode": requested})
     return {"session_id": session_id, "mode": normalize_mode(requested)}
-
-
-@router.get("/topics/{path_id}/ask-hint")
-async def get_topic_ask_hint(path_id: str, session_id: str = ""):
-    """One question the learner could ask here, for the composer placeholder.
-
-    Written by the task model, never blocking: an empty ``hint`` means the
-    composer keeps the static placeholder it has always had.
-    """
-    _validate_book_id(path_id)
-    from deeptutor.services.mastery_hints import get_ask_hint
-
-    return await get_ask_hint(path_id, session_id)
 
 
 @ws_router.websocket("/mastery-paths")
