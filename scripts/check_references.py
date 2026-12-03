@@ -25,7 +25,19 @@ MODULE_ATTR = re.compile(r'^([A-Za-z_][\w.]*):([A-Za-z_]\w*)$')
 
 
 def tracked() -> set[str]:
-    return set(subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines())
+    """Repo-relative paths in the working copy.
+
+    ``jj`` owns this checkout, so its file list is the working copy the gates
+    must judge. ``git ls-files`` reports the git index, which keeps files that
+    jj already deleted, and every such path then looks like a broken reference.
+    """
+    try:
+        listed = subprocess.check_output(
+            ["jj", "file", "list"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return set(subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines())
+    return {line for line in listed.splitlines() if line}
 
 
 def module_file(module: str, files: set[str]) -> str | None:

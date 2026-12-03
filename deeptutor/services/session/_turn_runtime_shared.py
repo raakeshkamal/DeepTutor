@@ -435,22 +435,17 @@ _MASTERY_AGENTIC_ACTIONS = {
     "deep_solve",
     # Backward-compatible top-level workspace capabilities.
     "mastery_path",
-    "immersive_reading",
 }
 
 
 def _workspace_mode(value: Any, *, capability: str = "") -> str:
-    """Normalize the stable workspace independently of the per-turn action.
+    """Mastery is the only workspace on this branch.
 
-    Direct capability callers (including the CLI) can invoke Reading/Mastery
-    without a separate web workspace field, so those two values are also valid
-    request-boundary signals. Persisted sessions are upgraded by their store.
+    A stored ``immersive_reading`` value from an older release, or a missing
+    field from a direct CLI or SDK caller, resolves to mastery so every turn
+    uses the tutoring history plan.
     """
-    candidate = str(value or "").strip()
-    if candidate in WORKSPACE_MODES:
-        return candidate
-    legacy = str(capability or "").strip()
-    return legacy if legacy in WORKSPACE_MODES else ""
+    return WORKSPACE_MODE_MASTERY
 
 
 def _mastery_loop_managed(workspace_mode: str, capability: str) -> bool:
@@ -491,18 +486,6 @@ def _topic_material_manifest(path_id: str) -> tuple[str, dict[str, str]]:
     except Exception:
         logger.exception("Failed to build topic materials for mastery path %s", path_id)
         return "", {}
-
-
-def _reading_action_context(
-    material_id: str,
-    viewport: dict[str, Any],
-    question: str,
-) -> str:
-    """Bounded document evidence for non-agentic Reading actions."""
-    if not material_id:
-        return "The Reading workspace has no material open."
-    # mastery-only: dead deeptutor.reading branch removed
-    pass
 
 
 def _mastery_action_context(
@@ -559,155 +542,6 @@ def _mastery_action_context(
     return "\n\n".join(lines)
 
 
-# Reading material ids are content hashes or catalog-minted rm_ ids (a second
-# copy of the same content gets its own catalog row, and the store resolves
-# both to the same content directory); anything else is a client bug or an
-# injection attempt, so the shape is enforced here rather than deeper in.
-_READING_ID_RE = re.compile(r"^(?:[0-9a-f]{8,64}|rm_[0-9a-f]{12})$")
-_READING_WORKSPACE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-# A selection is quoted back into the prompt, so it is bounded here — the
-# reader has no reason to send more, and a runaway selection must not eat the
-# turn's context budget.
-READING_SELECTION_MAX_CHARS = 2000
-_TIMED_MEDIA_ID_RE = re.compile(r"^[0-9a-f]{16,64}$")
-
-
-def _reading_material_id(value: Any) -> str:
-    """Normalize the immersive-reading material bound to this turn."""
-    candidate = str(value or "").strip().lower()
-    return candidate if _READING_ID_RE.match(candidate) else ""
-
-
-def _reading_material_revision(value: Any) -> int | None:
-    """Normalize the immutable content revision displayed for this turn."""
-    try:
-        revision = int(value)
-    except (TypeError, ValueError):
-        return None
-    return revision if revision >= 1 else None
-
-
-def _reading_workspace_id(value: Any) -> str:
-    """Normalize the owner-scoped reading workspace bound to this turn."""
-    candidate = str(value or "").strip()
-    return candidate if _READING_WORKSPACE_ID_RE.fullmatch(candidate) else ""
-
-
-def _reading_viewport(value: Any) -> dict[str, Any]:
-    """Normalize what the reader reports it is showing.
-
-    Every field is optional: a freshly opened document has no locator yet, most
-    turns carry no selection, and only video materials report a playback time.
-    Absent keys are omitted rather than zeroed so the capability's prompt block
-    can distinguish "nothing selected" from an empty selection, and "no media
-    time" from a video paused at 0:00.
-    """
-    if not isinstance(value, dict):
-        return {}
-    viewport: dict[str, Any] = {}
-    try:
-        locator = int(value.get("locator") or 0)
-    except (TypeError, ValueError):
-        locator = 0
-    if locator > 0:
-        viewport["locator"] = locator
-    selection = str(value.get("selection") or "").strip()
-    if selection:
-        viewport["selection"] = selection[:READING_SELECTION_MAX_CHARS]
-    raw_seconds = value.get("time_seconds")
-    if raw_seconds is not None and not isinstance(raw_seconds, bool):
-        try:
-            seconds = float(raw_seconds)
-        except (TypeError, ValueError):
-            seconds = -1.0
-        if math.isfinite(seconds) and seconds >= 0:
-            viewport["time_seconds"] = min(24 * 60 * 60, seconds)
-    return viewport
-
-
-# Images attached per reading turn when the open page has embedded figures.
-READING_VIEWPORT_MAX_IMAGES = 4
-
-
-def _reading_viewport_page_render(material_id: str, locator: int) -> dict | None:
-    """Thin wrapper over :func:`deeptutor.reading.page_render.page_render_record`.
-
-    The rendering rules (DPI, drawing gate, record shape) live in the reading
-    layer so the capability's viewport narration shares them; this name stays
-    for the session's attachment path.
-    """
-    # mastery-only: dead deeptutor.reading.page_render branch removed
-    pass
-
-
-def _reading_viewport_image_attachments(material_id: str, viewport: dict[str, Any]) -> list[dict]:
-    """Attachments for the open page: its render first, embedded figures after.
-
-    A drawn page leads with the whole-page raster (the only way a vision model
-    sees a vector diagram); embedded rasters follow. The render consumes one of
-    the ``READING_VIEWPORT_MAX_IMAGES`` slots, and the total is capped there.
-    Pages that do not qualify fall back to the embedded-image records alone.
-    """
-    viewport = viewport if isinstance(viewport, dict) else {}
-    embedded = _reading_viewport_image_records(material_id, viewport)
-    try:
-        locator = int(viewport.get("locator") or 0)
-    except (TypeError, ValueError):
-        locator = 0
-    if not material_id or locator <= 0:
-        return embedded[:READING_VIEWPORT_MAX_IMAGES]
-    rendered = _reading_viewport_page_render(material_id, locator)
-    if rendered is None:
-        return embedded[:READING_VIEWPORT_MAX_IMAGES]
-    return [rendered, *embedded[: READING_VIEWPORT_MAX_IMAGES - 1]]
-
-
-def _reading_viewport_image_records(material_id: str, viewport: dict[str, Any]) -> list[dict]:
-    """Image attachment records for the figures on the currently open page."""
-    try:
-        locator = int(viewport.get("locator") or 0)
-    except (TypeError, ValueError):
-        locator = 0
-    if not material_id or locator <= 0:
-        return []
-    # mastery-only: dead deeptutor.reading branch removed
-    pass
-
-
-def _timed_media_id(value: Any) -> str:
-    candidate = str(value or "").strip().lower()
-    return candidate if _TIMED_MEDIA_ID_RE.fullmatch(candidate) else ""
-
-
-def _timed_media_viewport(value: Any) -> dict[str, float]:
-    if not isinstance(value, dict):
-        return {}
-    try:
-        seconds = float(value.get("time_seconds") or 0)
-    except (TypeError, ValueError):
-        return {}
-    return {"time_seconds": min(24 * 60 * 60, max(0.0, seconds))}
-
-
-def _reading_references(value: Any) -> list[dict[str, Any]]:
-    """Mastery-only: reading units were removed with the reader.
-
-    Kept as a named helper because request preparation still calls it for
-    every turn; it never consults a deleted module.
-    """
-    return []
-
-
-# One reading unit's own cap, for all attached units together: up to 24 units
-# of 60k chars each would otherwise be inlined into a single message.
-READING_SECTIONS_MAX_CHARS = 60_000
-
-
-def _reading_sections_context(references: list[dict[str, Any]]) -> str:
-    # mastery-only: deeptutor.reading.references was removed
-    return None
-
-
 def _llm_selection_dict(value: Any) -> dict[str, str] | None:
     from deeptutor.services.model_selection import LLMSelection
 
@@ -753,7 +587,6 @@ def _request_snapshot_metadata(
     partner_group_references: list[dict[str, str]],
     question_notebook_references: list[Any],
     book_references: list[Any],
-    reading_references: Sequence[dict[str, Any]] = (),
     persona: str,
     memory_references: Sequence[str],
     llm_selection: dict[str, str] | None,
@@ -774,7 +607,6 @@ def _request_snapshot_metadata(
         "partnerGroupReferences": list(partner_group_references),
         "questionNotebookReferences": list(question_notebook_references),
         "bookReferences": list(book_references),
-        "readingReferences": list(reading_references),
         "memoryReferences": list(memory_references),
         "skills": _string_list(payload.get("skills")),
         "mcp": _string_list(payload.get("mcp")),
@@ -813,31 +645,6 @@ def _request_snapshot_metadata(
         value = payload.get(payload_key)
         if isinstance(value, dict) and value.get("question_id"):
             snapshot[snapshot_key] = dict(value)
-    # Persisted so a regenerate re-runs with the same document open. Without it
-    # the reading capability would be inactive on the retry and the answer would
-    # silently lose its grounding.
-    reading_material_id = _reading_material_id(payload.get("reading_material_id"))
-    if reading_material_id:
-        snapshot["readingMaterialId"] = reading_material_id
-        reading_material_revision = _reading_material_revision(
-            payload.get("reading_material_revision")
-        )
-        if reading_material_revision is not None:
-            snapshot["readingMaterialRevision"] = reading_material_revision
-    reading_workspace_id = _reading_workspace_id(payload.get("reading_workspace_id"))
-    snapshot["readingWorkspaceId"] = reading_workspace_id
-    # The passage the question was asked about. Without it the bubble shows a
-    # bare "Explain this" with nothing to say what "this" was, and a
-    # regenerate re-asks it about no passage at all.
-    viewport = _reading_viewport(payload.get("reading_viewport"))
-    if reading_material_id and viewport.get("selection"):
-        snapshot["readingSelection"] = {
-            "quote": viewport["selection"],
-            "locator": viewport.get("locator", 0),
-        }
-    timed_media_id = _timed_media_id(payload.get("timed_media_id"))
-    if timed_media_id:
-        snapshot["timedMediaId"] = timed_media_id
     # A note companion turn is bound to its page, and a block's "Generate" to
     # that block: a regenerate has to fill the same block on the same page.
     note_document_id = str(payload.get("note_document_id") or "")

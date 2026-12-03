@@ -537,6 +537,7 @@
     },
     "ReadingViewport": {
       "additionalProperties": false,
+      "description": "Deprecated: the reading workspace is gone. Accepted, then ignored.",
       "properties": {
         "locator": {
           "anyOf": [
@@ -1634,6 +1635,7 @@
     },
     "TimedMediaViewport": {
       "additionalProperties": false,
+      "description": "Deprecated: the reading workspace is gone. Accepted, then ignored.",
       "properties": {
         "time_seconds": {
           "minimum": 0,

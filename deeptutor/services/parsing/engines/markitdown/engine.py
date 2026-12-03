@@ -39,7 +39,7 @@ class MarkItDownParser:
         return ParserSignature.build(
             "markitdown",
             package_version("markitdown"),
-            {"llm_image": config.enable_llm_image_description},
+            {},
         )
 
     def is_ready(self, config: MarkItDownConfig) -> ReadinessReport:

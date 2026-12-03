@@ -11,7 +11,6 @@ from typing import Any, Callable
 from deeptutor.services.file_io import atomic_write_json as _atomic_write_json
 from deeptutor.services.path_service import get_path_service
 
-from .image_description import normalize_image_description_model
 from .origins import normalize_origins
 
 logger = logging.getLogger(__name__)
@@ -236,11 +235,8 @@ _DEFAULT_DOCLING_ENGINE: dict[str, Any] = {
     "do_picture_description": False,
 }
 
-# markitdown engine slice. Pure-Python, no model downloads. Optionally uses
-# DeepTutor's VLM to describe images.
-_DEFAULT_MARKITDOWN_ENGINE: dict[str, Any] = {
-    "enable_llm_image_description": False,
-}
+# markitdown engine slice. Pure-Python, no model downloads.
+_DEFAULT_MARKITDOWN_ENGINE: dict[str, Any] = {}
 
 # PyMuPDF4LLM engine slice. Pure-Python on top of PyMuPDF — no model downloads,
 # no CUDA, runs on low-end / GPU-less machines. Unlike text-only/markitdown it
@@ -279,10 +275,6 @@ _MINERU_ENGINE_KEYS = frozenset(_DEFAULT_MINERU_ENGINE.keys())
 DEFAULT_DOCUMENT_PARSING_SETTINGS: dict[str, Any] = {
     "version": 2,
     "engine": _DEFAULT_DOCUMENT_PARSING_ENGINE,
-    # Caption embedded figures with a vision model at ingest, so a text-only
-    # model reading the material can still describe its images.
-    "image_caption": False,
-    "image_description_model": None,
     "engines": {
         DOCUMENT_PARSING_ENGINE_TEXT_ONLY: _DEFAULT_TEXT_ONLY_ENGINE,
         DOCUMENT_PARSING_ENGINE_MINERU: _DEFAULT_MINERU_ENGINE,
@@ -308,21 +300,6 @@ DEFAULT_PAGEINDEX_SETTINGS: dict[str, Any] = {
     "version": 1,
     "api_key": "",
 }
-
-# Query-rewrite layer for retrieval (``RAGService.search``). Disabled by
-# default so behaviour is unchanged until an operator opts in; ``strategy``
-# reserves the ``multi_query`` slot for a follow-up PR.
-DEFAULT_QUERY_REWRITE_SETTINGS: dict[str, Any] = {
-    "version": 1,
-    "enabled": False,
-    "strategy": "standalone",
-    "model": "",
-    "timeout_seconds": 5.0,
-    "min_query_chars": 12,
-}
-
-#: Strategies the query-rewrite layer accepts.
-QUERY_REWRITE_STRATEGIES = ("off", "standalone")
 
 # Tencent IMA. The credential pair (``client_id`` + ``api_key``, issued at
 # https://ima.qq.com/agent-interface) identifies one IMA account, and every
@@ -350,8 +327,6 @@ DEFAULT_IMA_SETTINGS: dict[str, Any] = {
 #   HNSW is opt-in and trades exact recall for sub-linear search at scale.
 # * ``chunk_size`` / ``chunk_overlap`` — indexing chunk geometry; changes apply
 #   on the next (re-)index, not retroactively.
-# * ``image_description_concurrency`` / ``image_description_timeout_seconds`` —
-#   bounded multimodal LLM work while indexing image-heavy documents.
 #
 # ``fusion_num_queries`` is intentionally NOT exposed: query generation needs a
 # real LLM, but the fusion retriever runs on a MockLLM, so any value > 1 would
@@ -379,9 +354,6 @@ DEFAULT_LLAMAINDEX_SETTINGS: dict[str, Any] = {
     "hnsw_ef_search": 64,
     "chunk_size": 512,
     "chunk_overlap": 50,
-    "image_description_concurrency": 4,
-    "image_description_batch_size": 1,
-    "image_description_timeout_seconds": 60,
 }
 
 # GraphRAG retrieval knobs (microsoft/graphrag). Only query-time params that the
@@ -701,21 +673,6 @@ class RuntimeSettingsService:
         _atomic_write_json(self.path_for("pageindex"), payload)
         return payload
 
-    def load_query_rewrite(self, *, include_process_overrides: bool = True) -> dict[str, Any]:
-        payload = self._load_or_create(
-            "query_rewrite",
-            DEFAULT_QUERY_REWRITE_SETTINGS,
-            self._normalize_query_rewrite,
-        )
-        if include_process_overrides:
-            payload = self._apply_query_rewrite_process_overrides(payload)
-        return payload
-
-    def save_query_rewrite(self, settings: dict[str, Any]) -> dict[str, Any]:
-        payload = self._normalize_query_rewrite({**DEFAULT_QUERY_REWRITE_SETTINGS, **settings})
-        _atomic_write_json(self.path_for("query_rewrite"), payload)
-        return payload
-
     def load_ima(self, *, include_process_overrides: bool = True) -> dict[str, Any]:
         payload = self._load_or_create("ima", DEFAULT_IMA_SETTINGS, self._normalize_ima)
         if include_process_overrides:
@@ -792,7 +749,6 @@ class RuntimeSettingsService:
         self.load_pageindex(include_process_overrides=False)
         self.load_ima(include_process_overrides=False)
         self.load_llamaindex(include_process_overrides=False)
-        self.load_query_rewrite(include_process_overrides=False)
         self.load_graphrag()
         self.load_lightrag()
         self.load_lightrag_server()
@@ -1058,43 +1014,6 @@ class RuntimeSettingsService:
             "api_key": _string(settings.get("api_key")),
         }
 
-    def _apply_query_rewrite_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
-        payload = dict(settings)
-        if value := self._process_env_value("DEEPTUTOR_QUERY_REWRITE_ENABLED"):
-            payload["enabled"] = value
-        if value := self._process_env_value("DEEPTUTOR_QUERY_REWRITE_STRATEGY"):
-            payload["strategy"] = value
-        if value := self._process_env_value("DEEPTUTOR_QUERY_REWRITE_MODEL"):
-            payload["model"] = value
-        if value := self._process_env_value("DEEPTUTOR_QUERY_REWRITE_TIMEOUT_SECONDS"):
-            payload["timeout_seconds"] = value
-        if value := self._process_env_value("DEEPTUTOR_QUERY_REWRITE_MIN_QUERY_CHARS"):
-            payload["min_query_chars"] = value
-        return self._normalize_query_rewrite(payload)
-
-    def _normalize_query_rewrite(self, settings: dict[str, Any]) -> dict[str, Any]:
-        strategy = str(settings.get("strategy") or "standalone").strip().lower()
-        if strategy not in QUERY_REWRITE_STRATEGIES:
-            strategy = "standalone"
-        try:
-            timeout = float(settings.get("timeout_seconds", 5.0))
-        except (TypeError, ValueError):
-            timeout = 5.0
-        timeout = min(max(timeout, 0.5), 60.0)
-        try:
-            min_chars = int(settings.get("min_query_chars", 12))
-        except (TypeError, ValueError):
-            min_chars = 12
-        min_chars = min(max(min_chars, 0), 500)
-        return {
-            "version": 1,
-            "enabled": _coerce_bool(settings.get("enabled"), False),
-            "strategy": strategy,
-            "model": str(settings.get("model") or "").strip(),
-            "timeout_seconds": timeout,
-            "min_query_chars": min_chars,
-        }
-
     def _apply_ima_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
         payload = dict(settings)
         if value := self._process_env_value("IMA_CLIENT_ID"):
@@ -1153,15 +1072,6 @@ class RuntimeSettingsService:
             "hnsw_ef_search": _coerce_clamped_int(settings.get("hnsw_ef_search"), 64, 1, 512),
             "chunk_size": chunk_size,
             "chunk_overlap": chunk_overlap,
-            "image_description_concurrency": _coerce_clamped_int(
-                settings.get("image_description_concurrency"), 4, 1, 16
-            ),
-            "image_description_batch_size": _coerce_clamped_int(
-                settings.get("image_description_batch_size"), 1, 1, 8
-            ),
-            "image_description_timeout_seconds": _coerce_clamped_int(
-                settings.get("image_description_timeout_seconds"), 60, 5, 600
-            ),
         }
 
     def _normalize_response_type(self, value: Any) -> str:
@@ -1274,10 +1184,6 @@ class RuntimeSettingsService:
         return {
             "version": 2,
             "engine": engine,
-            "image_caption": _coerce_bool(settings.get("image_caption"), False),
-            "image_description_model": normalize_image_description_model(
-                settings.get("image_description_model")
-            ),
             "engines": engines_out,
         }
 
@@ -1358,11 +1264,7 @@ class RuntimeSettingsService:
         return self._normalize_tika_engine(payload)
 
     def _normalize_markitdown_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "enable_llm_image_description": _coerce_bool(
-                settings.get("enable_llm_image_description"), False
-            ),
-        }
+        return {}
 
     def _normalize_liteparse_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
         image_mode = _string(settings.get("image_mode")).lower() or "placeholder"
@@ -1656,10 +1558,6 @@ def load_graphrag_settings() -> dict[str, Any]:
     return get_runtime_settings_service().load_graphrag()
 
 
-def load_query_rewrite_settings() -> dict[str, Any]:
-    return get_runtime_settings_service().load_query_rewrite()
-
-
 def load_lightrag_settings() -> dict[str, Any]:
     return get_runtime_settings_service().load_lightrag()
 
@@ -1690,7 +1588,6 @@ __all__ = [
     "DEFAULT_LLAMAINDEX_SETTINGS",
     "DEFAULT_MINERU_SETTINGS",
     "DEFAULT_PAGEINDEX_SETTINGS",
-    "DEFAULT_QUERY_REWRITE_SETTINGS",
     "DEFAULT_SYSTEM_SETTINGS",
     "DOCUMENT_PARSING_ENGINE_DOCLING",
     "DOCUMENT_PARSING_ENGINE_LITEPARSE",
@@ -1704,7 +1601,6 @@ __all__ = [
     "LITEPARSE_IMAGE_MODES",
     "MINERU_MODE_CLOUD",
     "MINERU_MODE_LOCAL",
-    "QUERY_REWRITE_STRATEGIES",
     "SETTINGS_DERIVED_ENV_KEYS",
     "ChatAttachmentLimits",
     "RuntimeSettingsService",
@@ -1722,6 +1618,5 @@ __all__ = [
     "load_lightrag_server_settings",
     "load_llamaindex_settings",
     "load_mineru_settings",
-    "load_query_rewrite_settings",
     "load_system_settings",
 ]

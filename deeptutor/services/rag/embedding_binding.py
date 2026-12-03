@@ -173,11 +173,6 @@ def bound_graph_storage_root(kb_dir: Path, provider: str, fallback: Path | None)
         if version.get("embedding_signature") != expected or not version.get("ready"):
             continue
         root = Path(version["storage_path"])
-        if provider == "lightrag":
-            from .pipelines.lightrag.storage import meta_is_native_published
-
-            if not meta_is_native_published(root):
-                continue
         if inspect_provider_version(version, provider).ready:
             return root
     fallback_entry = next((v for v in versions if Path(v["storage_path"]) == fallback), {})

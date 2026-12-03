@@ -9,8 +9,7 @@ import os
 import re
 from typing import Any, Awaitable, Callable
 
-from deeptutor.agents.base_agent import BaseAgent
-from deeptutor.core.stream import StreamEvent, StreamEventType
+from deeptutor.core.stream import StreamEvent
 from deeptutor.core.trace import build_trace_metadata, merge_trace_metadata, new_call_id
 from deeptutor.services.llm.config import LLMConfig
 from deeptutor.services.llm.context_window import (
@@ -18,9 +17,6 @@ from deeptutor.services.llm.context_window import (
     resolve_effective_context_window,
 )
 from deeptutor.services.llm.image_replay import deduplicate_user_images
-from deeptutor.services.llm.types import StreamOutcome
-from deeptutor.services.prompt import get_prompt_manager
-from deeptutor.services.prompt.language import language_label
 
 from .ask_user_trace import (
     extract_ask_user_clarification_blocks,
@@ -38,10 +34,6 @@ from .provider_response_state import normalize_provider_response_state
 from .token_encoding import get_local_encoding
 
 logger = logging.getLogger(__name__)
-
-#: When the summarizer's output lands within this fraction of its hard token
-#: cap, assume the provider cut it mid-sentence and trim the partial tail.
-TRUNCATION_GUARD_RATIO = 0.95
 
 # Ratio-only budgets become impractical for models with very large context
 # windows: a 1M-token window would otherwise reserve hundreds of thousands of
@@ -259,36 +251,6 @@ class ContextBuildResult:
     history_sources: dict[str, str] = field(default_factory=dict)
 
 
-class _ContextSummaryAgent(BaseAgent):
-    """Small helper agent for compressing older conversation turns."""
-
-    def __init__(self, language: str = "en") -> None:
-        super().__init__(
-            module_name="chat",
-            agent_name="context_summary_agent",
-            language=language,
-        )
-
-    async def process(self, *_args, **_kwargs) -> dict[str, Any]:
-        raise NotImplementedError
-
-
-class HistoryBudgetExceeded(ValueError):
-    """Retained history cannot fit without cutting a complete exchange."""
-
-    error_code = "history_budget_exceeded"
-    retryable = False
-
-    def __init__(self, token_count: int, budget: int) -> None:
-        self.token_count = token_count
-        self.budget = budget
-        super().__init__(
-            f"Retained conversation history exceeds its budget ({token_count} estimated tokens "
-            f"for a {budget}-token plan). Start a new conversation or shorten the oversized "
-            "earlier exchange. Stored messages have been preserved."
-        )
-
-
 class ContextBuilder:
     """Construct history against a bounded plan plus optional summary trace.
 
@@ -446,185 +408,17 @@ class ContextBuilder:
         if token_count > budget:
             raise HistoryBudgetExceeded(token_count, budget)
 
-    async def _summarize(
-        self,
-        *,
-        session_id: str,
-        language: str,
-        source_text: str,
-        summary_budget: int,
-        generation_budget: int | None = None,
-        on_event: Callable[[StreamEvent], Awaitable[None]] | None = None,
-        replay_request: dict[str, Any] | None = None,
-    ) -> tuple[str, list[StreamEvent]]:
-        events: list[StreamEvent] = []
-        if not source_text.strip():
-            return "", events
+    async def _summarize(self, **_kwargs: Any) -> tuple[str, list[StreamEvent]]:
+        """Summarization is owned by the mastery compactor alone.
 
-        system_prompt = self._summary_instruction(language)
-        agent = _ContextSummaryAgent(language=language)
-        trace_meta = build_trace_metadata(
-            call_id=new_call_id("context-summary"),
-            phase="summarize_context",
-            label="Summarize context",
-            call_kind="llm_summarization",
-            trace_id=session_id,
+        ``MasteryContextBuilder`` overrides this with the Pydantic compactor.
+        Nothing else constructs this class on the mastery-only branch, so
+        reaching here means a caller bypassed the turn context assembler.
+        """
+
+        raise NotImplementedError(
+            "History summarization is owned by MasteryContextBuilder"
         )
-
-        async def _trace_bridge(update: dict[str, Any]) -> None:
-            if str(update.get("event", "")) != "llm_call":
-                return
-            state = str(update.get("state", "running"))
-            metadata = {
-                key: value
-                for key, value in update.items()
-                if key not in {"event", "state", "response", "chunk"}
-            }
-            if state == "running":
-                await self._append_event(
-                    events,
-                    StreamEvent(
-                        type=StreamEventType.PROGRESS,
-                        source="context_builder",
-                        stage="summarize_context",
-                        content="Compressing conversation history...",
-                        metadata=merge_trace_metadata(
-                            metadata,
-                            {"trace_kind": "call_status", "call_state": "running"},
-                        ),
-                    ),
-                    on_event,
-                )
-            elif state == "complete":
-                response = str(update.get("response", "") or "")
-                if response:
-                    await self._append_event(
-                        events,
-                        StreamEvent(
-                            type=StreamEventType.CONTENT,
-                            source="context_builder",
-                            stage="summarize_context",
-                            content=response,
-                            metadata=merge_trace_metadata(
-                                metadata,
-                                {"trace_kind": "llm_output"},
-                            ),
-                        ),
-                        on_event,
-                    )
-                await self._append_event(
-                    events,
-                    StreamEvent(
-                        type=StreamEventType.PROGRESS,
-                        source="context_builder",
-                        stage="summarize_context",
-                        content="",
-                        metadata=merge_trace_metadata(
-                            metadata,
-                            {"trace_kind": "call_status", "call_state": "complete"},
-                        ),
-                    ),
-                    on_event,
-                )
-            elif state == "error":
-                await self._append_event(
-                    events,
-                    StreamEvent(
-                        type=StreamEventType.ERROR,
-                        source="context_builder",
-                        stage="summarize_context",
-                        content=str(update.get("response", "") or "Context summarization failed."),
-                        metadata=merge_trace_metadata(metadata, {"call_state": "error"}),
-                    ),
-                    on_event,
-                )
-
-        agent.set_trace_callback(_trace_bridge)
-        await self._append_event(
-            events,
-            StreamEvent(
-                type=StreamEventType.STAGE_START,
-                source="context_builder",
-                stage="summarize_context",
-                metadata=trace_meta,
-            ),
-            on_event,
-        )
-        # The instruction targets ~80% of the hard cap so the model's own
-        # length control — not the max_tokens cut — is the binding limit.
-        target_tokens = max(1, int(summary_budget * 0.8))
-        # The summary is replayed as a system row on every later turn, so the
-        # language it is written in keeps steering the answer long after the
-        # turns it condensed have scrolled out. Unstated, a summary of a
-        # foreign-language session comes back in the default language and the
-        # reply follows it — #1511's drift "after a few rounds".
-        user_prompt = (
-            f"Update the summary using the material below. "
-            f"Keep the total under {target_tokens} tokens.\n\n{source_text}"
-        )
-        if language.startswith("zh"):
-            user_prompt = (
-                f"请基于下面的材料更新摘要，总长度不超过 {target_tokens} tokens。\n\n{source_text}"
-            )
-        try:
-            _chunks: list[str] = []
-            outcome = StreamOutcome()
-            replay_kwargs: dict[str, Any] = {}
-            if replay_request is not None:
-                # Reuse the conversation's warm prefix; only the instruction
-                # is new. Tools are present for cache identity, never executed.
-                instruction = (
-                    f"{system_prompt}\n\nSummarize the conversation above in at most "
-                    f"{target_tokens} tokens. Output only the summary; do not call tools."
-                )
-                replay_kwargs = {
-                    "messages": deduplicate_user_images(
-                        [
-                            *replay_request["messages"],
-                            {"role": "user", "content": instruction},
-                        ]
-                    ),
-                    "tools": replay_request.get("tools"),
-                }
-            async for _c in agent.stream_llm(
-                user_prompt=user_prompt,
-                system_prompt=system_prompt,
-                max_tokens=generation_budget or summary_budget,
-                stage="summarize_context",
-                trace_meta=trace_meta,
-                outcome=outcome,
-                **replay_kwargs,
-            ):
-                _chunks.append(_c)
-            if outcome.finish_reason == "error":
-                raise RuntimeError("Context summarization stream failed")
-            summary = sanitize_summary("".join(_chunks))
-            return self._finalize_summary(summary, summary_budget, outcome), events
-        finally:
-            await self._append_event(
-                events,
-                StreamEvent(
-                    type=StreamEventType.STAGE_END,
-                    source="context_builder",
-                    stage="summarize_context",
-                    metadata=trace_meta,
-                ),
-                on_event,
-            )
-
-    def _finalize_summary(self, summary: str, summary_budget: int, outcome: StreamOutcome) -> str:
-        """Legacy prose summaries can trim a partial final sentence."""
-        if count_tokens(summary) >= int(summary_budget * TRUNCATION_GUARD_RATIO):
-            return trim_incomplete_tail(summary)
-        return summary
-
-    def _summary_instruction(self, language: str) -> str:
-        """The summary task's policy, independently of a tutor's large prompt."""
-        prompts = get_prompt_manager().load_prompts("chat", "context_summary_agent", language)
-        system_prompt = prompts.get("system")
-        if not isinstance(system_prompt, str) or not system_prompt.strip():
-            raise ValueError("Context summary system prompt is not configured")
-        return system_prompt.format(summary_language=language_label(language)).strip()
 
     async def build(
         self,
@@ -834,7 +628,6 @@ __all__ = [
     "ContextBuildResult",
     "ContextBuilder",
     "HistoryBudgetExceeded",
-    "TRUNCATION_GUARD_RATIO",
     "build_history_text",
     "count_tokens",
     "format_messages_as_transcript",

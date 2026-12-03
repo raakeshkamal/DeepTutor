@@ -233,7 +233,6 @@ class LlamaIndexPipeline:
         from deeptutor.knowledge.indexing_run import current_run
 
         progress_callback = kwargs.get("progress_callback")
-        image_progress_callback = kwargs.get("image_progress_callback")
         kb_dir = resolve_kb_dir(self.kb_base_dir, kb_name)
         _ensure_index_worker_available(str(kb_dir.resolve()))
         await self._configure_settings_async()
@@ -262,7 +261,6 @@ class LlamaIndexPipeline:
             visual_candidates = []
             documents = await self.document_loader.load(
                 file_paths,
-                image_progress_callback=image_progress_callback,
                 kb_dir=kb_dir,
                 visual_candidates=visual_candidates,
             )
@@ -503,7 +501,6 @@ class LlamaIndexPipeline:
 
     async def add_documents(self, kb_name: str, file_paths: List[str], **kwargs) -> bool:
         progress_callback = kwargs.get("progress_callback")
-        image_progress_callback = kwargs.get("image_progress_callback")
         kb_dir = resolve_kb_dir(self.kb_base_dir, kb_name)
         _ensure_index_worker_available(str(kb_dir.resolve()))
         await self._configure_settings_async()
@@ -519,7 +516,6 @@ class LlamaIndexPipeline:
             visual_candidates = []
             documents = await self.document_loader.load(
                 file_paths,
-                image_progress_callback=image_progress_callback,
                 kb_dir=kb_dir,
                 visual_candidates=visual_candidates,
             )

@@ -58,8 +58,19 @@ APP_ROOTS = {
 
 
 def tracked_python():
-    out = subprocess.check_output(["git", "ls-files", "*.py"], cwd=ROOT, text=True)
-    return sorted(p for p in out.splitlines() if p)
+    """Working-copy Python files, as ``jj`` sees them.
+
+    ``jj`` owns this checkout. ``git ls-files`` reports the git index, which
+    still lists files jj already deleted, and reading them then crashes here.
+    """
+    try:
+        out = subprocess.check_output(
+            ["jj", "file", "list"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        )
+        return sorted(p for p in out.splitlines() if p.endswith(".py"))
+    except (OSError, subprocess.CalledProcessError):
+        out = subprocess.check_output(["git", "ls-files", "*.py"], cwd=ROOT, text=True)
+        return sorted(p for p in out.splitlines() if p)
 
 
 def module_names(path):

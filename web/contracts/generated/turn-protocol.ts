@@ -443,6 +443,8 @@ export interface ReadingReference {
   revision: Revision;
 }
 /**
+ * Deprecated: the reading workspace is gone. Accepted, then ignored.
+ *
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "ReadingViewport".
  */
@@ -452,6 +454,8 @@ export interface ReadingViewport {
   time_seconds?: TimeSeconds;
 }
 /**
+ * Deprecated: the reading workspace is gone. Accepted, then ignored.
+ *
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "TimedMediaViewport".
  */

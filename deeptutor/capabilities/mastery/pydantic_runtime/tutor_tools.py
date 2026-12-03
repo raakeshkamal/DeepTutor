@@ -14,10 +14,10 @@ from pydantic_ai.toolsets import AbstractToolset, ToolsetTool
 from pydantic_core import SchemaValidator, core_schema
 
 from deeptutor.agents._shared.tool_composition import MASTERY_TOOL_NAMES
-from deeptutor.agents.loop.pipeline import (
-    _format_ask_user_prompt,
-    _format_user_reply_body,
-    _normalise_user_reply,
+from deeptutor.capabilities.mastery.pydantic_runtime.ask_user_format import (
+    format_ask_user_prompt,
+    format_user_reply_body,
+    normalise_user_reply,
 )
 from deeptutor.capabilities.mastery.loop import MasteryLoopCapability
 from deeptutor.capabilities.mastery.pydantic_runtime.assessor import judge_saved_answers
@@ -208,14 +208,14 @@ class MasteryTools(AbstractToolset[None]):
                 type=StreamEventType.WAIT_FOR_INPUT,
                 source=SOURCE,
                 stage=STAGE,
-                content=_format_ask_user_prompt(questions),
+                content=format_ask_user_prompt(questions),
                 metadata={"ask_user": questions, "tool_call_id": dispatch.pause_tool_call_id},
             )
         )
         raw = await waiter()
         if raw is None:
             return None
-        reply, answers = _normalise_user_reply(raw)
+        reply, answers = normalise_user_reply(raw)
         await self.stream.progress(
             "",
             source=SOURCE,
@@ -230,4 +230,4 @@ class MasteryTools(AbstractToolset[None]):
         )
         if self.context.interaction.end_loop:
             return None
-        return _format_user_reply_body(reply, answers, questions)
+        return format_user_reply_body(reply, answers, questions)

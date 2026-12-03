@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+# Never plan above the largest window inference.yaml declares for a model.
 DEFAULT_CONTEXT_WINDOW_FALLBACK = 16_384
-MAX_EFFECTIVE_CONTEXT_WINDOW = 1_000_000
+MAX_EFFECTIVE_CONTEXT_WINDOW = 1_048_576
 LARGE_CONTEXT_MODEL_DEFAULT = 65_536
 KNOWN_LARGE_CONTEXT_MARKERS = (
     "gpt-4.1",

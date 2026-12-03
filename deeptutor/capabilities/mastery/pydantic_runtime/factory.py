@@ -29,7 +29,7 @@ from deeptutor.learning.semantic_assessment import Verdict
 
 # Agent roles are application concepts, not model decisions. The set stays in
 # code; everything each role *means* is declared in inference.yaml.
-AgentRole = Literal["tutor", "assessor", "card_writer", "lesson"]
+AgentRole = Literal["tutor", "assessor", "card_writer", "lesson", "context_compactor"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +127,9 @@ class AgentFactory:
             gateway = self._gateway or GatewaySettings.from_runtime()
             # A legacy explicit override wins; otherwise the declared alias.
             override = (
-                self._tutor_model if role in {"tutor", "assessor", "lesson"} else self._worker_model
+                self._tutor_model
+                if role in {"tutor", "assessor", "lesson", "context_compactor"}
+                else self._worker_model
             )
             model = OpenAIChatModel(
                 override or resolved.alias,
@@ -147,21 +149,30 @@ class AgentFactory:
             DetectLoops(action="error"),
             *extra_capabilities,
         ]
+        model_settings: dict[str, Any] = {
+            "first_event_timeout": resolved.first_event_timeout_seconds,
+            "request_timeout": budget.timeout,
+            "max_retries": request.max_retries,
+            "parallel_tool_calls": request.parallel_tool_calls,
+        }
+        if resolved.max_output_tokens is not None:
+            model_settings["max_tokens"] = resolved.max_output_tokens
         kwargs: dict[str, Any] = {
             "model": model,
             "name": f"mastery_{role}",
             "instructions": instructions,
             "capabilities": capabilities,
             "retries": request.retries,
-            "model_settings": ModelSettings(
-                first_event_timeout=resolved.first_event_timeout_seconds,
-                request_timeout=budget.timeout,
-                max_retries=request.max_retries,
-                parallel_tool_calls=request.parallel_tool_calls,
-            ),
+            "model_settings": ModelSettings(**model_settings),
         }
         if role == "assessor":
             kwargs["output_type"] = Verdict
+        elif role == "context_compactor":
+            from deeptutor.capabilities.mastery.pydantic_runtime.context_compactor import (
+                MemorySnapshot,
+            )
+
+            kwargs["output_type"] = MemorySnapshot
         return Agent(**kwargs)
 
 

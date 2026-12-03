@@ -5,20 +5,14 @@ from __future__ import annotations
 import importlib
 
 _LAZY_EXPORTS = {
-    "brainstorm": (".brainstorm", "brainstorm"),
     "rag_search": (".rag_tool", "rag_search"),
-    "reason": (".reason", "reason"),
-    "web_search": (".web_search", "web_search"),
     "PaperSearchTool": (".paper_search_tool", "PaperSearchTool"),
     "TexChunker": (".tex_chunker", "TexChunker"),
     "TexDownloader": (".tex_downloader", "TexDownloader"),
     "read_tex_file": (".tex_downloader", "read_tex_file"),
-    "BrainstormTool": (".builtin", "BrainstormTool"),
     "GeoGebraAnalysisTool": (".builtin", "GeoGebraAnalysisTool"),
     "PaperSearchToolWrapper": (".builtin", "PaperSearchToolWrapper"),
     "RAGTool": (".builtin", "RAGTool"),
-    "ReasonTool": (".builtin", "ReasonTool"),
-    "WebSearchTool": (".builtin", "WebSearchTool"),
     "ToolPromptComposer": (".prompting", "ToolPromptComposer"),
     "load_prompt_hints": (".prompting", "load_prompt_hints"),
 }

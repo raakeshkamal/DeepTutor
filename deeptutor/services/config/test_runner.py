@@ -482,25 +482,7 @@ class ConfigTestRunner:
             )
 
     def _test_search(self, run: TestRun, catalog: dict[str, Any]) -> None:
-        from deeptutor.services.settings.provider_probe import test_search_access
-
-        resolved = resolve_search_runtime_config(catalog=catalog)
-        # Probe the requested engine and draft credentials; ordinary search's
-        # graceful fallbacks must not turn a broken configuration into success.
-        result = test_search_access(
-            resolved.requested_provider,
-            resolved.base_url,
-            resolved.api_key,
-            proxy=resolved.proxy or "",
-            max_results=resolved.max_results,
-        )
-        run.emit(
-            "response",
-            "Search result received.",
-            answer_preview=result.answer[:240],
-            citation_count=len(result.citations),
-            search_result_count=len(result.search_results),
-        )
+        run.emit("error", "Search is not part of this build.")
 
     async def _test_tts(self, run: TestRun, catalog: dict[str, Any]) -> None:
         import base64

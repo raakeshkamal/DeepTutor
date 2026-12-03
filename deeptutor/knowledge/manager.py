@@ -53,7 +53,6 @@ from deeptutor.services.rag.index_probe import (
     inspect_provider_version,
     provider_failure_summary,
 )
-from deeptutor.services.web_source.crawler import MAX_CRAWL_DEPTH, MAX_CRAWL_PAGES
 from deeptutor.utils.file_types import FileTypeRouter
 
 logger = logging.getLogger(__name__)
@@ -193,47 +192,6 @@ def _reconcile_embedding_flags(knowledge_bases: dict, base_dir: Path | None = No
             continue
 
         provider = normalize_provider_name(kb_entry.get("rag_provider"))
-        if provider == LIGHTRAG_PROVIDER and base_dir is not None:
-            from deeptutor.services.embedding.config import embedding_config_scope
-            from deeptutor.services.rag.embedding_binding import (
-                binding_status,
-                bound_graph_storage_root,
-                entry_signature,
-            )
-            from deeptutor.services.rag.pipelines.lightrag.storage import (
-                embedding_matches,
-                latest_published_root,
-            )
-
-            kb_dir = base_dir / kb_name
-            kb_entry["index_versions"] = inspect_kb_versions(kb_dir, provider)
-            published = latest_published_root(kb_dir)
-            state, bound_config = binding_status(kb_entry)
-            if state in {"missing", "unconfigured"}:
-                continue
-            if bound_config is not None:
-                with embedding_config_scope(bound_config):
-                    try:
-                        published = bound_graph_storage_root(kb_dir, provider, published)
-                    except ValueError:
-                        pass  # Check the unmatched published index below.
-            lightrag_mismatch = published is not None and not embedding_matches(
-                published, entry_signature(kb_entry)
-            )
-            lightrag_mismatch = lightrag_mismatch or state == "changed"
-            if lightrag_mismatch and not kb_entry.get("embedding_mismatch"):
-                kb_entry["embedding_mismatch"] = True
-                kb_entry["needs_reindex"] = True
-                changed = True
-            elif (
-                published is not None
-                and not lightrag_mismatch
-                and kb_entry.pop("embedding_mismatch", None)
-            ):
-                kb_entry["needs_reindex"] = False
-                changed = True
-            continue
-
         if kb_entry.get("embedding_selection"):
             continue
 
@@ -1224,45 +1182,6 @@ class KnowledgeBaseManager:
         self._save_config()
         return entry
 
-    def register_kiwix_kb(
-        self,
-        name: str,
-        server_url: str,
-        zim_name: str,
-        *,
-        zim_title: str = "",
-    ) -> dict:
-        """Register a read-only pointer to one ZIM already served by Kiwix."""
-        from deeptutor.knowledge.kb_types import KIWIX_KB_TYPE
-        from deeptutor.services.rag.pipelines.kiwix.client import (
-            normalize_base_url,
-            validate_zim_name,
-        )
-
-        name = validate_knowledge_base_name(name)
-        server_url = normalize_base_url(server_url)
-        zim_name = validate_zim_name(zim_name)
-        self.config = self._load_config()
-        bases = self.config.setdefault("knowledge_bases", {})
-        if name in bases:
-            raise ValueError(f"A knowledge base named '{name}' already exists.")
-        now = datetime.now().isoformat()
-        entry = {
-            "path": name,
-            "type": KIWIX_KB_TYPE,
-            "rag_provider": KIWIX_KB_TYPE,
-            "server_url": server_url,
-            "zim_name": zim_name,
-            "zim_title": zim_title[:300],
-            "description": f"Kiwix archive: {zim_title or zim_name}",
-            "status": "ready",
-            "needs_reindex": False,
-            "created_at": now,
-            "updated_at": now,
-        }
-        bases[name] = entry
-        self._save_config()
-        return entry
 
     def get_knowledge_base_path(self, name: str | None = None) -> Path:
         """Get path to a knowledge base.
@@ -1622,72 +1541,6 @@ class KnowledgeBaseManager:
         if kb_config.get("zim_name"):
             metadata["zim_name"] = kb_config.get("zim_name")
             metadata["zim_title"] = kb_config.get("zim_title") or ""
-
-        if rag_provider == LIGHTRAG_PROVIDER:
-            from deeptutor.services.rag.pipelines.lightrag.storage import (
-                published_root_for_embedding,
-                read_published_policy,
-            )
-
-            binding_signature = (
-                kb_config.get("embedding_signature")
-                if kb_config.get("embedding_selection")
-                else None
-            )
-            published_root = (
-                published_root_for_embedding(kb_dir, binding_signature) if dir_exists else None
-            )
-            indexing_policy = read_published_policy(published_root)
-            if published_root is not None:
-                metadata["indexed_version"] = published_root.name
-            if indexing_policy is None:
-                pending = kb_config.get("pending_indexing_policy")
-                indexing_policy = (
-                    {"policy": "defaults"}
-                    if not index_versions
-                    else pending
-                    if isinstance(pending, dict)
-                    else {"policy": "legacy_unpinned"}
-                )
-            from deeptutor.services.rag.pipelines.lightrag.indexing_policy import public_policy
-
-            metadata["indexing_policy"] = public_policy(indexing_policy)
-            if published_root is not None and indexing_policy.get("policy") == "pinned":
-                from deeptutor.services.rag.pipelines.lightrag.indexing_policy import (
-                    IndexingPolicyError,
-                    snapshot_from_persisted,
-                )
-
-                try:
-                    snapshot_from_persisted(indexing_policy)
-                except (IndexingPolicyError, ValueError, PermissionError):
-                    # This is local catalog/access validation, not a model health probe.
-                    # Keep credential/provider exception details out of public metadata.
-                    metadata["indexing_model_unavailable"] = True
-            for version in index_versions:
-                if isinstance(version.get("indexing_policy"), dict):
-                    version["indexing_policy"] = public_policy(version["indexing_policy"])
-            if published_root is not None or kb_config.get("embedding_selection"):
-                from deeptutor.services.rag.embedding_binding import entry_signature
-
-                published = next(
-                    (
-                        v
-                        for v in index_versions
-                        if published_root is not None and v.get("version") == published_root.name
-                    ),
-                    {},
-                )
-                metadata["indexed_embedding_model"] = published.get(
-                    "embedding_model"
-                ) or kb_config.get("embedding_model")
-                metadata["indexed_embedding_dim"] = published.get("embedding_dim") or kb_config.get(
-                    "embedding_dim"
-                )
-                current_embedding = entry_signature(kb_config)
-                if current_embedding is not None:
-                    metadata["current_embedding_model"] = current_embedding.model
-                    metadata["current_embedding_dim"] = current_embedding.dimension
 
         metadata.update(self._embedding_fields(kb_config))
 
@@ -2315,123 +2168,6 @@ class KnowledgeBaseManager:
                 result.append((kb_name, src))
         return result
 
-    # ------------------------------------------------------------------
-    # Web source management
-    # ------------------------------------------------------------------
-
-    def add_web_source(
-        self,
-        kb_name: str,
-        url: str,
-        max_depth: int = 3,
-        max_pages: int = 200,
-    ) -> dict:
-        """Register a documentation site URL as a document source for a KB."""
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-        if not 1 <= max_depth <= MAX_CRAWL_DEPTH:
-            raise ValueError(f"Web source crawl depth must be between 1 and {MAX_CRAWL_DEPTH}")
-        if not 1 <= max_pages <= MAX_CRAWL_PAGES:
-            raise ValueError(f"Web source crawl page count must be between 1 and {MAX_CRAWL_PAGES}")
-        normalized_url = url.strip()
-        parsed_url = urlparse(normalized_url)
-        if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.hostname:
-            raise ValueError("Web source URL must be an absolute http(s) URL")
-        source_id = hashlib.md5(  # noqa: S324
-            normalized_url.encode(), usedforsecurity=False
-        ).hexdigest()[:8]
-        metadata_file = self.base_dir / kb_name / "metadata.json"
-        metadata = self._read_kb_metadata(metadata_file)
-        sources = metadata.get("web_sources", [])
-        for existing in sources:
-            if existing.get("id") == source_id:
-                return existing
-
-        source_info = {
-            "id": source_id,
-            "url": normalized_url,
-            "max_depth": max_depth,
-            "max_pages": max_pages,
-            "enabled": True,
-            "auto_sync_enabled": True,
-            "sync_interval_hours": 24,
-            "page_hashes": {},
-            "page_count": 0,
-            "last_synced_at": "",
-            "last_sync_status": "pending",
-            "last_sync_error": None,
-            "added_at": datetime.now().isoformat(),
-        }
-        sources.append(source_info)
-        metadata["web_sources"] = sources
-        atomic_write_json(metadata_file, metadata)
-        return source_info
-
-    def remove_web_source(self, kb_name: str, source_id: str) -> bool:
-        """Remove a web source from a KB."""
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-        metadata_file = self.base_dir / kb_name / "metadata.json"
-        metadata = self._read_kb_metadata(metadata_file)
-        sources = metadata.get("web_sources", [])
-        remaining = [source for source in sources if source.get("id") != source_id]
-        if len(remaining) == len(sources):
-            return False
-
-        metadata["web_sources"] = remaining
-        atomic_write_json(metadata_file, metadata)
-        return True
-
-    def get_web_sources(self, kb_name: str) -> list[dict]:
-        """Return all web sources registered for a KB."""
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-        metadata_file = self.base_dir / kb_name / "metadata.json"
-        metadata = self._read_kb_metadata(metadata_file)
-        return metadata.get("web_sources", [])
-
-    def update_web_source_state(self, kb_name: str, source_id: str, **fields: object) -> None:
-        """Persist sync state fields into a web source entry."""
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-        metadata_file = self.base_dir / kb_name / "metadata.json"
-        metadata = self._read_kb_metadata(metadata_file)
-        for source in metadata.get("web_sources", []):
-            if source.get("id") == source_id:
-                source.update(fields)
-                atomic_write_json(metadata_file, metadata)
-                return
-
-    def update_web_source_schedule(
-        self,
-        kb_name: str,
-        source_id: str,
-        *,
-        auto_sync_enabled: bool,
-        sync_interval_hours: int,
-    ) -> dict:
-        """Persist the reviewable schedule fields for one web source."""
-        source = next(
-            (item for item in self.get_web_sources(kb_name) if item.get("id") == source_id),
-            None,
-        )
-        if source is None:
-            raise ValueError(f"Source '{source_id}' not found")
-        self.update_web_source_state(
-            kb_name,
-            source_id,
-            auto_sync_enabled=auto_sync_enabled,
-            sync_interval_hours=sync_interval_hours,
-        )
-        return next(item for item in self.get_web_sources(kb_name) if item.get("id") == source_id)
-
-    def get_all_web_sources(self) -> list[tuple[str, dict]]:
-        """Scan every KB and return (kb_name, source_dict) pairs."""
-        result = []
-        for kb_name in self.list_knowledge_bases():
-            for source in self.get_web_sources(kb_name):
-                result.append((kb_name, source))
-        return result
 
     @staticmethod
     def _read_kb_metadata(metadata_file):

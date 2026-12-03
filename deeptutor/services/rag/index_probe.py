@@ -16,10 +16,6 @@ from typing import Any
 
 from deeptutor.services.rag.factory import (
     DEFAULT_PROVIDER,
-    GRAPHRAG_PROVIDER,
-    LIGHTRAG_PROVIDER,
-    PAGEINDEX_OSS_PROVIDER,
-    PAGEINDEX_PROVIDER,
     normalize_provider_name,
     version_matches_provider,
 )
@@ -45,12 +41,6 @@ def inspect_provider_index(
     path = Path(storage_dir) if storage_dir is not None else None
     if path is None:
         return ProviderIndexProbe(resolved, None, False, "No storage path recorded.")
-    if resolved in {PAGEINDEX_PROVIDER, PAGEINDEX_OSS_PROVIDER}:
-        return _inspect_pageindex(path, resolved)
-    if resolved == GRAPHRAG_PROVIDER:
-        return _inspect_graphrag(path)
-    if resolved == LIGHTRAG_PROVIDER:
-        return _inspect_lightrag(path)
     return _inspect_llamaindex(path)
 
 
@@ -184,90 +174,10 @@ def _inspect_llamaindex(storage_dir: Path) -> ProviderIndexProbe:
     )
 
 
-def _inspect_pageindex(storage_dir: Path, provider: str) -> ProviderIndexProbe:
-    from deeptutor.services.rag.pipelines.pageindex import storage
-
-    manifest = storage.read_manifest(storage_dir, provider=provider)
-    ids = storage.doc_ids(manifest)
-    if not ids:
-        return ProviderIndexProbe(
-            provider,
-            str(storage_dir),
-            False,
-            "PageIndex manifest has no document ids.",
-            doc_count=0,
-        )
-    if provider == PAGEINDEX_OSS_PROVIDER:
-        docs_dir = storage.sdk_storage_path(storage_dir) / "docs"
-        missing = [
-            doc_id
-            for doc_id in ids
-            if not all(
-                (docs_dir / doc_id / name).is_file()
-                for name in ("doc.json", "tree.json", "pages.json")
-            )
-        ]
-        if missing:
-            return ProviderIndexProbe(
-                provider,
-                str(storage_dir),
-                False,
-                "PageIndex OSS Local Library is missing document artifacts.",
-                doc_count=len(ids) - len(missing),
-                diagnostics={"missing_doc_ids": missing[:10]},
-            )
-    return ProviderIndexProbe(
-        provider,
-        str(storage_dir),
-        True,
-        doc_count=len(ids),
-        diagnostics={"manifest": str(storage.manifest_path(storage_dir))},
-    )
 
 
-def _inspect_graphrag(storage_dir: Path) -> ProviderIndexProbe:
-    from deeptutor.services.rag.pipelines.graphrag import storage
-
-    out = storage.output_dir(storage_dir)
-    tables = [name for name in storage.OUTPUT_TABLES if (out / f"{name}.parquet").exists()]
-    if not storage.has_output(storage_dir):
-        return ProviderIndexProbe(
-            GRAPHRAG_PROVIDER,
-            str(storage_dir),
-            False,
-            "GraphRAG output has no core parquet tables.",
-            diagnostics={"output_tables": tables},
-        )
-    return ProviderIndexProbe(
-        GRAPHRAG_PROVIDER,
-        str(storage_dir),
-        True,
-        diagnostics={"output_tables": tables},
-    )
 
 
-def _inspect_lightrag(storage_dir: Path) -> ProviderIndexProbe:
-    from deeptutor.services.rag.pipelines.lightrag import storage
-
-    failure = storage.failure_summary(storage_dir)
-    ready = storage.has_output(storage_dir)
-    return ProviderIndexProbe(
-        LIGHTRAG_PROVIDER,
-        str(storage_dir),
-        ready,
-        failure_summary="" if ready else failure,
-        doc_count=storage.doc_count(storage_dir),
-    )
-
-
-# docstore.json holds one entry per chunk/node and can be multi-MB, so parsing
-# it is the dominant cost of a LlamaIndex readiness probe. The count only
-# changes when the file itself changes, so it is cached keyed on size +
-# mtime_ns (same freshness convention as storage._freshness_token).
-_DOCSTORE_COUNT_CACHE_SIZE = 128
-
-
-@lru_cache(maxsize=_DOCSTORE_COUNT_CACHE_SIZE)
 def _llamaindex_doc_count_cached(path: str, size: int, mtime_ns: int) -> int | None:
     payload = _read_json(Path(path))
     if not isinstance(payload, dict):

@@ -18,10 +18,7 @@ from deeptutor.services.session.model_history import SOURCE_MESSAGE_METADATA_KEY
 from deeptutor.services.session.provider_response_state import (
     normalize_provider_response_state,
 )
-from deeptutor.services.session.workspace_preferences import (
-    WORKSPACE_MODE_MASTERY,
-    WORKSPACE_MODE_READING,
-)
+from deeptutor.services.session.workspace_preferences import WORKSPACE_MODE_MASTERY
 from deeptutor.services.workspace.activity import workspace_writer
 
 from .._turn_runtime_shared import (
@@ -37,14 +34,6 @@ from .._turn_runtime_shared import (
     _mastery_action_context,
     _mastery_path_id,
     _partner_group_references,
-    _reading_action_context,
-    _reading_material_id,
-    _reading_material_revision,
-    _reading_references,
-    _reading_sections_context,
-    _reading_viewport,
-    _reading_viewport_image_attachments,
-    _reading_workspace_id,
     _request_snapshot_metadata,
     _resolve_side_chat_context,
     _resolve_turn_failure_metadata,
@@ -235,13 +224,6 @@ class TurnExecutor:
             )
         )
         try:
-            # A queued turn may start after a learner's material grant changes.
-            # Recheck before prompt construction and reading-tool execution.
-            material_id = _reading_material_id(payload.get("reading_material_id"))
-            if material_id:
-                from deeptutor.multi_user.learning_access import assert_learning_material
-
-                assert_learning_material(material_id)
             from deeptutor.core.context import Attachment, TurnRuntimeContext, UnifiedContext
             from deeptutor.core.source_context import SourceContext
             from deeptutor.modules.catalog import require_module
@@ -299,7 +281,6 @@ class TurnExecutor:
             pass
             # Mastery-only: notebooks were removed; legacy references are ignored.
             book_references = book_context_result.references
-            reading_references = _reading_references(payload.get("reading_references"))
             memory_references = _extract_memory_references(payload)
             notebook_context = ""
             history_context = ""
@@ -427,24 +408,6 @@ class TurnExecutor:
             )
 
             # Immersive reading: the page the user is currently looking at
-            # rides along as image attachments, so a vision model sees what
-            # the question is about. A drawn page (vector diagram — common in
-            # slide-exported PDFs) leads with a full-page render, since its
-            # figures only exist as vectors and the embedded rasters alone
-            # would be meaningless fragments; the page's embedded figures
-            # follow. Total stays within READING_VIEWPORT_MAX_IMAGES (the
-            # render takes one slot). Keyed on the resolved workspace mode —
-            # the web composer sends capability "chat" with workspace_mode
-            # "immersive_reading", and the mode resolver falls back to the
-            # capability name for direct callers, so both shapes land here.
-            if workspace_mode == "immersive_reading":
-                attachment_records.extend(
-                    _reading_viewport_image_attachments(
-                        _reading_material_id(payload.get("reading_material_id")),
-                        _reading_viewport(payload.get("reading_viewport")),
-                    )
-                )
-
             # Embedded images harvested out of office documents during
             # extraction arrive with base64 and no URL — host them too so
             # message previews survive the base64 pruning below and the
@@ -564,11 +527,9 @@ class TurnExecutor:
                     )
 
             llm_config, llm_scope_token = activate_llm_selection(payload.get("llm_selection"))
-            builder = (
-                self._create_context_builder(tutoring=True)
-                if workspace_mode == WORKSPACE_MODE_MASTERY
-                else self._create_context_builder()
-            )
+            # Mastery is the only workspace, so the tutoring history plan is
+            # the only plan.
+            builder = self._create_context_builder()
 
             async def _emit_context_event(event: StreamEvent) -> None:
                 if event.source in {"context", "context_builder"}:
@@ -673,7 +634,6 @@ class TurnExecutor:
                     fresh_history_session_ids=history_references,
                     fresh_question_entry_ids=question_notebook_references,
                     fresh_partner_group_references=partner_group_references,
-                    fresh_reading_references=reading_references,
                     language=str(payload.get("language", "en") or "en"),
                 )
                 source_manifest_text, source_index = render_manifest(inventory)
@@ -774,12 +734,6 @@ class TurnExecutor:
                     context_parts.append("[Attached Documents]\n" + "\n\n".join(document_texts))
                 if book_context:
                     context_parts.append(f"[Book Context]\n{book_context}")
-                if reading_references:
-                    reading_context = await asyncio.to_thread(
-                        _reading_sections_context, reading_references
-                    )
-                    if reading_context:
-                        context_parts.append(f"[Reading Sections]\n{reading_context}")
                 if notebook_context:
                     context_parts.append(f"[Notebook Context]\n{notebook_context}")
                 if history_context:
@@ -849,31 +803,23 @@ class TurnExecutor:
             if not is_chat_capability and capability_name not in {
                 "ask_questions",
                 "deep_solve",
-                "immersive_reading",
                 "mastery_path",
             }:
                 workspace_context = ""
-                if workspace_mode == WORKSPACE_MODE_READING:
-                    workspace_context = await asyncio.to_thread(
-                        _reading_action_context,
-                        _reading_material_id(payload.get("reading_material_id")),
-                        _reading_viewport(payload.get("reading_viewport")),
-                        raw_user_content,
-                    )
-                elif workspace_mode == WORKSPACE_MODE_MASTERY:
+                # Mastery-only: notes/co-writer was removed. A legacy payload
+                # carrying note ids must degrade cleanly instead of raising
+                # ModuleNotFoundError; the turn proceeds with no note context.
+                # Checked before the workspace branch because mastery is the
+                # only workspace now, and the guard must still be reachable.
+                if payload.get("note_document_id") and capability_name != "audio_overview":
+                    logger.debug("Ignoring legacy note_document_id on a mastery-only build")
+                if workspace_mode == WORKSPACE_MODE_MASTERY:
                     workspace_context = await asyncio.to_thread(
                         _mastery_action_context,
                         _mastery_path_id(payload.get("mastery_path_id")),
                         source_manifest_text,
                         mastery_topic_source_index,
                     )
-                # Audio overview reads the page itself and takes the message as
-                # its topic, so the page must not be folded into the message.
-                elif payload.get("note_document_id") and capability_name != "audio_overview":
-                    # Mastery-only: notes/co-writer was removed. A legacy payload
-                    # carrying note ids must degrade cleanly instead of raising
-                    # ModuleNotFoundError; the turn proceeds with no note context.
-                    logger.debug("Ignoring legacy note_document_id on a mastery-only build")
                 if workspace_context:
                     effective_user_message = (
                         f"[Workspace Context]\n{workspace_context}\n\n"
@@ -912,7 +858,6 @@ class TurnExecutor:
                             partner_group_references=partner_group_references,
                             question_notebook_references=question_notebook_references,
                             book_references=book_references,
-                            reading_references=reading_references,
                             persona=active_persona,
                             memory_references=memory_references,
                             llm_selection=payload.get("llm_selection"),
@@ -1017,7 +962,6 @@ class TurnExecutor:
                     "partner_group_references": partner_group_references,
                     "question_notebook_references": question_notebook_references,
                     "book_references": book_references,
-                    "reading_references": reading_references,
                     "learner_profile_prompt": learner_profile_prompt,
                     "mastery_path_id": _mastery_path_id(payload.get("mastery_path_id")),
                     "mastery_mode": workspace_mode == WORKSPACE_MODE_MASTERY,
@@ -1050,15 +994,6 @@ class TurnExecutor:
                     # string, like every other turn-kind flag here, means
                     # "not active" rather than absent.
                     "create_target": payload.get("create_target") or "",
-                    "reading_material_id": _reading_material_id(payload.get("reading_material_id")),
-                    "reading_material_revision": _reading_material_revision(
-                        payload.get("reading_material_revision")
-                    ),
-                    "reading_workspace_id": _reading_workspace_id(
-                        payload.get("reading_workspace_id")
-                    ),
-                    "immersive_reading_mode": workspace_mode == WORKSPACE_MODE_READING,
-                    "reading_viewport": _reading_viewport(payload.get("reading_viewport")),
                     "book_context": book_context,
                     "book_context_warnings": book_context_result.warnings,
                     "memory_references": memory_references,

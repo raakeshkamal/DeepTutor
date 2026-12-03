@@ -18,6 +18,10 @@ from deeptutor.capabilities.mastery.history import (
     project_mastery_replay,
     reference_history_reads,
 )
+from deeptutor.capabilities.mastery.pydantic_runtime.context_compactor import (
+    run_memory_compactor,
+)
+from deeptutor.inference_contract import get_inference_port
 from deeptutor.services.llm.image_replay import deduplicate_user_images
 from deeptutor.services.llm.types import StreamOutcome
 from deeptutor.services.prompt.language import language_label
@@ -39,9 +43,9 @@ logger = logging.getLogger(__name__)
 
 _SECTIONS = ("learner_state", "preferences", "open_items", "teaching_history", "source_anchors")
 
-# Hidden reasoning and the JSON reply share this allowance. The summary
-# instruction and validation below still bound the retained memory.
-SUMMARY_GENERATION_CEILING = 128_000
+# The compaction agent uses no reasoning and returns the complete snapshot.
+# The model output ceiling is declared by the compactor role in inference.yaml.
+COMPACTOR_OUTPUT_TOKENS = 8_192
 
 MEMORY_NOTICE = (
     "\n\n[Tutoring memory and exact-history recall]\n"
@@ -151,7 +155,15 @@ def _memory_tokens(messages, summary):
 
 
 class MasteryContextBuilder(ContextBuilder):
-    """A cost-sized history plan, not a percentage of a huge model window."""
+    """Raw recent turns, then raw older turns, then one compactor batch.
+
+    The newest ``RAW_RECENT_TURNS`` exchanges always replay verbatim. Exchanges
+    before them replay raw while the plan fits ``RAW_HISTORY_RATIO`` of the
+    tutor's context window; beyond that they go to the no-thinking compactor.
+    """
+
+    RAW_HISTORY_RATIO = 0.20
+    RAW_RECENT_TURNS = 21
 
     # Keep one task alive per workspace and session, even across turns.
     _background: dict[tuple[StoreScope, str], asyncio.Task] = {}
@@ -160,6 +172,11 @@ class MasteryContextBuilder(ContextBuilder):
         super().__init__(store, **kwargs)
         self._defer_summary = defer_summary
         self._summary_deferred = False
+
+    def _history_budget(self, llm_config):
+        """Older turns replay raw while they fit this share of the tutor window."""
+        effective = self._effective_context_window(llm_config)
+        return max(256, int(effective * self.RAW_HISTORY_RATIO))
 
     def _schedule_summary(self, session_id, leaf_message_id, kwargs):
         key = (store_scope(self.store), session_id)
@@ -183,8 +200,13 @@ class MasteryContextBuilder(ContextBuilder):
 
         task.add_done_callback(finished)
 
-    def _history_budget(self, llm_config):
-        return min(super()._history_budget(llm_config), 20_000)
+    def _fold_budget(self, llm_config):
+        """Use the summarizer model's context window for compaction input."""
+        effective = self._effective_context_window(llm_config)
+        output_limit = (
+            get_inference_port().resolve("context_compactor").max_output_tokens or 8192
+        )
+        return max(128, effective - output_limit - 8_192)
 
     def _summary_budget(self, budget, llm_config=None):
         return min(super()._summary_budget(budget, llm_config), 4096)
@@ -206,48 +228,58 @@ class MasteryContextBuilder(ContextBuilder):
         )
 
     def _select_recent_messages(self, messages, recent_budget, route=None):
-        older, recent = super()._select_recent_messages(messages, recent_budget, route=route)
-        # A failed memory call keeps the watermark, so the backlog grows by one
-        # exchange every turn and each retry used to resend all of it (#2496).
-        # Fold in only the oldest whole exchanges whose complete memory request
-        # (prior memory, instructions and exchanges) fits one history plan; the
-        # rest stay unsummarized for the next turn.
+        # The newest RAW_RECENT_TURNS exchanges always replay verbatim. The
+        # exchanges before them are one compactor batch.
+        groups = history_groups(messages)
+        recent = [message for group in groups[-self.RAW_RECENT_TURNS :] for message in group]
+        older = messages[: len(messages) - len(recent)]
+        self._fold_batch = older
         limit = getattr(self, "_fold_budget", None)
-        if limit is None:
+        if limit is None or not older:
             return older, recent
         started = time.monotonic()
-        groups = history_groups(older)
-        archived = [_archived_messages(g) if g and "id" in g[-1] else [] for g in groups]
+        older_groups = history_groups(older)
+        archived = [_archived_messages(g) if g and "id" in g[-1] else [] for g in older_groups]
 
-        def request_tokens(count):
-            sent = [message for part in archived[:count] for message in part]
-            material = _memory_material(self._fold_prior, sent)
-            return count_tokens(material) + self._fold_overhead
+        def request_tokens(start):
+            sent = [message for part in archived[start:] for message in part]
+            return count_tokens(_memory_material(self._fold_prior, sent)) + self._fold_overhead
 
-        # Binary search for the longest fitting prefix; each exchange is
-        # archived once, not once per probe.
-        start, end = 0, len(groups)
+        # Binary search for the newest suffix of whole exchanges whose complete
+        # memory request (prior memory, instructions and exchanges) fits the
+        # summarizer input limit. Exchanges before it are trimmed from the
+        # oldest end: they stay in exact recall and never enter the memory.
+        start, end = 0, len(archived)
         last_request_tokens = 0
         while start < end:
-            middle = (start + end + 1) // 2
+            middle = (start + end) // 2
             last_request_tokens = request_tokens(middle)
             if last_request_tokens <= limit:
-                start = middle
+                end = middle
             else:
-                end = middle - 1
-        # Not even the oldest exchange fits: _summarize() sends nothing, and the
-        # exchange stays in exact recall without moving the watermark.
-        self._fold_skipped = bool(groups) and start == 0
+                start = middle + 1
+        self._fold_skipped = start >= len(archived)
         if self._fold_skipped:
+            # Not even the newest exchange fits: _summarize() sends nothing and
+            # the watermark stays where it is.
+            self._fold_batch = []
             logger.warning(
-                "Tutoring memory skipped: reason=oldest_exchange_exceeds_budget model=not_called "
+                "Tutoring memory skipped: reason=newest_exchange_exceeds_input_limit model=not_called "
                 "estimated_input_tokens=%d input_budget=%d reply_tokens=0 elapsed_ms=%.1f",
                 last_request_tokens,
                 limit,
                 (time.monotonic() - started) * 1000,
             )
-        folded = sum(len(group) for group in groups[:start])
-        return older[:folded], older[folded:] + recent
+        elif start:
+            self._fold_batch = [message for group in older_groups[start:] for message in group]
+            logger.warning(
+                "Tutoring memory trimmed %d oldest exchange(s) to fit the summarizer input: "
+                "estimated_input_tokens=%d input_budget=%d",
+                start,
+                last_request_tokens,
+                limit,
+            )
+        return older, recent
 
     async def build(self, *, session_id, leaf_message_id=None, **kwargs):
         self._summary_deferred = False
@@ -344,8 +376,10 @@ class MasteryContextBuilder(ContextBuilder):
             # Sending the exchange whole would exceed the plan, and splitting it
             # would cut tool-call/result pairs. The answer reads it through
             # exact recall; ContextBuilder keeps the watermark where it is.
-            raise ValueError("Tutoring memory: oldest archived exchange exceeds the history plan")
-        rows = (replay_request or {}).get("rows", getattr(self, "_summary_rows", []))
+            raise ValueError("Tutoring memory: newest exchange exceeds the summarizer input limit")
+        rows = getattr(self, "_fold_batch", None)
+        if rows is None:
+            rows = (replay_request or {}).get("rows", getattr(self, "_summary_rows", []))
         groups = [g for g in history_groups(rows) if g and "id" in g[-1]]
         expected = {archive_id(g) for g in groups}
         previous = getattr(self, "_summary_prior", "")
@@ -354,27 +388,10 @@ class MasteryContextBuilder(ContextBuilder):
             if groups
             else source_text
         )
-        backoff_key = (
-            str(kwargs.get("session_id") or ""),
-            getattr(self, "_backoff_model", ""),
-            SUMMARY_GENERATION_CEILING,
-        )
-        if _backoff_active(backoff_key):
-            # The same call just came back truncated; skip it and let the
-            # turn run on the bounded history it already degrades to.
-            raise MemoryTruncated("Tutoring memory: skipped after a recent truncated response")
         started = time.monotonic()
-        model = "unknown"
+        model = get_inference_port().resolve("context_compactor").alias
         self._summary_usage = {}
         self._truncated_reply_tokens = None
-        original_on_event = kwargs.pop("on_event", None)
-
-        async def capture_model(event):
-            nonlocal model
-            if event.metadata.get("call_state") == "running":
-                model = event.metadata.get("model") or model
-            if original_on_event is not None:
-                await original_on_event(event)
 
         def log_failure(reason, reply_tokens=None):
             # Only fixed reason codes, model metadata and numeric measurements.
@@ -402,24 +419,22 @@ class MasteryContextBuilder(ContextBuilder):
                 usage_count("prompt_tokens"),
                 usage_count("completion_tokens"),
                 usage_count("reasoning_tokens"),
-                SUMMARY_GENERATION_CEILING,
+                COMPACTOR_OUTPUT_TOKENS,
             )
 
-        # A summary task needs learning evidence, not the full tutor persona,
-        # 47 tool schemas, encrypted provider reasoning or current page pixels.
         try:
-            summary, events = await super()._summarize(
-                source_text=material,
-                summary_budget=summary_budget,
-                generation_budget=SUMMARY_GENERATION_CEILING,
-                replay_request=None,
-                on_event=capture_model,
-                **kwargs,
+            snapshot, usage = await run_memory_compactor(
+                material=material,
+                session_id=str(kwargs.get("session_id") or "memory"),
+                language=kwargs.get("language", "en"),
             )
-        except MemoryTruncated:
-            _start_backoff(backoff_key)
-            log_failure("output_truncated", self._truncated_reply_tokens)
-            raise
+            self._summary_usage = {
+                key if key != "reasoning_tokens" else "reasoning_tokens": value
+                for key, value in usage.items()
+            }
+            data = snapshot.public_payload()
+            summary = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            events = []
         except Exception:
             log_failure("summary_request_failed")
             raise
@@ -458,10 +473,9 @@ class MasteryContextBuilder(ContextBuilder):
                 failure_code = "missing_archive_reference"
                 raise ValueError("Archived exchanges lack retained learning notes")
             result = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-            # The 4k summary budget is not a transport limit. Allow up
-            # to 6k of complete validated notes; the 12k recent-history
-            # allocation still fits the 20k history plan. OAuth providers may
-            # ignore max_tokens, so the compact payload has a hard ceiling.
+            # The retained summary budget is 4k. Allow up to 6k of complete
+            # validated notes so a brief legal note does not force a truncation
+            # failure during portable storage.
             if count_tokens(result) > min(int(summary_budget * 1.5), 6144):
                 failure_code = "retained_budget_exceeded"
                 raise ValueError("Complete tutoring memory exceeded its retained budget")

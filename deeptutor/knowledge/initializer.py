@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
     from deeptutor.multi_user.models import CurrentUser
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import IndexingPolicySnapshot
 
 from deeptutor.knowledge.naming import validate_knowledge_base_name
 from deeptutor.knowledge.progress_tracker import ProgressStage, ProgressTracker
@@ -225,15 +224,6 @@ class KnowledgeBaseInitializer:
                 total=total_batches,
             )
 
-        def _on_image_progress(current: int, total: int):
-            self.progress_tracker.update(
-                ProgressStage.PROCESSING_DOCUMENTS,
-                message_key="Describing images: {{current}}/{{total}}",
-                message_params={"current": current, "total": total},
-                current=current,
-                total=total,
-            )
-
         def _prepare_publication(candidate_root: Path) -> None:
             self._update_metadata_with_provider(provider)
             self.progress_tracker.update(
@@ -260,7 +250,6 @@ class KnowledgeBaseInitializer:
                 file_paths=file_paths,
                 task_id=self.progress_tracker.task_id,
                 progress_callback=_on_progress,
-                image_progress_callback=_on_image_progress,
                 indexing_snapshot=self.indexing_snapshot,
                 before_publish=_prepare_publication if provider == "lightrag" else None,
             )

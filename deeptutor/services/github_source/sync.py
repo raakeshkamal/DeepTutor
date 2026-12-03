@@ -170,21 +170,6 @@ async def sync_source(kb_name, source, *, base_dir=DEFAULT_BASE_DIR, client=None
     from deeptutor.services.rag.provider_binding import resolve_bound_provider
 
     accepted_indexing_snapshot = None
-    if resolve_bound_provider(base_dir, kb_name) == "lightrag":
-        from deeptutor.services.rag.pipelines.lightrag.indexing_policy import (
-            bind_target,
-            resolve_write_snapshot,
-        )
-
-        kb_dir = Path(base_dir) / kb_name
-        try:
-            accepted_indexing_snapshot = bind_target(
-                resolve_write_snapshot(kb_dir, base_dir=str(base_dir), kb_name=kb_name), kb_dir
-            )
-        except Exception as exc:
-            error = redact_sync_error(exc)
-            _record_sync_failure(kb_name, source, base_dir, error)
-            return SyncResult(ok=False, error=error)
     indexing_options = (
         {"accepted_indexing_snapshot": accepted_indexing_snapshot}
         if accepted_indexing_snapshot is not None

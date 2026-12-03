@@ -83,30 +83,7 @@ async def preview_events(
 
     async def execute() -> dict:
         if service == "search":
-            from deeptutor.services.config.provider_runtime import resolve_search_runtime_config
-            from deeptutor.services.settings.provider_probe import test_search_access
-
-            config = resolve_search_runtime_config(catalog=catalog)
-            result = await asyncio.to_thread(
-                test_search_access,
-                config.requested_provider,
-                config.base_url,
-                config.api_key,
-                proxy=config.proxy or "",
-                max_results=config.max_results,
-                require_results=False,
-                query=text,
-            )
-            rows = result.search_results or result.citations
-            return {
-                "type": "result",
-                "kind": "search",
-                "text": result.answer[:12000],
-                "results": [
-                    {"title": r.title[:500], "url": r.url[:4000], "snippet": r.snippet[:2000]}
-                    for r in rows[:10]
-                ],
-            }
+            return {"status": "unavailable", "detail": "Search is not part of this build."}
         if service == "stt":
             from deeptutor.services.voice import transcribe_audio
 

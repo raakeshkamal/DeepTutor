@@ -1,43 +1,21 @@
-"""
-Services Layer
+"""Services Layer
 ==============
 
-Unified service layer for DeepTutor providing:
-- LLM client and configuration
+Shared service layer for DeepTutor:
+- LLM client and the streaming title call
 - Embedding client and configuration
-- RAG pipelines and components
+- The LlamaIndex RAG pipeline
 - Prompt management
-- Web Search providers
 - System setup utilities
 - Configuration loading
 
 Usage:
-    from deeptutor.services.llm import get_llm_client
+    from deeptutor.services.llm import stream as llm_stream
     from deeptutor.services.embedding import get_embedding_client
     from deeptutor.services.rag import RAGService
     from deeptutor.services.prompt import get_prompt_manager
-    from deeptutor.services.search import web_search
     from deeptutor.services.setup import init_user_directories
     from deeptutor.services.config import load_config_with_main
-
-    # LLM
-    llm = get_llm_client()
-    response = await llm.complete("Hello, world!")
-
-    # Embedding
-    embed = get_embedding_client()
-    vectors = await embed.embed(["text1", "text2"])
-
-    # RAG (LlamaIndex backend)
-    rag = RAGService()
-    result = await rag.search("query", kb_name="my_kb")
-
-    # Prompt
-    pm = get_prompt_manager()
-    prompts = pm.load_prompts("solve", "solve_agent")
-
-    # Search
-    result = web_search("What is AI?")
 """
 
 # Keep service package import side-effects minimal.
@@ -66,8 +44,6 @@ def __getattr__(name: str):
         return importlib.import_module("deeptutor.services.llm")
     if name == "prompt":
         return importlib.import_module("deeptutor.services.prompt")
-    if name == "search":
-        return importlib.import_module("deeptutor.services.search")
     if name == "setup":
         return importlib.import_module("deeptutor.services.setup")
     if name == "session":

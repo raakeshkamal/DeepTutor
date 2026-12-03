@@ -14,12 +14,6 @@ from typing import Any
 
 from .factory import (
     DEFAULT_PROVIDER,
-    GRAPHRAG_PROVIDER,
-    IMA_PROVIDER,
-    LIGHTRAG_PROVIDER,
-    LIGHTRAG_SERVER_PROVIDER,
-    PAGEINDEX_OSS_PROVIDER,
-    PAGEINDEX_PROVIDER,
     normalize_provider_name,
 )
 
@@ -78,176 +72,16 @@ def _llamaindex_preflight() -> dict:
     return _finalize(checks)
 
 
-def _pageindex_preflight() -> dict:
-    try:
-        from .pipelines.pageindex.config import get_pageindex_config
-
-        cfg = get_pageindex_config(require_key=False)
-        configured = bool(cfg.api_key)
-    except Exception:
-        configured = False
-    return _finalize(
-        [
-            _check(
-                "api_key",
-                "API key configured",
-                configured,
-                "PageIndex Cloud" if configured else "Add a PageIndex API key under Credentials.",
-            )
-        ]
-    )
 
 
-def _pageindex_oss_preflight() -> dict:
-    try:
-        from .pipelines.pageindex.client import resolve_oss_sdk_config
-
-        model, _backend = resolve_oss_sdk_config()
-        llm_ok, detail = bool(model), model
-    except Exception as exc:
-        llm_ok = False
-        detail = str(exc)
-    return _finalize(
-        [
-            _check("chat", "Active LLM for indexing", llm_ok, detail),
-        ]
-    )
 
 
-def _graphrag_preflight() -> dict:
-    try:
-        from .pipelines.graphrag.config import is_graphrag_available
-
-        installed = is_graphrag_available()
-    except Exception:
-        installed = False
-    emb_model, emb_dim = _active_embedding()
-    chat_model, _ = _active_chat_model()
-    return _finalize(
-        [
-            _check(
-                "package",
-                "GraphRAG package installed",
-                installed,
-                "Installed." if installed else "pip install 'deeptutor[graphrag]'",
-            ),
-            _check(
-                "chat",
-                "Active chat model",
-                bool(chat_model),
-                chat_model or "Configure one in the model catalog.",
-            ),
-            _check(
-                "embedding",
-                "Active embedding model",
-                bool(emb_model) and emb_dim > 0,
-                f"{emb_model} · {emb_dim}d" if emb_model else "Configure one in the model catalog.",
-            ),
-        ]
-    )
 
 
-def _lightrag_preflight() -> dict:
-    package_detail = "pip install 'deeptutor[rag-lightrag]'"
-    try:
-        from .pipelines.lightrag.config import is_lightrag_available
-        from .pipelines.lightrag.engine import LIGHTRAG_VERSION, installed_version
-
-        current_version = installed_version() if is_lightrag_available() else ""
-        installed = current_version == LIGHTRAG_VERSION
-        if current_version:
-            package_detail = (
-                f"Installed {current_version}."
-                if installed
-                else f"Found {current_version}; required {LIGHTRAG_VERSION}."
-            )
-    except Exception:
-        installed = False
-    emb_model, emb_dim = _active_embedding()
-    chat_model, binding = _active_chat_model()
-    vision_ok = False
-    if chat_model:
-        try:
-            from deeptutor.services.llm.capabilities import supports_vision
-
-            vision_ok = supports_vision(binding, chat_model)
-        except Exception:
-            vision_ok = False
-    return _finalize(
-        [
-            _check(
-                "package",
-                "LightRAG package installed",
-                installed,
-                package_detail,
-            ),
-            _check(
-                "chat",
-                "Active chat model",
-                bool(chat_model),
-                chat_model or "Configure one in the model catalog.",
-            ),
-            _check(
-                "embedding",
-                "Active embedding model",
-                bool(emb_model) and emb_dim > 0,
-                f"{emb_model} · {emb_dim}d" if emb_model else "Configure one in the model catalog.",
-            ),
-            _check(
-                "vision",
-                "Vision model for multimodal",
-                vision_ok,
-                "Active chat model supports vision."
-                if vision_ok
-                else "Active chat model has no vision — image analysis is disabled.",
-                optional=True,
-            ),
-        ]
-    )
 
 
-def _lightrag_server_preflight() -> dict:
-    try:
-        from deeptutor.services.config import load_lightrag_server_settings
-
-        settings = load_lightrag_server_settings()
-        server_url = str(settings.get("server_url") or "").strip()
-    except Exception:
-        server_url = ""
-    return _finalize(
-        [
-            _check(
-                "server_url",
-                "Default server configured",
-                bool(server_url),
-                server_url or "Add a server URL under Connection defaults.",
-            )
-        ]
-    )
 
 
-def _ima_preflight() -> dict:
-    try:
-        from .pipelines.ima.config import get_account_credentials
-
-        credentials = get_account_credentials()
-    except Exception:
-        from .pipelines.ima.config import ImaCredentials
-
-        credentials = ImaCredentials()
-    return _finalize(
-        [
-            _check(
-                "credentials",
-                "IMA Client ID and API key configured",
-                credentials.complete,
-                credentials.client_id
-                if credentials.complete
-                else "Add them under Credentials, or supply a pair per knowledge base "
-                "when connecting one.",
-            )
-        ]
-    )
 
 
 def _finalize(checks: list[dict]) -> dict:
@@ -257,12 +91,6 @@ def _finalize(checks: list[dict]) -> dict:
 
 _PREFLIGHTS = {
     DEFAULT_PROVIDER: _llamaindex_preflight,
-    PAGEINDEX_PROVIDER: _pageindex_preflight,
-    PAGEINDEX_OSS_PROVIDER: _pageindex_oss_preflight,
-    GRAPHRAG_PROVIDER: _graphrag_preflight,
-    LIGHTRAG_PROVIDER: _lightrag_preflight,
-    LIGHTRAG_SERVER_PROVIDER: _lightrag_server_preflight,
-    IMA_PROVIDER: _ima_preflight,
 }
 
 

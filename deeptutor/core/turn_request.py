@@ -86,15 +86,18 @@ class ReadingReference(BaseModel):
 
 
 class ReadingViewport(BaseModel):
+    """Deprecated: the reading workspace is gone. Accepted, then ignored."""
+
     model_config = ConfigDict(extra="forbid")
 
     locator: int | None = Field(default=None, ge=0)
     selection: str | None = None
-    # Playback position of a video material, reported by the reader on each turn.
     time_seconds: float | None = Field(default=None, ge=0)
 
 
 class TimedMediaViewport(BaseModel):
+    """Deprecated: the reading workspace is gone. Accepted, then ignored."""
+
     model_config = ConfigDict(extra="forbid")
 
     time_seconds: float = Field(ge=0)
@@ -221,6 +224,9 @@ class TurnRequest(BaseModel):
     mastery_skip: MasteryCardSkip | None = None
     note_document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{8,32}$")
     note_generation: NoteGeneration | None = None
+    # Deprecated wire fields. Clients still send them on every turn and the
+    # model forbids extras, so they stay declared and are ignored downstream.
+    # Drop them in the same change that stops the web client sending them.
     reading_material_id: str | None = None
     reading_material_revision: int | None = Field(default=None, ge=1)
     reading_workspace_id: str | None = None

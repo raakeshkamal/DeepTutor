@@ -100,6 +100,12 @@ roles:
     timeout_seconds: 180.0
     # Source selection also runs a max-reasoning model over rendered pages.
     first_event_timeout_seconds: 90.0
+  context_compactor:
+    alias: deeptutor-worker
+    thinking: false
+    timeout_seconds: 300.0
+    first_event_timeout_seconds: 60.0
+    max_output_tokens: 8192
 
 request:
   max_retries: 0

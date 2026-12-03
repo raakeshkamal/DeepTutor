@@ -16,11 +16,8 @@ from pathlib import Path
 import re
 import shutil
 import traceback
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated, Any
 from uuid import uuid4
-
-if TYPE_CHECKING:
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import IndexingPolicySnapshot
 
 from fastapi import (
     APIRouter,
@@ -85,20 +82,7 @@ from deeptutor.services.rag.linked_kb import (
     assert_path_allowed,
     probe_linked_folder,
 )
-from deeptutor.services.rag.pipelines.ima.client import (
-    MAX_PAGE_LIMIT,
-    ImaAPIError,
-    ImaAuthError,
-    ImaClient,
-    ImaRateLimitError,
-)
-from deeptutor.services.rag.pipelines.ima.config import (
-    ImaConfig,
-    ImaCredentials,
-    get_account_credentials,
-)
 from deeptutor.services.rag.visual_assets import VisualAssetStore
-from deeptutor.services.web_source.scheduler import get_web_source_sync_scheduler
 from deeptutor.services.workspace.knowledge import workspace_id_for_kb_base_dir
 from deeptutor.services.workspace.models import WorkspaceError
 from deeptutor.utils.document_extractor import (
@@ -317,32 +301,17 @@ def _mark_kb_queued_for_processing(
     ``stage`` must be a member of the frontend's ``LIVE_PROGRESS_STAGES`` set
     (web/lib/knowledge-helpers.ts).
     """
-    from contextlib import nullcontext
-
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import IndexingPolicyError
-    from deeptutor.services.rag.pipelines.lightrag.write_lock import write_ownership
-
-    entry = manager.config.get("knowledge_bases", {}).get(kb_name) or {}
-    ownership = (
-        write_ownership(Path(manager.base_dir) / kb_name)
-        if entry.get("rag_provider") == LIGHTRAG_PROVIDER
-        else nullcontext()
+    manager.update_kb_status(
+        name=kb_name,
+        status=status,
+        progress={
+            "stage": "starting",
+            "message": message,
+            "percent": 0,
+            "task_id": task_id,
+            "timestamp": datetime.now().isoformat(),
+        },
     )
-    try:
-        with ownership:
-            manager.update_kb_status(
-                name=kb_name,
-                status=status,
-                progress={
-                    "stage": "starting",
-                    "message": message,
-                    "percent": 0,
-                    "task_id": task_id,
-                    "timestamp": datetime.now().isoformat(),
-                },
-            )
-    except IndexingPolicyError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 def _save_zip_archive(
@@ -761,121 +730,19 @@ def _validate_registered_provider(raw_provider: str | None) -> str:
 
 def _freeze_append_indexing(
     kb_name: str, base_dir: str | Path, provider: str, image_analysis: bool | None = None
-) -> "IndexingPolicySnapshot | None":
-    if provider != LIGHTRAG_PROVIDER:
-        return None
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import (
-        IndexingPolicyError,
-        bind_target,
-        resolve_write_snapshot,
-        with_image_analysis,
-    )
-
-    kb_dir = Path(base_dir) / kb_name
-    try:
-        return with_image_analysis(
-            bind_target(
-                resolve_write_snapshot(kb_dir, base_dir=str(base_dir), kb_name=kb_name), kb_dir
-            ),
-            image_analysis,
-        )
-    except (ValueError, PermissionError, IndexingPolicyError) as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+) -> None:
+    """Nothing to freeze: only the LlamaIndex engine remains."""
+    return None
 
 
-def _freeze_default_indexing_llm() -> "IndexingPolicySnapshot":
-    """Freeze the released LightRAG model default for one create or rebuild."""
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import (
-        IndexingPolicyError,
-        freeze_default_snapshot,
-        with_embedding,
-    )
-
-    try:
-        return with_embedding(freeze_default_snapshot())
-    except (ValueError, PermissionError, IndexingPolicyError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+def _freeze_default_indexing_llm() -> None:
+    """Nothing to freeze: only the LlamaIndex engine remains."""
+    return None
 
 
 def _assert_provider_ready(provider: str) -> None:
-    """Block creating/using a KB whose engine isn't ready.
-
-    PageIndex needs an API key; GraphRAG needs the optional package installed.
-    """
-    if provider == PAGEINDEX_PROVIDER:
-        from deeptutor.services.rag.pipelines.pageindex.config import is_pageindex_configured
-
-        if not is_pageindex_configured():
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "PageIndex API key is not configured. Add it under "
-                    "Knowledge → RAG pipeline settings before creating a PageIndex "
-                    "knowledge base."
-                ),
-            )
-
-    if provider == PAGEINDEX_OSS_PROVIDER:
-        from deeptutor.services.rag.preflight import engine_preflight
-
-        report = engine_preflight(provider)
-        failed_checks = [
-            check
-            for check in report.get("checks", [])
-            if not check.get("optional") and not check.get("ok")
-        ]
-        if failed_checks:
-            details = "; ".join(
-                str(check.get("detail") or check.get("label") or "Requirement not met")
-                for check in failed_checks
-            )
-            raise HTTPException(
-                status_code=409, detail=f"PageIndex OSS preflight failed: {details}"
-            )
-
-    if provider == GRAPHRAG_PROVIDER:
-        from deeptutor.services.rag.pipelines.graphrag.config import is_graphrag_available
-
-        if not is_graphrag_available():
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "GraphRAG is not installed. Run "
-                    "`pip install 'deeptutor[graphrag]'` on the server before "
-                    "creating a GraphRAG knowledge base."
-                ),
-            )
-
-        from deeptutor.services.rag.preflight import engine_preflight
-
-        report = engine_preflight(provider)
-        failed_checks = [
-            check
-            for check in report.get("checks", [])
-            if not check.get("optional") and not check.get("ok")
-        ]
-        if failed_checks:
-            failure_details = "; ".join(
-                str(check.get("detail") or check.get("label") or "Requirement not met")
-                for check in failed_checks
-            )
-            raise HTTPException(
-                status_code=409,
-                detail=f"GraphRAG preflight failed: {failure_details}",
-            )
-
-    if provider == LIGHTRAG_PROVIDER:
-        from deeptutor.services.rag.pipelines.lightrag.config import is_lightrag_available
-
-        if not is_lightrag_available():
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "LightRAG is not installed. Run "
-                    "`pip install 'deeptutor[rag-lightrag]'` on the server before "
-                    "creating a LightRAG knowledge base."
-                ),
-            )
+    """No engine needs credentials or optional packages on this branch."""
+    return None
 
 
 def _resolve_embedding_form(value, provider: str, entry: dict | None = None):
@@ -908,35 +775,6 @@ def _resolve_embedding_form(value, provider: str, entry: dict | None = None):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _enforce_provider_formats(provider: str, files: list[UploadFile]) -> None:
-    """Reject files PageIndex's document endpoint does not accept, up front."""
-    if provider not in {PAGEINDEX_PROVIDER, PAGEINDEX_OSS_PROVIDER}:
-        return
-    from deeptutor.services.rag.pipelines.pageindex.pipeline import (
-        OSS_SUPPORTED_EXTENSIONS,
-        SUPPORTED_EXTENSIONS,
-    )
-
-    extensions = (
-        OSS_SUPPORTED_EXTENSIONS if provider == PAGEINDEX_OSS_PROVIDER else SUPPORTED_EXTENSIONS
-    )
-
-    unsupported = [
-        f.filename
-        for f in files
-        if f.filename
-        and not (provider == PAGEINDEX_PROVIDER and f.filename.lower().endswith(".zip"))
-        and Path(f.filename).suffix.lower() not in extensions
-    ]
-    if unsupported:
-        supported = ", ".join(sorted(extensions))
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"PageIndex knowledge bases accept: {supported}. "
-                f"Unsupported: {', '.join(unsupported[:5])}."
-            ),
-        )
 
 
 def _resolve_registered_kb_name(manager: KnowledgeBaseManager, kb_name: str | None) -> str:
@@ -1532,43 +1370,6 @@ def _pageindex_config_payload() -> dict:
     }
 
 
-@router.get("/knowledge-bases/rag-pipelines/pageindex/config")
-async def get_pageindex_pipeline_config():
-    """Read the PageIndex credential state (key redacted to a boolean)."""
-    try:
-        return _pageindex_config_payload()
-    except Exception as e:
-        logger.error(f"Error reading PageIndex config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.put("/knowledge-bases/rag-pipelines/pageindex/config")
-async def update_pageindex_pipeline_config(payload: PageIndexConfigUpdate):
-    """Persist the deployment-level PageIndex Cloud credential."""
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-
-        service = get_runtime_settings_service()
-        current = service.load_pageindex(include_process_overrides=False)
-
-        api_key = current.get("api_key", "")
-        if payload.api_key is not None:
-            api_key = payload.api_key.strip()
-
-        service.save_pageindex({"api_key": api_key})
-
-        return _pageindex_config_payload()
-    except Exception as e:
-        logger.error(f"Error updating PageIndex config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-class ImaConfigUpdate(BaseModel):
-    # Same tri-state as PageIndex for the secret half of the pair: omit/None
-    # keeps the stored key, "" clears it, any other value replaces it. The
-    # Client ID is not a secret and round-trips in the clear.
-    client_id: str | None = None
-    api_key: str | None = None
 
 
 def _ima_config_payload() -> dict:
@@ -1583,40 +1384,6 @@ def _ima_config_payload() -> dict:
         "api_key_set": api_key_set,
         "configured": bool(client_id) and api_key_set,
     }
-
-
-@router.get("/knowledge-bases/rag-pipelines/ima/config")
-async def get_ima_pipeline_config():
-    """Read the account-level IMA credentials (key redacted to a boolean)."""
-    try:
-        return _ima_config_payload()
-    except Exception as e:
-        logger.error(f"Error reading IMA config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.put("/knowledge-bases/rag-pipelines/ima/config")
-async def update_ima_pipeline_config(payload: ImaConfigUpdate):
-    """Persist the account-level IMA Client ID / API key."""
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-
-        service = get_runtime_settings_service()
-        current = service.load_ima(include_process_overrides=False)
-
-        client_id = current.get("client_id", "")
-        if payload.client_id is not None:
-            client_id = payload.client_id.strip()
-
-        api_key = current.get("api_key", "")
-        if payload.api_key is not None:
-            api_key = payload.api_key.strip()
-
-        service.save_ima({"client_id": client_id, "api_key": api_key})
-        return _ima_config_payload()
-    except Exception as e:
-        logger.error(f"Error updating IMA config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 class LlamaIndexConfigUpdate(BaseModel):
@@ -1693,33 +1460,6 @@ class GraphRagConfigUpdate(BaseModel):
     dynamic_community_selection: bool | None = None
 
 
-@router.get("/knowledge-bases/rag-pipelines/graphrag/config")
-async def get_graphrag_pipeline_config():
-    """Read GraphRAG's query knobs (response style, community granularity)."""
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-
-        return get_runtime_settings_service().load_graphrag()
-    except Exception as e:
-        logger.error(f"Error reading GraphRAG config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.put("/knowledge-bases/rag-pipelines/graphrag/config")
-async def update_graphrag_pipeline_config(payload: GraphRagConfigUpdate):
-    """Persist GraphRAG's query knobs. Takes effect on the next query."""
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-
-        service = get_runtime_settings_service()
-        current = service.load_graphrag()
-        updates = payload.model_dump(exclude_none=True)
-        return service.save_graphrag({**current, **updates})
-    except Exception as e:
-        logger.error(f"Error updating GraphRAG config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 class LightRagConfigUpdate(BaseModel):
     """Partial update for LightRAG query + indexing knobs (omitted fields kept)."""
 
@@ -1756,71 +1496,6 @@ def _validate_lightrag_llm_selection(profile_id: str, model_id: str) -> None:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
-@router.get("/knowledge-bases/rag-pipelines/lightrag/config")
-async def get_lightrag_pipeline_config():
-    """Read LightRAG's query knobs plus its indexing concurrency/extraction knobs."""
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-
-        return get_runtime_settings_service().load_lightrag()
-    except Exception as e:
-        logger.error(f"Error reading LightRAG config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/knowledge-bases/rag-pipelines/lightrag/model-options", response_model=None)
-async def get_lightrag_model_options() -> dict[str, Any]:
-    """Return accessible catalog models with supported role capabilities."""
-    from deeptutor.services.rag.pipelines.lightrag.roles import model_options
-
-    return model_options()
-
-
-@router.put("/knowledge-bases/rag-pipelines/lightrag/config", dependencies=[Depends(require_admin)])
-async def update_lightrag_pipeline_config(payload: LightRagConfigUpdate):
-    """Persist LightRAG's knobs.
-
-    Query knobs (``top_k``, ``response_type``) take effect on the next query;
-    the indexing knobs shape how a KB is built, so they apply to the next
-    build or rebuild.
-    """
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-
-        service = get_runtime_settings_service()
-        current = service.load_lightrag()
-        updates = payload.model_dump(exclude_none=True)
-        candidate = {**current, **updates}
-        if "role_models" in payload.model_fields_set and payload.role_models is None:
-            raise HTTPException(status_code=422, detail="Role models cannot be cleared.")
-        if (
-            current.get("version") == 2
-            and {"llm_profile_id", "llm_model_id"} & payload.model_fields_set
-        ):
-            raise HTTPException(status_code=422, detail="Use role_models for this configuration.")
-        if candidate.get("role_models") is not None:
-            from deeptutor.services.rag.pipelines.lightrag.roles import validate_models
-
-            if {"llm_profile_id", "llm_model_id"} & payload.model_fields_set:
-                raise HTTPException(
-                    status_code=422, detail="Use role_models for this configuration."
-                )
-            validate_models(LightRagRoleModels.model_validate(candidate["role_models"]))
-        else:
-            _validate_lightrag_llm_selection(
-                str(candidate.get("llm_profile_id") or ""),
-                str(candidate.get("llm_model_id") or ""),
-            )
-        return service.save_lightrag(candidate)
-    except (ValueError, PermissionError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except (HTTPException, AccessError):
-        raise
-    except Exception as e:
-        logger.error(f"Error updating LightRAG config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 class LightRagServerConfigUpdate(BaseModel):
     """Reusable LightRAG Server defaults (individual KBs may override them)."""
 
@@ -1839,38 +1514,6 @@ def _lightrag_server_config_payload() -> dict:
         "api_key_set": api_key_set,
         "configured": bool(server_url),
     }
-
-
-@router.get("/knowledge-bases/rag-pipelines/lightrag-server/config")
-async def get_lightrag_server_pipeline_config():
-    """Read reusable server defaults with the API key redacted."""
-    try:
-        return _lightrag_server_config_payload()
-    except Exception as e:
-        logger.error(f"Error reading LightRAG Server config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.put("/knowledge-bases/rag-pipelines/lightrag-server/config")
-async def update_lightrag_server_pipeline_config(payload: LightRagServerConfigUpdate):
-    """Persist reusable defaults without changing existing KB bindings."""
-    try:
-        from deeptutor.services.config import get_runtime_settings_service
-        from deeptutor.services.rag.pipelines.lightrag_server.config import normalize_base_url
-
-        service = get_runtime_settings_service()
-        current = service.load_lightrag_server()
-        server_url = current.get("server_url", "")
-        if payload.server_url is not None:
-            server_url = normalize_base_url(payload.server_url)
-        api_key = current.get("api_key", "")
-        if payload.api_key is not None:
-            api_key = payload.api_key.strip()
-        service.save_lightrag_server({"server_url": server_url, "api_key": api_key})
-        return _lightrag_server_config_payload()
-    except Exception as e:
-        logger.error(f"Error updating LightRAG Server config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/knowledge-bases/rag-pipelines/{provider}/preflight")
@@ -2001,28 +1644,6 @@ class GraphRagModelCompatibilityRequest(BaseModel):
     model_id: str
 
 
-async def _probe_graphrag_model_compatibility(profile_id: str, model_id: str) -> dict:
-    """Resolve and probe a configured GraphRAG chat-model candidate."""
-    from deeptutor.services.rag.pipelines.graphrag.compatibility import (
-        probe_configured_completion_model,
-    )
-
-    return await probe_configured_completion_model(profile_id, model_id)
-
-
-@router.post("/knowledge-bases/rag-pipelines/graphrag/model-compatibility")
-async def test_graphrag_model_compatibility(payload: GraphRagModelCompatibilityRequest):
-    """Test GraphRAG structured output without changing the active chat model."""
-    try:
-        return await _probe_graphrag_model_compatibility(payload.profile_id, payload.model_id)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
-    except Exception as e:
-        logger.exception("Unexpected error testing GraphRAG model compatibility")
-        raise HTTPException(
-            status_code=500,
-            detail="GraphRAG compatibility could not be tested because of an internal error.",
-        ) from e
 
 
 class ActiveModelUpdate(BaseModel):
@@ -2411,238 +2032,16 @@ class ConnectWeKnoraRequest(BaseModel):
     knowledge_base_id: str
 
 
-@router.post("/knowledge-bases/probe-lightrag-server")
-async def probe_lightrag_server_route(payload: ProbeLightRagServerRequest):
-    """Test-connect to an external LightRAG server before binding a KB to it.
-
-    Returns the verdict (reachable? is it a LightRAG server? API key accepted?)
-    so the UI can confirm before any registration happens. Creates nothing.
-    """
-    from deeptutor.services.rag.pipelines.lightrag_server.probe import probe_server
-
-    server_url = (payload.server_url or "").strip()
-    if not server_url:
-        raise HTTPException(status_code=400, detail="server_url is required.")
-    api_key = payload.api_key or ""
-    if payload.use_saved_api_key and not api_key:
-        from deeptutor.services.config import load_lightrag_server_settings
-        from deeptutor.services.rag.pipelines.lightrag_server.config import normalize_base_url
-
-        defaults = load_lightrag_server_settings()
-        if normalize_base_url(defaults.get("server_url")) == normalize_base_url(server_url):
-            api_key = str(defaults.get("api_key") or "")
-    result = await probe_server(server_url, api_key)
-    return result.to_dict()
 
 
-@router.post("/knowledge-bases/connect-lightrag-server")
-async def connect_lightrag_server_route(payload: ConnectLightRagServerRequest):
-    """Connect an external LightRAG server as a retrieval-only knowledge base.
-
-    Re-probes server-side (never trusts the client's verdict), then registers a
-    pointer (``type: lightrag_server``). Retrieval is offloaded to the server's
-    ``/query`` endpoint — no copy, no local index.
-    """
-    from deeptutor.services.rag.pipelines.lightrag_server.config import SUPPORTED_MODES
-    from deeptutor.services.rag.pipelines.lightrag_server.probe import probe_server
-
-    name = (payload.name or "").strip()
-    server_url = (payload.server_url or "").strip()
-    if not name or not server_url:
-        raise HTTPException(status_code=400, detail="Both name and server_url are required.")
-
-    api_key = payload.api_key or ""
-    if not api_key:
-        from deeptutor.services.config import load_lightrag_server_settings
-        from deeptutor.services.rag.pipelines.lightrag_server.config import normalize_base_url
-
-        defaults = load_lightrag_server_settings()
-        if normalize_base_url(defaults.get("server_url")) == normalize_base_url(server_url):
-            api_key = str(defaults.get("api_key") or "")
-
-    result = await probe_server(server_url, api_key)
-    if not result.ok:
-        raise HTTPException(
-            status_code=400, detail=result.error or "Could not connect to the LightRAG server."
-        )
-
-    search_mode = (payload.search_mode or "").strip().lower()
-    if search_mode and search_mode not in SUPPORTED_MODES:
-        search_mode = ""
-
-    try:
-        with _connected_kb_registration(name) as (manager, resource_id):
-            entry = manager.register_lightrag_server_kb(
-                name,
-                result.base_url,
-                api_key=api_key,
-                search_mode=search_mode,
-            )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except (HTTPException, AccessError):
-        raise
-    except Exception as e:
-        logger.error(f"Error connecting LightRAG server: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-    return {
-        "status": "connected",
-        "id": resource_id,
-        "name": name,
-        "server_url": entry["server_url"],
-        "rag_provider": entry["rag_provider"],
-    }
 
 
-@router.post("/knowledge-bases/probe-weknora", dependencies=[Depends(require_admin)])
-async def probe_weknora_route(payload: ProbeWeKnoraRequest):
-    """Validate a WeKnora server and knowledge-base binding without registering."""
-    from deeptutor.services.rag.pipelines.weknora.probe import probe_weknora
-
-    server_url = (payload.server_url or "").strip()
-    knowledge_base_id = (payload.knowledge_base_id or "").strip()
-    if not server_url or not knowledge_base_id:
-        raise HTTPException(
-            status_code=400,
-            detail="Both server_url and knowledge_base_id are required.",
-        )
-    result = await probe_weknora(
-        server_url,
-        payload.api_key or "",
-        knowledge_base_id,
-    )
-    return result.to_dict()
 
 
-@router.post("/knowledge-bases/connect-weknora", dependencies=[Depends(require_admin)])
-async def connect_weknora_route(payload: ConnectWeKnoraRequest):
-    """Connect a self-hosted WeKnora knowledge base for retrieval only."""
-    from deeptutor.services.rag.pipelines.weknora.probe import probe_weknora
-
-    name = (payload.name or "").strip()
-    server_url = (payload.server_url or "").strip()
-    knowledge_base_id = (payload.knowledge_base_id or "").strip()
-    if not name or not server_url or not knowledge_base_id:
-        raise HTTPException(
-            status_code=400,
-            detail="name, server_url, and knowledge_base_id are required.",
-        )
-
-    result = await probe_weknora(
-        server_url,
-        payload.api_key or "",
-        knowledge_base_id,
-    )
-    if not result.ok:
-        raise HTTPException(
-            status_code=400,
-            detail=result.error or "Could not connect to the WeKnora knowledge base.",
-        )
-
-    try:
-        with _connected_kb_registration(name) as (manager, resource_id):
-            entry = manager.register_weknora_kb(
-                name,
-                result.base_url,
-                payload.api_key or "",
-                result.knowledge_base_id,
-            )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except (HTTPException, AccessError):
-        raise
-    except Exception as e:
-        logger.error(f"Error connecting WeKnora knowledge base: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-    return {
-        "status": "connected",
-        "id": resource_id,
-        "name": name,
-        "server_url": entry["server_url"],
-        "knowledge_base_id": entry["knowledge_base_id"],
-        "rag_provider": entry["rag_provider"],
-    }
 
 
-class ListImaRequest(BaseModel):
-    # Empty means "use the account-level credentials from the engine settings",
-    # so the connect flow never has to re-send what is already stored.
-    client_id: str = ""
-    api_key: str = ""
-    cursor: str = ""
-    # IMA documents this call's page size as 1..50; the picker asks for one
-    # screenful and pages for the rest.
-    limit: int = Field(default=20, ge=1, le=MAX_PAGE_LIMIT)
 
 
-class ImaKnowledgeBaseSummary(BaseModel):
-    id: str
-    name: str
-    description: str | None = None
-
-
-class ListImaResponse(BaseModel):
-    knowledge_bases: list[ImaKnowledgeBaseSummary]
-    next_cursor: str
-    is_end: bool
-
-
-def _resolve_ima_credentials(client_id: str, api_key: str) -> ImaCredentials:
-    """A request's credentials, falling back to the account-level pair.
-
-    A request that supplies only one half is not silently completed from the
-    account pair: mixing two accounts' halves would fail at IMA with a confusing
-    verdict.
-    """
-    supplied = ImaCredentials(client_id=(client_id or "").strip(), api_key=(api_key or "").strip())
-    if supplied.client_id or supplied.api_key:
-        return supplied
-    return get_account_credentials()
-
-
-@router.post("/knowledge-bases/list-ima", response_model=ListImaResponse)
-async def list_ima_route(payload: ListImaRequest):
-    """List IMA knowledge bases without storing or echoing credentials."""
-    credentials = _resolve_ima_credentials(payload.client_id, payload.api_key)
-    if not credentials.complete:
-        raise HTTPException(status_code=400, detail="Client ID and API key are required.")
-
-    client = ImaClient(
-        ImaConfig(
-            client_id=credentials.client_id,
-            api_key=credentials.api_key,
-            knowledge_base_id="",
-        )
-    )
-    try:
-        return await client.search_knowledge_bases(
-            query="",
-            cursor=payload.cursor.strip(),
-            limit=payload.limit,
-        )
-    except ImaAuthError:
-        raise HTTPException(status_code=401, detail="IMA rejected the supplied credentials.")
-    except ImaRateLimitError:
-        raise HTTPException(status_code=429, detail="IMA rate limit reached. Try again shortly.")
-    except ImaAPIError:
-        raise HTTPException(status_code=502, detail="IMA returned an invalid response.")
-    except Exception:
-        raise HTTPException(status_code=502, detail="Could not reach Tencent IMA.")
-
-
-class ProbeImaRequest(BaseModel):
-    client_id: str = ""
-    api_key: str = ""
-    knowledge_base_id: str
-
-
-class ConnectImaRequest(BaseModel):
-    name: str
-    client_id: str = ""
-    api_key: str = ""
-    knowledge_base_id: str
 
 
 class KiwixConnectionRequest(BaseModel):
@@ -2652,171 +2051,6 @@ class KiwixConnectionRequest(BaseModel):
 
 class ConnectKiwixRequest(KiwixConnectionRequest):
     name: str
-
-
-@router.get("/knowledge-bases/kiwix-catalog", dependencies=[Depends(require_admin)])
-async def list_kiwix_catalog(
-    server_url: str = Query(min_length=1, max_length=2048),
-    q: str = Query(default="", max_length=100),
-) -> dict[str, Any]:
-    """List exact ZIM names from legacy OPDS; v2 can omit loaded archives."""
-    from deeptutor.services.rag.pipelines.kiwix.client import KiwixClient, KiwixError
-
-    try:
-        archives = await KiwixClient.list_archives(server_url, q)
-    except KiwixError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {
-        "archives": [{"zim_name": archive.zim_name, "title": archive.title} for archive in archives]
-    }
-
-
-@router.post("/knowledge-bases/probe-kiwix", dependencies=[Depends(require_admin)])
-async def probe_kiwix_route(payload: KiwixConnectionRequest) -> dict[str, Any]:
-    """Verify that one archive is readable without copying its ZIM file."""
-    from deeptutor.services.rag.pipelines.kiwix.client import KiwixClient, KiwixError
-
-    try:
-        client = KiwixClient(payload.server_url, payload.zim_name)
-        title = await client.probe()
-    except KiwixError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "zim_name": client.zim_name, "title": title}
-
-
-@router.post("/knowledge-bases/connect-kiwix", dependencies=[Depends(require_admin)])
-async def connect_kiwix_route(payload: ConnectKiwixRequest) -> dict[str, Any]:
-    """Bind a KB to a kiwix-serve archive; no ingest or index is created."""
-    from deeptutor.services.rag.pipelines.kiwix.client import KiwixClient, KiwixError
-
-    try:
-        client = KiwixClient(payload.server_url, payload.zim_name)
-        title = await client.probe()
-        with _connected_kb_registration(payload.name) as (manager, resource_id):
-            entry = manager.register_kiwix_kb(
-                payload.name,
-                client.base_url,
-                client.zim_name,
-                zim_title=title,
-            )
-    except (KiwixError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {
-        "status": "connected",
-        "id": resource_id,
-        "name": payload.name,
-        "zim_name": entry["zim_name"],
-        "title": entry["zim_title"],
-        "rag_provider": entry["rag_provider"],
-    }
-
-
-@router.get("/knowledge-bases/kiwix-articles")
-async def search_kiwix_articles(
-    kb_ref: str = Query(min_length=1, max_length=300),
-    q: str = Query(min_length=1, max_length=500),
-) -> dict[str, Any]:
-    """List bounded article matches for Knowledge Center and Reading import."""
-    from deeptutor.multi_user.knowledge_access import resolve_kb_metadata
-    from deeptutor.tools.rag_tool import rag_search
-
-    entry = resolve_kb_metadata(kb_ref)
-    if not entry or entry.get("type") != "kiwix":
-        raise HTTPException(status_code=404, detail="Kiwix knowledge base not found.")
-    result = await rag_search(q, kb_ref, top_k=10)
-    if result.get("error_type"):
-        raise HTTPException(status_code=502, detail=result.get("answer") or "Kiwix search failed.")
-    return {
-        "articles": [
-            {
-                "title": source.get("title") or "",
-                "article_path": source.get("article_path") or "",
-                "excerpt": str(source.get("content") or "")[:500],
-            }
-            for source in result.get("sources") or []
-            if isinstance(source, dict) and source.get("article_path")
-        ]
-    }
-
-
-@router.post("/knowledge-bases/probe-ima")
-async def probe_ima_route(payload: ProbeImaRequest):
-    """Test-connect to a Tencent IMA knowledge base before binding a KB to it.
-
-    Returns the verdict (credentials accepted? does the library id resolve, and
-    what is it called?) so the UI can confirm before any registration happens.
-    Creates nothing.
-    """
-    from deeptutor.services.rag.pipelines.ima.probe import probe_knowledge_base
-
-    credentials = _resolve_ima_credentials(payload.client_id, payload.api_key)
-    result = await probe_knowledge_base(
-        credentials.client_id,
-        credentials.api_key,
-        payload.knowledge_base_id,
-    )
-    return result.to_dict()
-
-
-@router.post("/knowledge-bases/connect-ima")
-async def connect_ima_route(payload: ConnectImaRequest):
-    """Connect a Tencent IMA knowledge base as a retrieval-only knowledge base.
-
-    Re-probes server-side (never trusts the client's verdict), then registers a
-    pointer (``type: ima``). Retrieval is offloaded to IMA's ``search_knowledge``
-    OpenAPI — no copy, no local index.
-
-    Credentials the request omits come from the account-level settings and are
-    *not* copied onto the KB, so rotating them there keeps this KB working.
-    """
-    from deeptutor.services.rag.pipelines.ima.probe import probe_knowledge_base
-
-    name = (payload.name or "").strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Knowledge base name is required.")
-
-    overrides = ImaCredentials(
-        client_id=payload.client_id.strip(),
-        api_key=payload.api_key.strip(),
-    )
-    credentials = _resolve_ima_credentials(payload.client_id, payload.api_key)
-    result = await probe_knowledge_base(
-        credentials.client_id,
-        credentials.api_key,
-        payload.knowledge_base_id,
-    )
-    if not result.ok:
-        raise HTTPException(
-            status_code=400,
-            detail=result.error or "Could not connect to the IMA knowledge base.",
-        )
-
-    try:
-        with _connected_kb_registration(name) as (manager, resource_id):
-            entry = manager.register_ima_kb(
-                name,
-                overrides.client_id,
-                overrides.api_key,
-                payload.knowledge_base_id,
-                description=result.description or "",
-            )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except (HTTPException, AccessError):
-        raise
-    except Exception as exc:
-        # Never echo or log an upstream message from this credential-bearing
-        # flow. The exception class is enough for server-side diagnosis.
-        logger.error("Error connecting IMA knowledge base (%s)", type(exc).__name__)
-        raise HTTPException(status_code=500, detail="Could not connect the IMA knowledge base.")
-
-    return {
-        "status": "connected",
-        "id": resource_id,
-        "name": name,
-        "knowledge_base_id": entry["knowledge_base_id"],
-        "rag_provider": entry["rag_provider"],
-    }
 
 
 def _resource_knowledge_bases() -> list[KnowledgeBaseInfo]:
@@ -3592,8 +2826,6 @@ async def create_knowledge_base(
 ):
     from contextlib import nullcontext
 
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import IndexingPolicyError
-    from deeptutor.services.rag.pipelines.lightrag.write_lock import write_ownership
     from deeptutor.services.workspace.context import workspace_context
     from deeptutor.services.workspace.knowledge import (
         canonical_kb_id,
@@ -3628,30 +2860,22 @@ async def create_knowledge_base(
                 resource_id = qualified_kb_id(valid_name, current_workspace_id())
                 if canonical_kb_id(resource_id) != resource_id:
                     raise WorkspaceError("This knowledge base ID is reserved by an earlier move.")
-                ownership = (
-                    write_ownership(_current_kb_base_dir() / valid_name)
-                    if rag_provider == LIGHTRAG_PROVIDER
-                    else nullcontext()
+                result = await _create_knowledge_base_owned(
+                    background_tasks,
+                    name,
+                    files,
+                    rag_provider,
+                    pageindex_mode,
+                    search_mode,
+                    rel_paths,
+                    indexing_llm,
+                    embedding_model,
                 )
-                with ownership:
-                    result = await _create_knowledge_base_owned(
-                        background_tasks,
-                        name,
-                        files,
-                        rag_provider,
-                        pageindex_mode,
-                        search_mode,
-                        rel_paths,
-                        indexing_llm,
-                        embedding_model,
-                    )
                 result["id"] = resource_id
                 return result
             finally:
                 if token is not None:
                     library_request.reset(token)
-    except IndexingPolicyError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except WorkspaceError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -3782,12 +3006,6 @@ async def _create_knowledge_base_owned(
         )
 
         initializer.create_directory_structure()
-        if indexing_snapshot is not None:
-            from deeptutor.services.rag.pipelines.lightrag.indexing_policy import bind_target
-
-            initializer.indexing_snapshot = bind_target(
-                indexing_snapshot, kb_base_dir / name, protect_contents=True
-            )
         progress_tracker.task_id = task_id
 
         manager = get_kb_manager()
@@ -4154,14 +3372,7 @@ async def get_reindex_config(kb_name: str, embedding_model: str = "") -> dict[st
     manager, kb_name, _ = _writable_kb(kb_name)
     entry = _load_kb_entry_or_404(manager, kb_name)
     _assert_not_connected_kb(kb_name, entry)
-    if _validate_registered_provider(entry.get("rag_provider")) != LIGHTRAG_PROVIDER:
-        raise HTTPException(status_code=400, detail="Rebuild configuration is only for LightRAG.")
-    from deeptutor.services.embedding.config import embedding_config_scope
-    from deeptutor.services.rag.pipelines.lightrag.indexing_policy import public_rebuild_config
-
-    selection, config = _resolve_embedding_form(embedding_model, LIGHTRAG_PROVIDER, entry)
-    with embedding_config_scope(config):
-        return public_rebuild_config(_freeze_default_indexing_llm(), selection)
+    raise HTTPException(status_code=400, detail="Rebuild configuration is not available.")
 
 
 @router.post("/knowledge-bases/{kb_name}/reindex")
@@ -4228,24 +3439,7 @@ async def reindex_knowledge_base(
             with embedding_config_scope(embedding_config):
                 indexing_snapshot = _freeze_default_indexing_llm()
 
-        if indexing_snapshot is not None:
-            from deeptutor.services.rag.pipelines.lightrag.indexing_policy import (
-                public_rebuild_config,
-            )
-
-            if (
-                public_rebuild_config(indexing_snapshot, embedding_selection)["fingerprint"]
-                != config_fingerprint
-            ):
-                raise HTTPException(
-                    status_code=409,
-                    detail="Rebuild configuration changed. Review the updated configuration and confirm again.",
-                )
         kb_dir = kb_base_dir / kb_name
-        if indexing_snapshot is not None:
-            from deeptutor.services.rag.pipelines.lightrag.indexing_policy import bind_target
-
-            indexing_snapshot = bind_target(indexing_snapshot, kb_dir, protect_contents=True)
         signature_hash = kb_provider
         from deeptutor.services.rag.index_probe import has_ready_provider_index
 
@@ -5096,199 +4290,3 @@ async def sync_github_sources(kb_name: str):
         return {"message": f"Synced {len(results)} source(s)", "results": results}
 
 
-@router.post("/knowledge-bases/{kb_name}/web-source", response_model=WebSourceInfo)
-async def add_web_source(kb_name: str, request: AddWebSourceRequest):
-    with _knowledge_source_errors(kb_name, validation_status=400):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        info = manager.add_web_source(
-            resolved_name, request.url, request.max_depth, request.max_pages
-        )
-        scheduler = get_web_source_sync_scheduler()
-        scheduler.repo.ensure_source((get_current_user().id, resolved_name, str(info["id"])))
-        return WebSourceInfo(**info)
-
-
-@router.get("/knowledge-bases/{kb_name}/web-sources", response_model=list[WebSourceInfo])
-async def get_web_sources(kb_name: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        return [WebSourceInfo(**s) for s in manager.get_web_sources(resolved_name)]
-
-
-@router.delete("/knowledge-bases/{kb_name}/web-source/{source_id}")
-async def remove_web_source(kb_name: str, source_id: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        if not manager.remove_web_source(resolved_name, source_id):
-            raise HTTPException(status_code=404, detail=f"Source '{source_id}' not found")
-        await get_web_source_sync_scheduler().request_cancel(
-            get_current_user().id, resolved_name, source_id
-        )
-        get_web_source_sync_scheduler().repo.delete(
-            (get_current_user().id, resolved_name, source_id)
-        )
-        return {"message": "Removed", "source_id": source_id}
-
-
-@router.get(
-    "/knowledge-bases/{kb_name}/web-source-sync",
-    response_model=list[WebSourceSyncJobInfo],
-)
-async def get_web_source_sync_jobs(kb_name: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        scheduler = get_web_source_sync_scheduler()
-        jobs = scheduler.repo.list_jobs(get_current_user().id, resolved_name)
-        return [WebSourceSyncJobInfo(**job.public_dict()) for job in jobs]
-
-
-@router.get(
-    "/knowledge-bases/{kb_name}/web-source/{source_id}/pairings",
-    response_model=list[BilingualPairingInfo],
-)
-async def get_web_source_pairings(kb_name: str, source_id: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        source = next(
-            (
-                item
-                for item in manager.get_web_sources(resolved_name)
-                if item.get("id") == source_id
-            ),
-            None,
-        )
-        if source is None:
-            raise HTTPException(status_code=404, detail=f"Source '{source_id}' not found")
-        scheduler = get_web_source_sync_scheduler()
-        repo_pairings = scheduler.repo.list_pairings(
-            get_current_user().id, resolved_name, source_id
-        )
-        if repo_pairings:
-            return [BilingualPairingInfo(**p.public_dict()) for p in repo_pairings]
-        meta_pairings = source.get("bilingual_pairings") or []
-        return [BilingualPairingInfo(**p) for p in meta_pairings]
-
-
-@router.put(
-    "/knowledge-bases/{kb_name}/web-source/{source_id}/schedule",
-    response_model=WebSourceInfo,
-)
-async def update_web_source_schedule(
-    kb_name: str,
-    source_id: str,
-    request: WebSourceScheduleUpdate,
-):
-    with _knowledge_source_errors(kb_name, validation_status=400):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        info = manager.update_web_source_schedule(
-            resolved_name,
-            source_id,
-            auto_sync_enabled=request.auto_sync_enabled,
-            sync_interval_hours=request.sync_interval_hours,
-        )
-        scheduler = get_web_source_sync_scheduler()
-        job_key = (get_current_user().id, resolved_name, source_id)
-        if request.auto_sync_enabled:
-            scheduler.repo.ensure_source(job_key)
-        else:
-            await scheduler.request_cancel(*job_key)
-            scheduler.repo.delete(job_key)
-        return WebSourceInfo(**info)
-
-
-@router.post(
-    "/knowledge-bases/{kb_name}/web-source/{source_id}/cancel",
-)
-async def cancel_web_source_sync(kb_name: str, source_id: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        if not any(item.get("id") == source_id for item in manager.get_web_sources(resolved_name)):
-            raise HTTPException(status_code=404, detail=f"Source '{source_id}' not found")
-        cancelled = await get_web_source_sync_scheduler().request_cancel(
-            get_current_user().id, resolved_name, source_id
-        )
-        if not cancelled:
-            raise HTTPException(status_code=409, detail="Synchronization job cannot be cancelled")
-        return {"message": "Cancellation requested", "source_id": source_id}
-
-
-@router.post(
-    "/knowledge-bases/{kb_name}/web-source/{source_id}/retry",
-)
-async def retry_web_source_sync(kb_name: str, source_id: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        source = next(
-            (
-                item
-                for item in manager.get_web_sources(resolved_name)
-                if item.get("id") == source_id
-            ),
-            None,
-        )
-        if source is None:
-            raise HTTPException(status_code=404, detail=f"Source '{source_id}' not found")
-        if not source.get("enabled", True) or not source.get("auto_sync_enabled", True):
-            raise HTTPException(
-                status_code=409,
-                detail="Enable the source and automatic synchronization before retrying",
-            )
-        retried = await get_web_source_sync_scheduler().retry(
-            get_current_user().id, resolved_name, source_id
-        )
-        if not retried:
-            raise HTTPException(status_code=404, detail="Synchronization job not found")
-        return {"message": "Retry scheduled", "source_id": source_id}
-
-
-@router.post("/knowledge-bases/{kb_name}/sync-web")
-async def sync_web_sources(kb_name: str):
-    """Run one bounded crawl-and-sync pass for every enabled web source."""
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, kb_base_dir = _writable_kb(kb_name)
-        sources = manager.get_web_sources(resolved_name)
-        if not sources:
-            return {"message": "No web sources", "results": []}
-        from deeptutor.services.web_source.sync import sync_source
-
-        enabled = [s for s in sources if s.get("enabled", True)]
-        if not enabled:
-            return {"message": "No enabled web sources", "results": []}
-
-        results = []
-        for source in enabled:
-            result = await sync_source(
-                kb_name=resolved_name,
-                source=source,
-                base_dir=str(kb_base_dir),
-                max_depth=source.get("max_depth"),
-                max_pages=source.get("max_pages"),
-            )
-            refreshed = manager.get_web_sources(resolved_name)
-            page_count = next(
-                (
-                    item.get("page_count", 0)
-                    for item in refreshed
-                    if item.get("id") == source.get("id")
-                ),
-                source.get("page_count", 0),
-            )
-            results.append(
-                {
-                    "source_id": source.get("id"),
-                    "url": source.get("url"),
-                    "ok": result.ok,
-                    "page_count": page_count,
-                    "pages_added": result.pages_added,
-                    "pages_updated": result.pages_updated,
-                    "pages_removed": result.pages_removed,
-                    "pages_unchanged": result.pages_unchanged,
-                    "error": result.error or None,
-                }
-            )
-
-        return {
-            "message": f"Synced {len(results)} source(s)",
-            "ok": all(result["ok"] for result in results),
-            "results": results,
-        }

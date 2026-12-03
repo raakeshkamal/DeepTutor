@@ -13,8 +13,6 @@ _LOGGER = logging.getLogger(__name__)
 
 MODES = {
     "mastery_path": "learning",
-    "immersive_reading": "reading",
-    "immersive_watching": "timed_media",
 }
 
 
@@ -59,8 +57,6 @@ def dependency_closure(
         for feature in (
             "book",
             "learning",
-            "reading",
-            "timed_media",
             "notebook",
             "co-writer",
             "courses",
@@ -89,9 +85,6 @@ def dependency_closure(
                 feature
                 for key, feature in (
                     ("book_references", "book"),
-                    ("reading_references", "reading"),
-                    ("reading_material_id", "reading"),
-                    ("timed_media_id", "timed_media"),
                     ("notebook_references", "notebook"),
                     ("knowledge_bases", "knowledge_bases"),
                     ("course_id", "courses"),
@@ -219,10 +212,6 @@ def _forward_closure(
                 selected.add("learning")
             if value.get("book_references"):
                 selected.add("book")
-            if value.get("reading_references") or value.get("reading_material_id"):
-                selected.add("reading")
-            if value.get("timed_media_id"):
-                selected.add("timed_media")
             if value.get("knowledge_bases") or value.get("kb_name"):
                 selected |= {"knowledge_bases", "parse_cache"}
             if value.get("question_notebook_references"):
@@ -271,22 +260,7 @@ def _forward_closure(
                                 selected |= {"files", "knowledge_bases", "parse_cache"}
                             elif kind == "cowriter":
                                 selected.add("co-writer")
-        if "reading" in selected and "reading" not in scanned:
-            scanned.add("reading")
-            db = paths.get_workspace_dir() / "reading" / "_catalog.sqlite3"
-            if db.exists():
-                with closing(sqlite3.connect(db)) as conn, conn:
-                    if conn.execute(
-                        "SELECT 1 FROM sqlite_master WHERE name='reading_workspace_sessions'"
-                    ).fetchone():
-                        ids.update(
-                            row[0]
-                            for row in conn.execute(
-                                "SELECT session_id FROM reading_workspace_sessions"
-                            )
-                            if row[0] in prefs
-                        )
-        for feature in ("notebook", "co-writer", "timed_media", "courses"):
+        for feature in ("notebook", "co-writer", "courses"):
             if feature not in selected or feature in scanned:
                 continue
             scanned.add(feature)
@@ -330,12 +304,10 @@ def _collect_references(value, prefs, ids, selected):
                 and child in prefs
             ):
                 ids.add(child)
-            if child and key in {"book_id", "reading_material_id", "timed_media_id", "notebook_id"}:
+            if child and key in {"book_id", "notebook_id"}:
                 selected.add(
                     {
                         "book_id": "book",
-                        "reading_material_id": "reading",
-                        "timed_media_id": "timed_media",
                         "notebook_id": "notebook",
                     }[key]
                 )
@@ -380,11 +352,8 @@ def _with_historical_references(
         "historyReferences": "history_references",
         "notebookReferences": "notebook_references",
         "bookReferences": "book_references",
-        "readingReferences": "reading_references",
         "questionNotebookReferences": "question_notebook_references",
         "knowledgeBases": "knowledge_bases",
-        "readingMaterialId": "reading_material_id",
-        "timedMediaId": "timed_media_id",
         "masteryPathId": "mastery_path_id",
         "courseId": "course_id",
     }

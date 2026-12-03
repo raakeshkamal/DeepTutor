@@ -46,19 +46,7 @@ KIWIX_PROVIDER = "kiwix"
 
 # Providers the factory can instantiate. Unknown / legacy strings fall back to
 # the default with a re-index hint upstream.
-KNOWN_PROVIDERS = frozenset(
-    {
-        DEFAULT_PROVIDER,
-        PAGEINDEX_PROVIDER,
-        PAGEINDEX_OSS_PROVIDER,
-        GRAPHRAG_PROVIDER,
-        LIGHTRAG_PROVIDER,
-        LIGHTRAG_SERVER_PROVIDER,
-        IMA_PROVIDER,
-        WEKNORA_PROVIDER,
-        KIWIX_PROVIDER,
-    }
-)
+KNOWN_PROVIDERS = frozenset({DEFAULT_PROVIDER})
 
 # Cached pipeline instances keyed by (kb_base_dir, provider).
 _PIPELINE_CACHE: Dict[Tuple[Optional[str], str], Any] = {}
@@ -134,55 +122,7 @@ def provider_failure_summary(
 
 
 def _build_pipeline(provider: str, kb_base_dir: Optional[str], **kwargs: Any):
-    if provider in {PAGEINDEX_PROVIDER, PAGEINDEX_OSS_PROVIDER}:
-        from .pipelines.pageindex.pipeline import PageIndexPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return PageIndexPipeline(provider=provider, **kwargs)
-
-    if provider == GRAPHRAG_PROVIDER:
-        from .pipelines.graphrag.pipeline import GraphRagPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return GraphRagPipeline(**kwargs)
-
-    if provider == LIGHTRAG_PROVIDER:
-        from .pipelines.lightrag.pipeline import LightRagPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return LightRagPipeline(**kwargs)
-
-    if provider == LIGHTRAG_SERVER_PROVIDER:
-        from .pipelines.lightrag_server.pipeline import LightRagServerPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return LightRagServerPipeline(**kwargs)
-
-    if provider == IMA_PROVIDER:
-        from .pipelines.ima.pipeline import ImaPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return ImaPipeline(**kwargs)
-
-    if provider == WEKNORA_PROVIDER:
-        from .pipelines.weknora.pipeline import WeKnoraPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return WeKnoraPipeline(**kwargs)
-
-    if provider == KIWIX_PROVIDER:
-        from .pipelines.kiwix.pipeline import KiwixPipeline
-
-        if kb_base_dir is not None:
-            kwargs.setdefault("kb_base_dir", kb_base_dir)
-        return KiwixPipeline(**kwargs)
-
+    """Build the LlamaIndex pipeline. It is the only engine on this branch."""
     from .pipelines.llamaindex.pipeline import LlamaIndexPipeline
 
     if kb_base_dir is not None:
@@ -211,139 +151,16 @@ def get_pipeline(
 
 def list_pipelines() -> List[Dict[str, Any]]:
     """Describe the available pipelines for the UI provider picker."""
-    try:
-        from .pipelines.pageindex.config import is_pageindex_configured
-
-        pageindex_ready = is_pageindex_configured()
-    except Exception:
-        pageindex_ready = False
-
-    try:
-        from .pipelines.pageindex.client import resolve_oss_sdk_config
-
-        resolve_oss_sdk_config()
-        pageindex_oss_ready, pageindex_oss_reason = True, ""
-    except Exception as exc:
-        pageindex_oss_ready = False
-        pageindex_oss_reason = str(exc)
-
-    try:
-        from .pipelines.ima.config import is_ima_configured
-
-        ima_ready = is_ima_configured()
-    except Exception:
-        ima_ready = False
-
-    try:
-        from .pipelines.graphrag import config as graphrag_config
-
-        graphrag_ready = graphrag_config.is_graphrag_available()
-        graphrag_modes = list(graphrag_config.SUPPORTED_MODES)
-        graphrag_default_mode = graphrag_config.DEFAULT_MODE
-    except Exception:
-        graphrag_ready, graphrag_modes, graphrag_default_mode = False, [], ""
-
-    try:
-        from .pipelines.lightrag import config as lightrag_config
-
-        lightrag_ready = lightrag_config.is_lightrag_available()
-        lightrag_modes = list(lightrag_config.SUPPORTED_MODES)
-        lightrag_default_mode = lightrag_config.DEFAULT_MODE
-    except Exception:
-        lightrag_ready, lightrag_modes, lightrag_default_mode = False, [], ""
-
-    try:
-        from deeptutor.services.config import load_lightrag_server_settings
-
-        from .pipelines.lightrag_server import config as lightrag_server_config
-
-        lightrag_server_modes = list(lightrag_server_config.SUPPORTED_MODES)
-        lightrag_server_default_mode = lightrag_server_config.DEFAULT_MODE
-        lightrag_server_defaults_ready = bool(load_lightrag_server_settings().get("server_url"))
-    except Exception:
-        lightrag_server_modes, lightrag_server_default_mode = [], ""
-        lightrag_server_defaults_ready = False
-
     return [
         {
             "id": DEFAULT_PROVIDER,
             "name": "LlamaIndex",
-            "description": "Local vector retrieval with hybrid BM25/vector fusion. Works out of the box.",
-            "configured": True,
-            "requires_api_key": False,
-        },
-        {
-            "id": PAGEINDEX_PROVIDER,
-            "name": "PageIndex Cloud",
-            "description": "Hosted, vectorless engine: the chat agent reads documents through PageIndex SDK tools. Requires an API key; PDF, Office, text and Markdown formats.",
-            "configured": pageindex_ready,
-            "requires_api_key": True,
-        },
-        {
-            "id": PAGEINDEX_OSS_PROVIDER,
-            "name": "PageIndex OSS",
-            "description": "Local, chunkless and vectorless document indexing. Uses the active LLM and accepts PDF files.",
-            "configured": pageindex_oss_ready,
-            "requires_api_key": False,
-            "readiness_reason": pageindex_oss_reason,
-        },
-        {
-            "id": GRAPHRAG_PROVIDER,
-            "name": "GraphRAG",
-            "description": "Local knowledge-graph retrieval (global/local/drift/basic). Needs `pip install 'deeptutor[graphrag]'`; indexing is LLM-heavy.",
-            "configured": graphrag_ready,
-            "requires_api_key": False,
-            "modes": graphrag_modes,
-            "default_mode": graphrag_default_mode,
-        },
-        {
-            "id": LIGHTRAG_PROVIDER,
-            "name": "LightRAG",
-            "description": "Graph + vector retrieval with multimodal parsing (naive/local/global/hybrid/mix). Needs `pip install 'deeptutor[rag-lightrag]'`; indexing is LLM-heavy.",
-            "configured": lightrag_ready,
-            "requires_api_key": False,
-            "modes": lightrag_modes,
-            "default_mode": lightrag_default_mode,
-        },
-        {
-            "id": LIGHTRAG_SERVER_PROVIDER,
-            "name": "LightRAG Server",
-            "description": "Retrieval offloaded to an external, standalone LightRAG server you run. No local index — connect a KB to its URL and query it over HTTP (naive/local/global/hybrid/mix).",
-            # Always available: it's a thin HTTP client with no install or global
-            # credential. The endpoint is configured per-KB at connect time.
-            "configured": True,
-            "requires_api_key": False,
-            "setup_required": not lightrag_server_defaults_ready,
-            "modes": lightrag_server_modes,
-            "default_mode": lightrag_server_default_mode,
-        },
-        {
-            "id": IMA_PROVIDER,
-            "name": "Tencent IMA",
             "description": (
-                "Retrieval offloaded to a knowledge base you keep in Tencent IMA. "
-                "No local index and no copy — connect a KB to its IMA library and "
-                "query it over IMA's OpenAPI. Chat can also browse the library's "
-                "documents, read a full source, search your IMA notes, and (when "
-                "you ask) collect a web page or save a note. Uploading files still "
-                "happens in IMA itself. Requires an IMA Client ID and API key."
-            ),
-            # A thin HTTPS client with no install; readiness is only about the
-            # account credentials. The library id stays per-KB, set at connect
-            # time, and a KB may pin its own credentials to reach another account.
-            "configured": ima_ready,
-            "requires_api_key": True,
-        },
-        {
-            "id": WEKNORA_PROVIDER,
-            "name": "WeKnora",
-            "description": (
-                "Retrieval offloaded to a knowledge base in your self-hosted "
-                "WeKnora deployment. No local index or document copy; connect "
-                "to its API URL, API key, and knowledge-base ID."
+                "Local vector retrieval with hybrid BM25/vector fusion and an "
+                "optional cross-encoder reranker. Works out of the box."
             ),
             "configured": True,
-            "requires_api_key": True,
+            "requires_api_key": False,
         },
     ]
 

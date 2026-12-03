@@ -140,31 +140,6 @@ def _render_eval_report(report: EvalReport, name: str, provider: str) -> None:
         console.print(line)
 
 
-def _parse_rewrite_flag(value: Optional[str]) -> Optional[bool]:
-    """Map a ``--rewrite`` value to the three-state rewrite flag, or None to defer to settings.
-
-    Args:
-        value: ``None`` (flag omitted, defer to settings), ``"off"`` or ``"standalone"``.
-
-    Returns:
-        ``False`` for ``"off"``, ``True`` for ``"standalone"``, ``None`` when omitted.
-
-    Raises:
-        typer.BadParameter: If ``value`` is not a recognized strategy.
-    """
-    if value is None:
-        return None
-    normalized = value.strip().lower()
-    if normalized == "off":
-        return False
-    if normalized == "standalone":
-        return True
-    raise typer.BadParameter(
-        f"unknown rewrite strategy '{value}'; expected 'off' or 'standalone'",
-        param_hint="--rewrite",
-    )
-
-
 def _load_eval_report(path: str) -> dict:
     """Load a saved ``kb eval --save`` report for ``kb eval-diff``, exiting readably on error.
 
@@ -317,26 +292,6 @@ def register(app: typer.Typer) -> None:
             raise typer.Exit(code=1) from exc
         console.print("[green]Knowledge base created successfully.[/]")
 
-    @app.command("connect-kiwix")
-    def kb_connect_kiwix(
-        name: str = typer.Argument(..., help="New KB name."),
-        server_url: str = typer.Option(..., "--server-url", help="kiwix-serve base URL."),
-        zim_name: str = typer.Option(..., "--zim-name", help="One ZIM name served by Kiwix."),
-    ) -> None:
-        """Connect an existing ZIM archive without copying or indexing it."""
-        from deeptutor.services.rag.pipelines.kiwix.client import KiwixClient
-
-        try:
-            client = KiwixClient(server_url, zim_name)
-            title = asyncio.run(client.probe())
-            _get_kb_manager().register_kiwix_kb(
-                name, client.base_url, client.zim_name, zim_title=title
-            )
-        except Exception as exc:
-            console.print(f"[red]Could not connect Kiwix archive: {exc}[/]")
-            raise typer.Exit(code=1) from exc
-        console.print(f"[green]Connected '{name}' to Kiwix archive '{title}'.[/]")
-
     @app.command("add")
     def kb_add(
         name: str = typer.Argument(..., help="KB name."),
@@ -419,43 +374,14 @@ def register(app: typer.Typer) -> None:
             raise typer.Exit(code=1)
 
         try:
-            from deeptutor.services.rag.factory import PAGEINDEX_OSS_PROVIDER, PAGEINDEX_PROVIDER
-            from deeptutor.services.rag.provider_binding import resolve_bound_provider
-
-            provider = resolve_bound_provider(str(mgr.base_dir), name)
-            if provider in {PAGEINDEX_PROVIDER, PAGEINDEX_OSS_PROVIDER}:
-                from deeptutor.services.rag.pipelines.pageindex.reasoning import (
-                    read_pageindex_with_agent,
+            result = asyncio.run(
+                rag_search(
+                    query=query,
+                    kb_name=name,
+                    mode=mode,
+                    kb_base_dir=str(mgr.base_dir),
                 )
-
-                reading = asyncio.run(
-                    read_pageindex_with_agent(
-                        kb_name=name,
-                        system_prompt=(
-                            "Answer the CLI user's question from the selected PageIndex "
-                            "knowledge base. Include page references from tool results."
-                        ),
-                        user_prompt=query,
-                        source="cli_kb_search",
-                        stage="search",
-                    )
-                )
-                result = {
-                    "query": query,
-                    "answer": reading.text,
-                    "content": reading.text,
-                    "sources": reading.sources,
-                    "provider": reading.tool_context.provider,
-                }
-            else:
-                result = asyncio.run(
-                    rag_search(
-                        query=query,
-                        kb_name=name,
-                        mode=mode,
-                        kb_base_dir=str(mgr.base_dir),
-                    )
-                )
+            )
         except Exception as exc:
             console.print(f"[red]Search failed: {exc}[/]")
             raise typer.Exit(code=1) from exc
@@ -485,16 +411,9 @@ def register(app: typer.Typer) -> None:
         ),
         save: Optional[str] = typer.Option(None, "--save", help="Write the JSON report to a file."),
         fmt: str = typer.Option("rich", "--format", "-f", help="Output format: rich | json."),
-        rewrite: Optional[str] = typer.Option(
-            None,
-            "--rewrite",
-            help="Force the query-rewrite layer: off | standalone. Omit to defer to settings.",
-        ),
     ) -> None:
         """Score a knowledge base's retrieval quality against a QA set."""
         from deeptutor.services.rag.eval import MatchPolicy, RetrievalEvaluator
-
-        rewrite_flag = _parse_rewrite_flag(rewrite)
 
         mgr = _get_kb_manager()
         if name not in mgr.list_knowledge_bases():
@@ -513,7 +432,6 @@ def register(app: typer.Typer) -> None:
                 query_limit=limit,
                 policy=MatchPolicy(min_ratio=min_ratio),
                 provider=provider,
-                rewrite=rewrite_flag,
             )
         except ValueError as exc:
             console.print(f"[red]{exc}[/]")
@@ -521,14 +439,9 @@ def register(app: typer.Typer) -> None:
 
         cases = eval_set.limited(limit)
         if fmt != "json":
-            suffix = ""
-            if rewrite_flag is True:
-                suffix = ", rewrite=standalone"
-            elif rewrite_flag is False:
-                suffix = ", rewrite=off"
             console.print(
                 f"[bold]Evaluating[/] '{name}' ({provider}) on {len(cases)} case(s), "
-                f"k={top_k}{suffix} ..."
+                f"k={top_k} ..."
             )
 
         progress = _build_eval_progress(top_k, fmt)
@@ -556,8 +469,8 @@ def register(app: typer.Typer) -> None:
     ) -> None:
         """Diff two `kb eval` reports to quantify a retrieval change.
 
-        Records a baseline before a settings change (e.g. turning the query-rewrite
-        layer on), a candidate after, and shows the per-metric and per-case movement.
+        Record a baseline before a settings change, a candidate after, and see
+        the per-metric and per-case movement.
         """
         from deeptutor.services.rag.eval.diff import diff_reports
 
@@ -621,39 +534,6 @@ def register(app: typer.Typer) -> None:
         else:
             console.print(f"[yellow]Source '{source_id}' not found.[/]")
 
-    @app.command("add-web-source")
-    def kb_add_web_source(
-        name: str = typer.Argument(..., help="KB name."),
-        url: str = typer.Option(..., "--url", "-u", help="Documentation site base URL."),
-        max_depth: int = typer.Option(3, "--max-depth", help="Crawl depth."),
-        max_pages: int = typer.Option(200, "--max-pages", help="Max pages to crawl."),
-    ) -> None:
-        """Add a documentation site URL as a source for a KB."""
-        mgr = _get_kb_manager()
-        if name not in mgr.list_knowledge_bases():
-            console.print(f"[red]Knowledge base '{name}' not found.[/]")
-            raise typer.Exit(code=1)
-        try:
-            info = mgr.add_web_source(name, url, max_depth, max_pages)
-        except Exception as exc:
-            console.print(f"[red]Failed: {exc}[/]")
-            raise typer.Exit(code=1) from exc
-        console.print("[green]Web source added:[/]")
-        console.print_json(json.dumps(info, ensure_ascii=False))
-
-    @app.command("remove-web-source")
-    def kb_remove_web_source(
-        name: str = typer.Argument(..., help="KB name."),
-        source_id: str = typer.Option(..., "--source-id", "-s", help="Source ID to remove."),
-    ) -> None:
-        """Remove a web source from a KB."""
-        mgr = _get_kb_manager()
-        removed = mgr.remove_web_source(name, source_id)
-        if removed:
-            console.print(f"[green]Removed '{source_id}'.[/]")
-        else:
-            console.print(f"[yellow]Source '{source_id}' not found.[/]")
-
     @app.command("list-sources")
     def kb_list_sources(
         name: str = typer.Argument(..., help="KB name."),
@@ -703,54 +583,3 @@ def register(app: typer.Typer) -> None:
                 )
             console.print(table)
 
-    @app.command("sync")
-    def kb_sync(name: str = typer.Argument(..., help="KB name.")) -> None:
-        """Immediately sync all GitHub and web sources for a KB."""
-        mgr = _get_kb_manager()
-        if name not in mgr.list_knowledge_bases():
-            console.print(f"[red]Knowledge base '{name}' not found.[/]")
-            raise typer.Exit(code=1)
-
-        gh_sources = mgr.get_github_sources(name)
-        web_sources = mgr.get_web_sources(name)
-        if not gh_sources and not web_sources:
-            console.print("[yellow]No sources to sync.[/]")
-            raise typer.Exit(code=0)
-
-        from deeptutor.services.github_source.sync import sync_source as gh_sync
-        from deeptutor.services.web_source.sync import sync_source as web_sync
-
-        for src in gh_sources:
-            if not src.get("enabled", True):
-                continue
-            console.print(f"Syncing GitHub [bold]{src.get('repo')}[/] ...")
-            try:
-                r = asyncio.run(gh_sync(kb_name=name, source=src, base_dir=str(mgr.base_dir)))
-            except Exception as exc:
-                console.print(f"  [red]Error: {exc}[/]")
-                continue
-            if r.skipped:
-                console.print("  [dim]Up to date.[/]")
-            elif r.ok:
-                console.print(f"  [green]+{r.files_added} ~{r.files_updated} -{r.files_removed}[/]")
-            else:
-                console.print(f"  [red]Failed: {r.error}[/]")
-
-        for source in web_sources:
-            if not source.get("enabled", True):
-                continue
-            console.print(f"Crawling [bold]{source.get('url')}[/] ...")
-            try:
-                result = asyncio.run(
-                    web_sync(kb_name=name, source=source, base_dir=str(mgr.base_dir))
-                )
-            except Exception as exc:
-                console.print(f"  [red]Error: {exc}[/]")
-                continue
-            if result.ok:
-                console.print(
-                    f"  [green]+{result.pages_added} ~{result.pages_updated} "
-                    f"-{result.pages_removed} ({result.pages_unchanged} unchanged)[/]"
-                )
-            else:
-                console.print(f"  [red]Failed: {result.error}[/]")

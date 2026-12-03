@@ -88,6 +88,8 @@ class RoleSpec(_Strict):
     thinking: bool | str = False
     timeout_seconds: float = Field(gt=0)
     first_event_timeout_seconds: float = Field(default=20.0, gt=0)
+    # Ceiling only. PydanticAI settings map this to max_tokens.
+    max_output_tokens: int | None = Field(default=None, gt=0)
 
 
 class RequestSpec(_Strict):
@@ -209,6 +211,7 @@ class ResolvedRole:
     capabilities: tuple[str, ...]
     profile: Mapping[str, Any]
     custom_parameters: Mapping[str, Any]
+    max_output_tokens: int | None = None
 
 
 @runtime_checkable
@@ -268,6 +271,7 @@ class ContractInferencePort:
             capabilities=tuple(alias.capabilities),
             profile=dict(alias.profile),
             custom_parameters=dict(alias.custom_parameters),
+            max_output_tokens=spec.max_output_tokens,
         )
 
     def _fallback_effort(self, requested: str, declared: Sequence[str], role: str) -> str:

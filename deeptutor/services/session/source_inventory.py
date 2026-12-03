@@ -125,7 +125,6 @@ async def build_inventory(
     fresh_history_session_ids: Sequence[Any],
     fresh_question_entry_ids: Sequence[Any],
     fresh_partner_group_references: Sequence[Any] = (),
-    fresh_reading_references: Sequence[dict[str, Any]] = (),
     language: str = "en",
 ) -> SourceInventory:
     """Compose the session-cumulative inventory for one chat turn.
@@ -145,7 +144,6 @@ async def build_inventory(
         notebook_records=fresh_notebook_records,
         book_context_text=fresh_book_context_text,
         book_references=fresh_book_references,
-        reading_references=fresh_reading_references,
     )
     # History + question entries are async (per-id store fetches), keep them
     # in a separate phase so the sync fresh additions don't block.
@@ -266,7 +264,6 @@ def _add_fresh(
     notebook_records: Sequence[dict[str, Any]],
     book_context_text: str,
     book_references: Sequence[dict[str, Any]],
-    reading_references: Sequence[dict[str, Any]],
 ) -> None:
     """Add the synchronously-available fresh sources (notebook records,
     book pages, attachments)."""
@@ -305,13 +302,6 @@ def _add_fresh(
                 first_seen_turn=current_turn_ordinal,
             )
         )
-
-    _add_reading_sources(
-        inv,
-        references=reading_references,
-        fresh=True,
-        turn_ordinal=current_turn_ordinal,
-    )
 
     for record in attachment_records:
         if str(record.get("type", "")).lower() == "image":
@@ -579,13 +569,6 @@ async def _collect_from_user_message(
             )
         )
 
-    _add_reading_sources(
-        inv,
-        references=snap.get("readingReferences") or [],
-        fresh=False,
-        turn_ordinal=turn_ordinal,
-    )
-
     # History sessions — async, one store fetch per id.
     for raw in snap.get("historyReferences") or []:
         hs_id = str(raw or "").strip()
@@ -768,17 +751,6 @@ async def collect_prior_image_attachments(
 
 
 # ----- Per-type resolvers shared by fresh + historical paths --------------
-
-
-def _add_reading_sources(
-    inv: SourceInventory,
-    *,
-    references: Sequence[dict[str, Any]],
-    fresh: bool,
-    turn_ordinal: int,
-) -> None:
-    # mastery-only: deeptutor.reading.references was removed
-    return None
 
 
 def _split_book_sections(book_context_text: str) -> list[str]:

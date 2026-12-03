@@ -14,11 +14,9 @@ class TurnContextAssembler:
     if TYPE_CHECKING:
         store: SessionStoreProtocol
 
-    def _create_context_builder(self, *, tutoring: bool = False) -> Any:
-        if tutoring:
-            from deeptutor.capabilities.mastery.memory import MasteryContextBuilder
+    def _create_context_builder(self) -> Any:
+        """Mastery is the only workspace, so tutoring memory is the only plan."""
 
-            return MasteryContextBuilder(self.store, defer_summary=True)
-        from deeptutor.services.session.context_builder import ContextBuilder
+        from deeptutor.capabilities.mastery.memory import MasteryContextBuilder
 
-        return ContextBuilder(self.store)
+        return MasteryContextBuilder(self.store, defer_summary=True)

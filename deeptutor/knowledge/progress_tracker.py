@@ -48,24 +48,12 @@ class ProgressStage(Enum):
 
 
 def visible_progress(progress: dict, kb_dir: Path) -> dict:
-    """A prepared native terminal record is visible only after publication."""
-    version = progress.get("publication_version")
-    if progress.get("stage") != "completed" or not version:
-        return progress
-    from deeptutor.services.rag.pipelines.lightrag.storage import meta_is_native_published
+    """Return the progress record as stored.
 
-    if isinstance(version, str) and Path(version).name == version and version not in {".", ".."}:
-        if meta_is_native_published(kb_dir / version):
-            return progress
-    return {
-        **progress,
-        "stage": "processing_documents",
-        "message": "Finalizing index publication",
-        "message_key": "Finalizing index publication",
-        "message_params": {},
-        "progress_percent": 99,
-        "index_changed": False,
-    }
+    A native LightRAG publication used to be hidden until it was verified; that
+    engine is gone, so every completed record is already final.
+    """
+    return progress
 
 
 class ProgressTracker:

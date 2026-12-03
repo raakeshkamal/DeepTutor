@@ -24,10 +24,7 @@ from deeptutor.services.session.thread_attribution import (
     BACKFILL_ATTEMPTED_KEY,
     parent_message_role,
 )
-from deeptutor.services.session.workspace_preferences import (
-    WORKSPACE_MODE_MASTERY,
-    WORKSPACE_MODE_READING,
-)
+from deeptutor.services.session.workspace_preferences import WORKSPACE_MODE_MASTERY
 from deeptutor.services.workspace.activity import workspace_writer
 
 from .._turn_runtime_shared import (
@@ -38,12 +35,7 @@ from .._turn_runtime_shared import (
     _mastery_path_id,
     _note_generation,
     _partner_group_references,
-    _reading_material_id,
-    _reading_material_revision,
-    _reading_references,
-    _reading_workspace_id,
     _resolve_side_chat_context,
-    _timed_media_id,
     _TurnExecution,
     _workspace_mode,
 )
@@ -84,10 +76,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "mastery_session_mode": "masterySessionMode",
     "mastery_answer": "masteryAnswer",
     "mastery_skip": "masterySkip",
-    "reading_material_id": "readingMaterialId",
-    "reading_material_revision": "readingMaterialRevision",
-    "reading_workspace_id": "readingWorkspaceId",
-    "timed_media_id": "timedMediaId",
     "consult_partner_id": "consultPartnerId",
     "partner_discussion_group_id": "partnerDiscussionGroupId",
     "answer_by": "answerBy",
@@ -293,55 +281,6 @@ class TurnRequestPreparer:
                         inherited_chat_knowledge_bases
                     )
 
-        legacy_watching = (
-            payload.get("workspace_mode") == "immersive_watching"
-            or payload.get("capability") == "immersive_watching"
-            or payload.get("session_kind") == "immersive_watching"
-            or preferences.get("workspace_mode") == "immersive_watching"
-            or preferences.get("capability") == "immersive_watching"
-            or preferences.get("session_kind") == "immersive_watching"
-        )
-        if legacy_watching:
-            timed_media_id = _timed_media_id(
-                payload.get("timed_media_id") or preferences.get("timed_media_id")
-            )
-            if not timed_media_id:
-                raise RuntimeError("The legacy Watching video is unavailable.")
-            # mastery-only: dead deeptutor.video_learning.reading_migration branch removed
-            pass
-            preferences = {
-                **preferences,
-                "capability": "chat",
-                "workspace_mode": WORKSPACE_MODE_READING,
-                "session_kind": "immersive_reading",
-                "reading_workspace_id": migrated.reading_workspace_id,
-                "reading_material_id": migrated.reading_material_id,
-                "timed_media_id": timed_media_id,
-            }
-            legacy_viewport = (
-                payload.get("timed_media_viewport") or preferences.get("timed_media_viewport") or {}
-            )
-            preferences.pop("timed_media_viewport", None)
-            session["preferences"] = preferences
-            await self.store.update_session_preferences(str(session.get("id")), preferences)
-            payload = {
-                **payload,
-                "capability": "chat",
-                "workspace_mode": WORKSPACE_MODE_READING,
-                "reading_workspace_id": migrated.reading_workspace_id,
-                "reading_material_id": migrated.reading_material_id,
-                "timed_media_id": timed_media_id,
-            }
-            # TimedMedia remains a legacy cache pointer on the session, but
-            # execution is wholly Reading-owned from here onward.
-            if (
-                isinstance(legacy_viewport, dict)
-                and legacy_viewport.get("time_seconds") is not None
-            ):
-                payload["reading_viewport"] = {"time_seconds": legacy_viewport["time_seconds"]}
-            payload.pop("timed_media_id", None)
-            payload.pop("timed_media_viewport", None)
-
         requested_capability = str(payload.get("capability") or "chat")
         # Resolved before routing, and from the *requested* action: the
         # workspace is what decides whether this turn may be re-routed at all,
@@ -369,8 +308,6 @@ class TurnRequestPreparer:
         except PermissionError as exc:
             raise RuntimeError(str(exc)) from exc
 
-        payload.pop("timed_media_id", None)
-        payload.pop("timed_media_viewport", None)
         try:
             from deeptutor.runtime.request_contracts import validate_capability_config
 
@@ -393,38 +330,6 @@ class TurnRequestPreparer:
             ),
             "config": validated_public_config,
         }
-        reading_workspace_id = _reading_workspace_id(payload.get("reading_workspace_id"))
-        reading_material_id = _reading_material_id(payload.get("reading_material_id"))
-        reading_material_revision = _reading_material_revision(
-            payload.get("reading_material_revision")
-        )
-        reading_catalog = None
-        # mastery-only: dead deeptutor.reading branch removed
-        pass
-        # The workspace and saved session can still contain a material whose
-        # learner assignment has since been revoked. Authorize the resolved
-        # material, including a default chosen from the workspace, before
-        # attaching the session or admitting a replayed turn.
-        if reading_material_id:
-            from deeptutor.multi_user.learning_access import assert_learning_material
-
-            try:
-                assert_learning_material(reading_material_id)
-            except PermissionError as exc:
-                raise RuntimeError(str(exc)) from exc
-        if reading_catalog is not None:
-            reading_catalog.attach_session(
-                reading_workspace_id,
-                session["id"],
-                title=str(session.get("title") or "New reading conversation"),
-                active_material_id=reading_material_id or None,
-            )
-            payload = {
-                **payload,
-                "reading_workspace_id": reading_workspace_id,
-                "reading_material_id": reading_material_id,
-                "reading_material_revision": reading_material_revision,
-            }
         # A mastery path has a longer lifetime than any one conversation.
         # Persist the explicit association on the session, and restore it on
         # later turns whose frontend payload omits the field.
@@ -762,26 +667,6 @@ class TurnRequestPreparer:
             # opened and must survive every later turn that does not restate it.
             if mastery_session_mode:
                 preference_update["mastery_session_mode"] = mastery_session_mode
-        if workspace_mode == WORKSPACE_MODE_READING and reading_workspace_id:
-            preference_update.update(
-                {
-                    "session_kind": "immersive_reading",
-                    "reading_workspace_id": reading_workspace_id,
-                    "reading_material_id": reading_material_id,
-                }
-            )
-        elif (
-            workspace_mode_explicit
-            and not workspace_mode
-            and preferences.get("session_kind") == "immersive_reading"
-        ):
-            preference_update.update(
-                {
-                    "session_kind": "chat",
-                    "reading_workspace_id": "",
-                    "reading_material_id": "",
-                }
-            )
         lease = None
         if self.coordinator is not None:
             turn_id = f"turn_{int(time.time() * 1000)}_{uuid.uuid4().hex[:10]}"
@@ -1151,11 +1036,6 @@ class TurnRequestPreparer:
                 if overrides.get("book_references") is not None
                 else snapshot.get("bookReferences") or []
             ),
-            "reading_references": _reading_references(
-                overrides.get("reading_references")
-                if "reading_references" in overrides
-                else snapshot.get("readingReferences")
-            ),
             "mastery_path_id": mastery_path_id,
             # A regenerate must run as the same kind of conversation the turn
             # originally ran as, or it would be handed a different tool surface
@@ -1190,26 +1070,6 @@ class TurnRequestPreparer:
                 overrides.get("note_generation")
                 if "note_generation" in overrides
                 else snapshot.get("noteGeneration")
-            ),
-            "reading_material_id": _reading_material_id(
-                overrides.get("reading_material_id")
-                if "reading_material_id" in overrides
-                else snapshot.get("readingMaterialId")
-            ),
-            "reading_material_revision": _reading_material_revision(
-                overrides.get("reading_material_revision")
-                if "reading_material_revision" in overrides
-                else snapshot.get("readingMaterialRevision")
-            ),
-            "reading_workspace_id": _reading_workspace_id(
-                overrides.get("reading_workspace_id")
-                if "reading_workspace_id" in overrides
-                else snapshot.get("readingWorkspaceId") or preferences.get("reading_workspace_id")
-            ),
-            "timed_media_id": _timed_media_id(
-                overrides.get("timed_media_id")
-                if "timed_media_id" in overrides
-                else snapshot.get("timedMediaId")
             ),
             "config": config,
             **consultation_fields,

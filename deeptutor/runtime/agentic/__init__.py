@@ -26,7 +26,6 @@ __all__ = [
     "LABEL_UNKNOWN",
     "LLMClientConfig",
     "LabelProtocol",
-    "LabeledStepResult",
     "LoopHost",
     "LoopOutcome",
     "MAX_PARALLEL_TOOL_CALLS",
@@ -41,7 +40,6 @@ __all__ = [
     "execute_tool_call",
     "find_inline_labels",
     "run_agentic_loop",
-    "run_labeled_step",
     "strip_label_probe_prefix",
 ]
 
@@ -51,8 +49,6 @@ _EXPORT_MODULES = {
     "build_completion_kwargs": "client",
     "build_openai_client": "client",
     "can_use_native_tool_calling": "client",
-    "LabeledStepResult": "labeled_step",
-    "run_labeled_step": "labeled_step",
     "LABEL_PROBE_MAX_CHARS": "labels",
     "LABEL_UNKNOWN": "labels",
     "classify_label": "labels",
