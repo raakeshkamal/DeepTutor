@@ -313,26 +313,6 @@ describe("grouped mastery assessment", () => {
     expect(onSkip).toHaveBeenCalledExactlyOnceWith("group-1");
   });
 
-  it("keeps a failed source image from submitting the group", async () => {
-    const user = userEvent.setup();
-    const visualGroup = extractMasteryQuestion([event({ mastery_question: {
-      ...group, questions: [group.questions[0], { ...group.questions[1], visual: {
-        task: "identification", key_status: "verified", answer_cues: "none", sources: [
-          { image_url: "/api/knowledge-bases/k/visual-assets/i", url: "/api/knowledge-bases/k/files/book.pdf", source_path: "book.pdf", page: 1 },
-        ],
-      } }],
-    } })])!;
-    render(<MasteryQuestionCard question={visualGroup} grade={null} answered={false}
-      submittedAnswer="" onSubmit={() => true} />);
-    await user.click(screen.getByRole("button", { name: /Matching description/ }));
-    await user.type(screen.getByRole("textbox"), "Answer");
-    expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
-    fireEvent.error(screen.getByRole("img"));
-    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
-  });
-
-
-
   it("reopens an optimistically sent group for each real backend rejection event", async () => {
     const user = userEvent.setup();
     const onAnswer = vi.fn(() => true);

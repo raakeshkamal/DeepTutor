@@ -73,8 +73,20 @@ def path_id(tmp_path, monkeypatch):
                 continue
             elif item["answer"] == "XOR is exclusive or.":
                 result = "correct"
+            elif item.get("question_type") == "choice" and item.get("options"):
+                # Every answer now reaches the assessor. A choice card answers
+                # with a label, which may be typed inside other text, so resolve
+                # it exactly as the engine does and compare the label.
+                from deeptutor.learning.pending import resolve_choice_submission
+
+                label = resolve_choice_submission(item["answer"], item["options"])
+                result = "correct" if label == item.get("expected_answer") else "incorrect"
+            elif item["answer"].strip().casefold() == str(
+                item.get("expected_answer") or ""
+            ).strip().casefold():
+                result = "correct"
             else:
-                raise AssertionError(f"Add an explicit offline assessment case: {item!r}")
+                result = "incorrect"
             verdicts[item["question_id"]] = semantic_assessment.Verdict(
                 result=result, confidence=0.99, feedback="Checked the supplied explanation."
             )
@@ -2351,55 +2363,406 @@ async def test_an_empty_profile_call_is_refused_with_the_fields_it_wanted(path_i
 
 
 @pytest.mark.asyncio
-async def test_quiz_refuses_a_restatement_of_a_correctly_answered_question(path_id, monkeypatch):
-    """The tutor falls back on the one source-verifiable item; that fallback
-    must not re-pose a question the learner already answered correctly (issue
-    #2073). The refusal reaches the tutor as a failed, explanatory tool result.
+async def test_mastery_assess_grades_without_any_source_packet(path_id, monkeypatch):
+    """A missing source packet must not withhold a grade.
+
+    The assessor decides the correct answer from the question and its own
+    knowledge. No lesson packet, no knowledge-base hit, and no answer key is
+    required for the engine to save a verdict.
     """
-    from deeptutor.learning import lesson_evidence, source_support
-    from deeptutor.learning.source_support import SupportVerdict
+    from deeptutor.learning import semantic_assessment
 
-    await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
-    kp_id = status["next"]["knowledge_point_id"]
+    seen = []
 
+    async def judge(_config, items):
+        verdicts = {}
+        for item in items:
+            seen.append(item)
+            verdicts[item["question_id"]] = semantic_assessment.Verdict(
+                result="incorrect",
+                confidence=0.95,
+                feedback="That is not how noise is added.",
+                reference_answer="Noise is added on a fixed schedule.",
+            )
+        return verdicts
+
+    await MasteryBuildTool().execute(
+        _mastery_path_id=path_id,
+        _mastery_session_mode="outline",
+        path_name="Diffusion",
+        modules=[
+            {
+                "name": "Forward process",
+                "objective": "Explain how noise is added",
+                "knowledge_points": [{"name": "Noise schedule", "type": "concept"}],
+            }
+        ],
+    )
+    kp_id = f"{path_id}_m0_kp0"
     store = LearningStore()
     progress = store.load(path_id)
-    progress.lesson_evidence[kp_id] = {
-        "sources": [{"ref": {}, "text": "alpha is the first letter"}]
-    }
-    store.save(progress)
-    monkeypatch.setattr(lesson_evidence, "validate_evidence", lambda *args, **kwargs: None)
+    # No lesson packet at all, and no attachment that could supply one.
+    assert not progress.lesson_evidence.get(kp_id)
 
-    async def support(*args, **kwargs):
-        return SupportVerdict(
-            accepted=True,
-            probability=0.9,
-            reason="The source supports the question.",
+    result = await MasteryAssessTool().execute(
+        _mastery_path_id=path_id,
+        _mastery_session_mode="study",
+        knowledge_point_id=kp_id,
+        _learner_message="It just happens somehow, I think.",
+        _assessment_judge=judge,
+    )
+
+    assert result.success, result.content
+    payload = json.loads(result.content)
+    assert seen, "the assessor must be asked to grade"
+    assert payload["passed"] is False
+    assert payload["result"] == "incorrect"
+    graded = [
+        item
+        for item in LearningStore().load(path_id).learning_evidence
+        if item.knowledge_point_id == kp_id and item.assessment_type == "qualitative"
+    ]
+    assert graded, "a wrong answer must still be saved as a grade"
+
+
+@pytest.mark.asyncio
+async def test_status_ignores_a_pending_quiz_posed_on_a_sibling_branch(
+    path_id, session_store
+):
+    await _build_basic(path_id)
+    session = await session_store.create_session(title="Branched mastery")
+    session_id = session["id"]
+    root = await session_store.add_message(session_id, "user", "Start the path")
+    branch_user = await session_store.add_message(
+        session_id, "user", "Ask me about setup", parent_message_id=root
+    )
+    turn = await session_store.create_turn(session_id, "mastery_path")
+    initial = json.loads(
+        (
+            await MasteryStatusTool().execute(
+                _mastery_path_id=path_id,
+                _session_id=session_id,
+                _turn_id=turn["id"],
+                _learner_message_id=branch_user,
+            )
+        ).content
+    )
+    kp_id = initial["next"]["knowledge_point_id"]
+    quiz_result = await MasteryQuizTool().execute(
+        _mastery_path_id=path_id,
+        _session_id=session_id,
+        _turn_id=turn["id"],
+        _learner_message_id=branch_user,
+        questions=[
+            {
+                "knowledge_point_id": kp_id,
+                "question": "Which command checks dtc?",
+                "expected_answer": "command -v dtc",
+                "question_type": "short",
+            },
+            {
+                "knowledge_point_id": kp_id,
+                "question": "Which environment activates west?",
+                "expected_answer": "the Zephyr virtual environment",
+                "question_type": "short",
+            },
+        ],
+    )
+    quiz = tool_payload(quiz_result)
+    assistant = await session_store.add_message(
+        session_id, "assistant", "Answer both", parent_message_id=branch_user
+    )
+    await session_store.link_turn_message(turn["id"], assistant)
+    answer_user = await session_store.add_message(
+        session_id, "user", "My answers", parent_message_id=assistant
+    )
+
+    on_branch = json.loads(
+        (
+            await MasteryStatusTool().execute(
+                _mastery_path_id=path_id,
+                _session_id=session_id,
+                _turn_id=turn["id"],
+                _learner_message_id=branch_user,
+            )
+        ).content
+    )
+    assert on_branch["next"]["action"] == "answer_pending"
+    assert on_branch["next"]["pending_question"]["question_id"] == quiz["question_id"]
+    assert on_branch["pending_interaction"]["question_id"] == quiz["question_id"]
+    assert len(on_branch["pending_interaction"]["remaining_question_ids"]) == 2
+
+    from deeptutor.learning.service import LearningService
+
+    stored = LearningService().store.get_interaction(path_id, quiz["question_id"])
+    assert stored is not None
+    child_ids = [child.question_id for child in stored.question.questions]
+
+    def clear_anchor(tx):
+        interaction = tx.get_interaction(quiz["question_id"])
+        interaction.question = interaction.question.model_copy(
+            update={"branch_leaf_message_id": None}
         )
+        interaction.turn_id = "turn-after-the-card"
+        for child in interaction.question.questions:
+            child.assistance_context = {"turn_id": turn["id"]}
+        tx.put_interaction(interaction)
 
-    monkeypatch.setattr(source_support, "judge_source_support", support)
-    first = tool_payload(
+    # Cards posed before the anchor existed fall back to the posting turn's
+    # assistant message, so they are still filtered by branch.
+    LearningService().store.mutate(path_id, clear_anchor)
+
+    def grade_one_child(tx):
+        interaction = tx.get_interaction(quiz["question_id"])
+        interaction.result = {
+            "results": [
+                {"question_id": child_ids[0], "final": True},
+                {"question_id": child_ids[1], "final": False},
+            ]
+        }
+        interaction.status = InteractionStatus.ANSWERED
+        tx.put_interaction(interaction)
+
+    LearningService().store.mutate(path_id, grade_one_child)
+    partially_graded = json.loads(
+        (
+            await MasteryStatusTool().execute(
+                _mastery_path_id=path_id,
+                _session_id=session_id,
+                _turn_id=turn["id"],
+                _learner_message_id=answer_user,
+            )
+        ).content
+    )
+    assert partially_graded["pending_interaction"]["remaining_question_ids"] == [
+        child_ids[1]
+    ]
+
+    sibling_user = await session_store.add_message(
+        session_id, "user", "Try another branch", parent_message_id=root
+    )
+    sibling = json.loads(
+        (
+            await MasteryStatusTool().execute(
+                _mastery_path_id=path_id,
+                _session_id=session_id,
+                _turn_id=turn["id"],
+                _learner_message_id=sibling_user,
+            )
+        ).content
+    )
+    assert sibling["next"]["action"] != "answer_pending"
+    assert "pending_interaction" not in sibling
+    assert sibling["next"].get("pending_question") is None
+
+    # A sibling branch may pose its own card even while another branch's card
+    # is still open; the shared path keeps both interactions unfinished.
+    fresh_quiz = await MasteryQuizTool().execute(
+        _mastery_path_id=path_id,
+        _session_id=session_id,
+        _turn_id=turn["id"],
+        _learner_message_id=sibling_user,
+        knowledge_point_id=kp_id,
+        question="Which command checks dtc?",
+        expected_answer="command -v dtc",
+        question_type="short",
+    )
+    assert fresh_quiz.success, fresh_quiz.content
+    fresh = json.loads(
+        (
+            await MasteryStatusTool().execute(
+                _mastery_path_id=path_id,
+                _session_id=session_id,
+                _turn_id=turn["id"],
+                _learner_message_id=sibling_user,
+            )
+        ).content
+    )
+    assert fresh["next"]["action"] == "answer_pending"
+    assert fresh["next"]["pending_question"]["question_id"] == tool_payload(fresh_quiz)["question_id"]
+
+
+def test_assess_continuity_uses_evidence_for_this_objective_only():
+    from types import SimpleNamespace
+
+    from deeptutor.capabilities.mastery.tools import _prior_objective_explanations
+    from deeptutor.learning.models import LearningEvidence
+
+    progress = SimpleNamespace(
+        learning_evidence=[
+            LearningEvidence(
+                evidence_id="e3",
+                knowledge_point_id="kp2",
+                assessment_type="qualitative",
+                result="partial",
+                learner_answer="alright bro continue",
+            ),
+            LearningEvidence(
+                evidence_id="e1",
+                knowledge_point_id="kp1",
+                assessment_type="qualitative",
+                result="partial",
+                learner_answer="I would use --pristine when the build directory is stale.",
+            ),
+            LearningEvidence(
+                evidence_id="e2",
+                knowledge_point_id="kp1",
+                assessment_type="quiz",
+                result="correct",
+                learner_answer="1. C",
+            ),
+        ]
+    )
+
+    bundle = _prior_objective_explanations(
+        progress, "kp1", "I would delete build when the cache is corrupt."
+    )
+
+    assert "I would use --pristine" in bundle
+    assert "I would delete build" in bundle
+    assert "1. C" not in bundle
+    assert "alright bro continue" not in bundle
+
+
+def test_a_first_answer_is_sent_alone():
+    from types import SimpleNamespace
+
+    from deeptutor.capabilities.mastery.tools import _prior_objective_explanations
+
+    current = "I would use --pristine for a clean rebuild."
+
+    assert _prior_objective_explanations(
+        SimpleNamespace(learning_evidence=[]), "kp1", current
+    ) == current
+
+
+@pytest.mark.asyncio
+async def test_objective_tools_refuse_the_path_id_as_a_knowledge_point(
+    path_id, monkeypatch
+):
+    from deeptutor.capabilities.mastery.tools import (
+        MasteryDeferObjectiveTool,
+        MasteryPrepareLessonTool,
+    )
+
+    await _build_basic(path_id)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
+    )
+    valid_id = initial["next"]["knowledge_point_id"]
+
+    async def unexpected_prepare(*_args, **_kwargs):
+        raise AssertionError("prepare_lesson must not run for a path id")
+
+    monkeypatch.setattr(
+        "deeptutor.capabilities.mastery.pydantic_runtime.lesson_agent.prepare_lesson",
+        unexpected_prepare,
+    )
+
+    cases = [
+        (
+            MasteryPrepareLessonTool(),
+            {"knowledge_point_id": path_id},
+        ),
+        (
+            MasteryAssessTool(),
+            {"knowledge_point_id": path_id, "_learner_message": "an explanation"},
+        ),
+        (
+            MasteryQuizTool(),
+            {
+                "knowledge_point_id": path_id,
+                "question": "Which command?",
+                "expected_answer": "command -v dtc",
+                "question_type": "short",
+            },
+        ),
+        (
+            MasteryDeferObjectiveTool(),
+            {"knowledge_point_id": path_id},
+        ),
+    ]
+
+    for tool, arguments in cases:
+        result = await tool.execute(_mastery_path_id=path_id, **arguments)
+        assert result.success is False, tool.name
+        assert "Retryable error" in result.content, tool.name
+        assert valid_id in result.content, tool.name
+        assert "No action was taken" in result.content, tool.name
+
+
+@pytest.mark.asyncio
+async def test_code_choice_without_code_task_is_retryable(path_id):
+    await _build_basic(path_id)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
+    )
+    kp_id = initial["next"]["knowledge_point_id"]
+
+    result = await MasteryQuizTool().execute(
+        _mastery_path_id=path_id,
+        knowledge_point_id=kp_id,
+        question="What is wrong in this program?\n\n```c\nint main(void) { return 0; }\n```",
+        expected_answer="A",
+        question_type="choice",
+        options=[
+            {"label": "A", "body": "It never returns an error code."},
+            {"label": "B", "body": "It cannot compile."},
+        ],
+    )
+
+    assert result.success is False
+    assert result.content.startswith("Retryable error:")
+    assert "code_task is required" in result.content
+
+
+@pytest.mark.asyncio
+async def test_an_edited_reply_reopens_a_graded_question_for_regrading(path_id):
+    from deeptutor.learning.service import LearningService
+
+    await _build_basic(path_id)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
+    )
+    kp_id = initial["next"]["knowledge_point_id"]
+    quiz = tool_payload(
         (
             await MasteryQuizTool().execute(
                 _mastery_path_id=path_id,
                 knowledge_point_id=kp_id,
-                question="Name this.",
-                expected_answer="alpha",
+                question="How does a plant make its food?",
+                expected_answer="photosynthesis",
+                question_type="short",
             )
         )
     )
-    await MasteryGradeTool().execute(
-        _mastery_path_id=path_id, question_id=first["question_id"], answer="alpha"
-    )
-    assert store.load(path_id).quiz_attempts[0].is_correct is True
-
-    refused = await MasteryQuizTool().execute(
+    graded = await MasteryGradeTool().execute(
         _mastery_path_id=path_id,
-        knowledge_point_id=kp_id,
-        question="Name this.",
-        expected_answer="alpha",
+        question_id=quiz["question_id"],
+        _learner_message="fermentation",
     )
-    assert refused.success is False
-    assert "already answered correctly" in refused.content
-    assert store.load(path_id).pending_question is None
+    assert json.loads(graded.content)["is_correct"] is False
+
+    LearningService().record_question_answer(
+        path_id,
+        "photosynthesis",
+        interaction_id=quiz["question_id"],
+    )
+
+    reopened = LearningStore().get_interaction(path_id, quiz["question_id"])
+    assert reopened is not None
+    assert reopened.status == InteractionStatus.ANSWERED
+    assert reopened.result == {}
+    assert reopened.user_answer == "photosynthesis"
+    assert LearningStore().load(path_id).pending_question.question_id == quiz["question_id"]
+
+    regraded = await MasteryGradeTool().execute(
+        _mastery_path_id=path_id,
+        question_id=quiz["question_id"],
+        _learner_message="photosynthesis",
+    )
+    assert json.loads(regraded.content)["is_correct"] is True
+    row = LearningStore().get_interaction(path_id, quiz["question_id"])
+    assert row is not None
+    assert row.status == InteractionStatus.GRADED
+    assert row.result["is_correct"] is True

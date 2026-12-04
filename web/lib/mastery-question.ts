@@ -18,6 +18,7 @@
  * it in the prose below.
  */
 
+import type { MasteryCardAnswer } from "@/contracts/generated/turn-protocol";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import { toolResultPayload } from "@/lib/tool-event";
 
@@ -49,6 +50,82 @@ export interface MasteryQuestion {
   /** A single durable interaction may own several independently graded items. */
   questions?: MasteryQuestion[];
   visual?: { task: string; answerCues: string; keyStatus: string; hintsUsed: number; pixelsInspected?: boolean; sources: { imageUrl: string; url: string; sourcePath: string; page: number | null }[] };
+}
+
+/**
+ * Rebuild a grouped card answer from the text the learner actually edited.
+ *
+ * A message edit changes the visible message only. The hidden ``masteryAnswer``
+ * that starts the turn still carries the old child answers, so the grader sees
+ * the old text. Splitting both copies on the same numbered headings lets the
+ * edit path send just the child answers whose text changed. The backend merges
+ * those into the committed answer set and regrades only the unfinished child.
+ */
+export function reviseMasteryAnswerForEdit(
+  answer: MasteryCardAnswer,
+  editedText: string,
+  revisableQuestionIds?: ReadonlySet<string>,
+): MasteryCardAnswer | null {
+  const storedAnswers = asRecord(answer.answers);
+  if (!storedAnswers) {
+    const next = editedText.trim();
+    if (!answer.question_id || !next || next === answer.text.trim()) return null;
+    return { question_id: answer.question_id, text: editedText };
+  }
+  const questionIds = Object.keys(storedAnswers);
+  if (questionIds.length < 2) return null;
+  const previous = numberedAnswerParts(answer.text);
+  const edited = numberedAnswerParts(editedText);
+  if (
+    !previous ||
+    !edited ||
+    previous.length !== questionIds.length ||
+    edited.length !== questionIds.length
+  ) {
+    return null;
+  }
+  const answers: Record<string, string> = {};
+  for (let index = 0; index < questionIds.length; index += 1) {
+    const questionId = questionIds[index];
+    if (!questionId) return null;
+    if (revisableQuestionIds && !revisableQuestionIds.has(questionId)) continue;
+    const previousPart = previous[index];
+    const editedPart = edited[index];
+    if (!previousPart || !editedPart) return null;
+    if (editedPart !== previousPart) {
+      answers[questionId] = editedPart;
+    }
+  }
+  if (!Object.keys(answers).length) return null;
+  return { ...answer, text: editedText, answers };
+}
+
+function numberedAnswerParts(value: string): string[] | null {
+  const matches = [...value.matchAll(/^[ \t]*(\d{1,2})\.[ \t]+/gm)];
+  if (matches.length < 2) return null;
+  const parts: string[] = [];
+  for (let index = 0; index < matches.length; index += 1) {
+    const marker = matches[index];
+    if (!marker || Number(marker[1]) !== parts.length + 1) continue;
+    const nextExpected = parts.length + 2;
+    let nextIndex = -1;
+    for (let next = index + 1; next < matches.length; next += 1) {
+      if (Number(matches[next]?.[1]) === nextExpected) {
+        nextIndex = next;
+        break;
+      }
+    }
+    const start = (marker.index ?? 0) + marker[0].length;
+    const end = nextIndex >= 0
+      ? (matches[nextIndex]?.index ?? value.length)
+      : value.length;
+    const part = value.slice(start, end).trim();
+    if (!part) return null;
+    parts.push(part);
+    if (nextIndex < 0) break;
+    index = nextIndex - 1;
+  }
+  return parts.length >= 2 ? parts : null;
 }
 
 export interface MasteryGradeResult {

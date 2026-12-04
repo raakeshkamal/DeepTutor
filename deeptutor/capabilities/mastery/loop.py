@@ -172,9 +172,6 @@ class MasteryLoopCapability:
                 state["quiz_graded"] = True
             updated["_mastery_path_id"] = path_id
             updated["_attached_kb_names"] = list(context.knowledge_bases)
-            updated["_inspected_image_hashes"] = list(
-                context.extension("source_visual_evidence").get("image_hashes", [])
-            )
             # Raw, not normalised: "this conversation never recorded a mode"
             # has to survive down to the tools, or every pre-modes conversation
             # (and every CLI / SDK turn, which pass none) would be enforced as
@@ -182,6 +179,7 @@ class MasteryLoopCapability:
             updated["_mastery_session_mode"] = context.metadata.get("mastery_session_mode")
             updated["_session_id"] = str(context.session_id or "").strip()
             updated["_turn_id"] = str(context.metadata.get("turn_id") or "").strip()
+            updated["_learner_message_id"] = context.metadata.get("mastery_learner_message_id")
             if tool_name == "mastery_profile":
                 updated["_learner_message"] = context.user_message or ""
                 selection = int(state.get("profile_selection", 0)) + 1
@@ -241,7 +239,6 @@ class MasteryLoopCapability:
                 updated["_learner_message"] = context.metadata.get(
                     "mastery_learner_message", context.user_message or ""
                 )
-                updated["_learner_message_id"] = context.metadata.get("mastery_learner_message_id")
 
                 def assessment_recorded(receipt):
                     if context.metadata.get("mastery_path_id") == path_id:
@@ -653,6 +650,10 @@ def _assessment_reply(language: str, receipt: dict[str, Any]) -> str:
     parts = [f"**{labels[receipt['result']]}**", str(receipt["feedback"]).strip()]
     if receipt["mastered"]:
         parts.append(labels["complete" if receipt["next"]["action"] == "complete" else "next"])
+    elif receipt["result"] == "partial":
+        # A partial is not "say it again": one focused question about the
+        # missing decision rule is actionable, a full re-explanation is not.
+        parts.append(labels.get("partial_retry") or labels["retry"])
     elif receipt["result"] != "correct":
         parts.append(labels["retry"])
     return "\n\n".join(part for part in parts if part)

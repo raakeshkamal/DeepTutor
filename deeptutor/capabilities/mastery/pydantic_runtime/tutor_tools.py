@@ -8,7 +8,6 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from pydantic_ai import CancellationToken, RunContext
-from pydantic_ai.messages import ImageUrl, ModelRequest, UserPromptPart
 from pydantic_ai.tools import ToolDefinition, ToolReturn
 from pydantic_ai.toolsets import AbstractToolset, ToolsetTool
 from pydantic_core import SchemaValidator, core_schema
@@ -49,7 +48,6 @@ class MasteryTools(AbstractToolset[None]):
         self.finished = False
         self.assessment_attempted = False
         self.calls = 0
-        self.image_count = 0
         self.tool_names: set[str] = set()
         self.sources: list[dict[str, Any]] = []
 
@@ -102,21 +100,6 @@ class MasteryTools(AbstractToolset[None]):
         if name == "rag" and args.get("kb_name") not in self.context.knowledge_bases:
             return "That knowledge base was not attached to this turn."
 
-        if name == "mastery_quiz":
-            # The provider has already responded to these parts. Merely
-            # preparing an image for a later request is not inspection.
-            visual_parts = [
-                {"type": "image_url", "image_url": {"url": content.url}}
-                for message in ctx.messages
-                if isinstance(message, ModelRequest)
-                for part in message.parts
-                if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
-                for content in part.content
-                if isinstance(content, ImageUrl)
-            ]
-            self.context.extension("source_visual_evidence")["image_hashes"] = image_content_hashes(
-                [{"content": visual_parts}]
-            )
         if name in {"mastery_grade", "mastery_assess"}:
             if self.assessment_attempted or self.context.metadata.get("mastery_card_grade"):
                 return "No new grade was saved. This turn already has an assessment outcome."
@@ -181,18 +164,9 @@ class MasteryTools(AbstractToolset[None]):
             if final is not None or outcome.terminate:
                 await self._finish(ctx, final or "")
 
-        # Private PDF pages are model-only. Public events were already projected
-        # by the dispatcher; never stream the raw PydanticAI tool return.
-        images = []
-        for message in outcome.model_messages:
-            for part in message.get("content", []):
-                if not isinstance(part, dict) or part.get("type") != "image_url":
-                    continue
-                url = part.get("image_url", {}).get("url", "")
-                if url.startswith("data:image/") and self.image_count < 2:
-                    images.append(ImageUrl(url=url))
-                    self.image_count += 1
-        return ToolReturn(result, content=images) if images else result
+        # Public events were already projected by the dispatcher; never stream
+        # the raw PydanticAI tool return.
+        return result
 
     async def _finish(self, ctx: RunContext[None], response: str = "") -> None:
         self.finished = True

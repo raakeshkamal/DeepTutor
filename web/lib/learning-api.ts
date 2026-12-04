@@ -23,7 +23,6 @@ export interface LearningKnowledgePoint {
   id: string;
   name: string;
   type: string;
-  required_visual_tasks?: string[];
 }
 
 export interface LearningModule {
@@ -270,7 +269,6 @@ export interface LearningEvidence {
   response_time: number | null;
   session_id: string;
   turn_id: string;
-  visual_context?: { task?: string; sources?: { image_url: string; url: string; source_path: string }[]; hints_used?: number };
 }
 
 export interface ObjectiveErrorRecord {
@@ -292,8 +290,6 @@ export interface ObjectiveReport {
   mastered: boolean;
   assessed_mastered: boolean;
   explained?: { summary: string; timestamp: number };
-  required_visual_tasks?: string[];
-  demonstrated_visual_tasks?: string[];
   mastery_source: "system" | "learner" | "";
   override_note: string;
   mastery: number;

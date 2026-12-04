@@ -297,7 +297,21 @@ class RAGTool(_PromptHintsMixin, BaseTool):
         return definition
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        result = await self._retrieve(**kwargs)
+        # A tool boundary never raises for user-level input. An unknown or
+        # unassigned knowledge base must come back as a failed result, or the
+        # caller gets an exception where it expected a result and the whole
+        # turn dies — which is what `retries=0` turns into a hard failure.
+        from deeptutor.core.errors import AccessError
+
+        try:
+            result = await self._retrieve(**kwargs)
+        except AccessError as exc:
+            return ToolResult(
+                content=f"Knowledge base unavailable: {exc.detail}",
+                success=False,
+            )
+        except ValueError as exc:
+            return ToolResult(content=str(exc), success=False)
         if kwargs.get("_mastery_source_context"):
             result.public_result = {"content": "Source evidence inspected privately."}
             presentation = kwargs.get("presentation") or "inspect"

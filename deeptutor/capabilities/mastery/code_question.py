@@ -13,6 +13,24 @@ from .choice_format import _PROGRAM
 CODE_TASKS = ("select_program", "predict_output", "debug_code")
 _NON_SOURCE = {"text", "txt", "plaintext", "plain", "mermaid", "math", "latex", "csv", "tsv"}
 
+# Languages whose fenced block is a program to choose, evaluate or debug. A
+# denylist of prose languages was inverted here by mistake: every shell, config
+# and markup tag counted as source, so a plain "which command prints the west
+# version?" card demanded a purpose it does not have. Shells, build config and
+# data formats are deliberately absent, because a command is a choice, not a
+# candidate program.
+_PROGRAM_LANGUAGES = frozenset(
+    {
+        "rust", "rs", "python", "py", "python3", "c", "h", "cpp", "c++", "cc",
+        "cxx", "hpp", "hxx", "java", "kotlin", "kt", "kts", "go", "golang",
+        "javascript", "js", "mjs", "cjs", "jsx", "typescript", "ts", "tsx",
+        "csharp", "cs", "ruby", "rb", "php", "swift", "scala", "haskell", "hs",
+        "lua", "perl", "pl", "dart", "elixir", "ex", "erlang", "clojure", "clj",
+        "ocaml", "ml", "fsharp", "fs", "zig", "nim", "asm", "s", "glsl",
+        "hlsl", "wgsl", "solidity", "sol", "objc", "objective-c", "vb",
+    }
+)
+
 # Match Rust lexical units, keeping literals and compound operators intact.
 # Unknown or malformed literals use exact comparison instead of guessing.
 _RUST_TOKEN = re.compile(
@@ -78,6 +96,18 @@ def _code_blocks(markdown: str) -> list[tuple[str, str]]:
     return blocks
 
 
+def _is_program_block(language: str, code: str) -> bool:
+    """True when a fenced block is a program, not a command or a config snippet.
+
+    A declaration marker wins regardless of the tag, so an unlabelled ``fn main``
+    still counts. Otherwise only a language that carries programs counts, which
+    keeps shell, console, YAML, CMake and Markdown blocks out of the rule.
+    """
+    if _PROGRAM.search(code):
+        return True
+    return language in _PROGRAM_LANGUAGES
+
+
 def validate_code_question(
     question: str, options: list[dict[str, str]], code_task: str | None
 ) -> None:
@@ -97,11 +127,12 @@ def validate_code_question(
     candidates = [(option["label"], _code_blocks(option["body"])) for option in options]
     if not purpose:
         if options and any(
-            language not in _NON_SOURCE
-            for language, _ in stem_blocks + [block for _, blocks in candidates for block in blocks]
+            _is_program_block(language, code)
+            for language, code in stem_blocks
+            + [block for _, blocks in candidates for block in blocks]
         ):
             raise ValueError(
-                "mastery_quiz.code_task is required for code choice questions. Use "
+                "mastery_quiz.code_task is required when a choice card shows a program. Use "
                 "select_program to choose a candidate program, predict_output to evaluate "
                 "a supplied program, or debug_code to inspect faulty code. "
                 "Retry mastery_quiz with the matching purpose; keep the choices unchanged."

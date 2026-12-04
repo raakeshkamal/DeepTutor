@@ -583,3 +583,69 @@ Migration verification on the Mac: `uv sync --frozen`, `uv pip check`, six
 ready modules, thirteen registered tools, 131 references with zero missing,
 and 638 passed tests. The live stack was stopped for pytest.
 
+
+## Round 4 — LiteLLM as an in-process library, one YAML
+
+This round supersedes every proxy reference above: the rows at lines 175-176,
+the note at line 306, and the reachability statements at lines 451, 501 and 549
+describe a standalone gateway on `127.0.0.1:4000` that no longer exists.
+
+**What changed.** `scripts/litellm/` is deleted. There is no proxy process, no
+port 4000, no `config.yaml`, no `inference_yaml.py`, no `proxy_hooks.py` and no
+`manage.py`. LiteLLM is a declared dependency of the application and its
+`Router` is built inside the API process from `deeptutor/inference.yaml` alone.
+
+**One YAML.** `deeptutor/inference.yaml` is schema version 2. The `router` block
+holds `deployments`, passed to `litellm.Router(model_list=...)` unchanged, and
+`settings`, passed as keyword arguments unchanged. An unknown settings key is a
+load error, never a silent default. Every alias must name a deployment and every
+deployment must name an alias, so the two can never drift apart again.
+
+**The transport.** `deeptutor/services/llm/inference_router.py` exposes the
+router through an OpenAI-compatible ASGI surface mounted on an in-memory
+`httpx` transport. Callers keep speaking chat-completions, so PydanticAI's
+streaming, tool calling, structured output and effort handling are unchanged.
+Only the transport moved. `GatewaySettings` now carries no address and no
+credential file; `litellm/proxy.key` is no longer read.
+
+**The fallback is optional and declarative.** `router.settings.fallbacks` is a
+plain list, and the shipped contract currently declares none. Every role serves
+only the model it names. `tests/runtime/test_inference_router.py` covers both
+shapes.
+
+**Two chat models, one YAML.** `dt-main` runs `tencent/hy4` through OpenRouter
+and serves tutor and lesson. `dt-fast` runs
+`deepseek/deepseek-v4.1-flash-1017` through OpenRouter and serves assessor,
+card_writer and context_compactor. `dt-embeddings` is the one embedding profile.
+Group 1 runs `thinking: high`, because `tencent/hy4` declares only `high`,
+`low` and `none` on OpenRouter. Group 2 runs `thinking: max` on `dt-fast`, which
+declares `max`. Group 3 runs off. Those efforts are declared under `roles` in
+the YAML, and `AgentFactory` reads them through `ResolvedRole.thinking`. No
+effort value lives in Python. The old Go endpoint, its secondary credential, and
+its session placeholder headers are gone.
+
+**Credentials.** The `secrets` block names each environment variable and its
+runtime sources, in priority order. The loader copies the value into the process
+environment before `${NAME}` expansion, so a key never enters the repository and
+no module names a vendor to find one. The removed `source_support.py` used a `decision.api_key_env` field for this; that block is gone with the guard.
+
+**Removed vendor knowledge from the inference path.** `openrouter_flash_model`
+became `flash_model`. The `provider_name == "openrouter"` comparisons in
+`deeptutor/services/llm/reasoning_params.py` became a membership test against
+`provider_thinking.reasoning_object_providers`, which is data. The session
+identity header now reaches only deployments that declare the placeholder in
+their own `extra_headers`, replacing the proxy's per-route header filtering.
+
+**Fallback removed.** The deleted `GoFallbackRouter` refused a fallback on
+request-side statuses (400, 401, 403, 404, 405, 409, 413, 422). LiteLLM 1.112.0
+exposes no fallback method to override, and the shipped contract now declares
+no fallback at all. A request-side error therefore fails on its named model
+with no second attempt.
+
+**Version.** LiteLLM is pinned `>=1.112.0,<2.0.0` and installed at 1.112.0. The
+`uv tool` install at 1.101.0 is no longer used and must not be reintroduced.
+The decision-model guard was removed, so nothing calls `litellm.asystemone`
+any more; the pin stays for the router.
+
+**Verification.** `uv lock` resolved 181 packages. The full suite passes with the
+API stopped. Contract, router and factory tests were rewritten for the new shape.

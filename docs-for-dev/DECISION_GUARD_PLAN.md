@@ -1,11 +1,17 @@
 # Replace the quiz source guard with a decision model
 
-Status: superseded. The five-level `score` rubric plus the `min_confidence`
+Status: removed. The guard described here (a decision-model check that the
+source pages state the fact the quiz answer key claims) was deleted along with
+`deeptutor/learning/source_support.py`, the `decision` block in
+`deeptutor/inference.yaml`, and the page-image chain that fed it. Grading is now
+fully assessor-owned: every saved answer goes to the assessor agent, which
+decides the correct answer itself and grades the learner against it. Source
+material is context, never a gate. The plan below is kept as history.
+
+Earlier status: superseded. The five-level `score` rubric plus the `min_confidence`
 gate shipped and then refused answers whose score had already passed: a five
-level rubric spreads probability, so the top level rarely clears 0.5. It is
-replaced by one `noul` question with a single `accept_probability`. See
-`docs-for-dev/LLM_INTERFACE_CONTRACT.md` and `deeptutor/learning/source_support.py`.
-The plan below is kept as history.
+level rubric spreads probability, so the top level rarely clears 0.5. It was
+replaced by one `noul` question with a single `accept_probability`.
 
 Original status: plan only. No code changed.
 

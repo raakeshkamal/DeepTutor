@@ -14,7 +14,8 @@
   "services": [],
   "requirements": [
     "anthropic>=0.30.0",
-    "dashscope>=1.14.0"
+    "dashscope>=1.14.0",
+    "litellm>=1.112.0,<2.0.0"
   ],
   "executables": []
 }

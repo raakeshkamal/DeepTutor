@@ -81,14 +81,6 @@ describe("MasteryQuestionCard", () => {
     expect(onSubmit).toHaveBeenCalledWith({ text: "A", answers: [{ questionId: "q-free", text: "A" }] });
   });
 
-  it("shows original evidence and assisted meaning without exposing a reference key", () => {
-    render(<MasteryQuestionCard question={question({ visual: { task: "identification", answerCues: "visible", keyStatus: "unverified", hintsUsed: 1, sources: [{ imageUrl: "/api/knowledge-bases/kb/visual-assets/known", url: "/api/knowledge-bases/kb/files/book.pdf#page=4", sourcePath: "book.pdf", page: 4 }] } })} grade={null} answered={false} submittedAnswer="" onSubmit={() => true} />);
-    expect(screen.getByRole("img", { name: "Original source evidence" })).toHaveAttribute("src", "/api/knowledge-bases/kb/visual-assets/known");
-    expect(screen.getByText("Guided visual practice — this does not demonstrate independent mastery.")).toBeInTheDocument();
-    expect(screen.getByText("The reference key is uncertain. This practice will remain ungraded.")).toBeInTheDocument();
-    fireEvent.error(screen.getByRole("img"));
-    expect(screen.getByRole("alert")).toHaveTextContent("The source image is unavailable");
-  });
   it("enables submit from a free-text-only question", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn(() => true);

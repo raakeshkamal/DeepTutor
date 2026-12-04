@@ -31,7 +31,6 @@ _FIELDS = {
         "map",
         "learner_profile",
         "learning_stages",
-        "visual_requirements",
         "sources",
     ),
     "mastery_build": ("map",),

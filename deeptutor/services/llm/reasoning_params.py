@@ -158,13 +158,16 @@ def build_openai_compatible_reasoning_kwargs(
     """
     provider_name = _spec_name(spec, binding)
     model_name = model or ""
+    # Declared in inference.yaml: providers that take a neutral `reasoning`
+    # object instead of a top-level `reasoning_effort`.
+    neutral_reasoning = provider_name in _TABLES.reasoning_object_providers
     if provider_name == "minimax":
         minimax = minimax_reasoning_kwargs(model_name, (reasoning_effort or "").strip().lower())
         if minimax is not None:
             return minimax
     if (
-        provider_name == "openrouter"
-        and model_name.lower() == _TABLES.openrouter_flash_model
+        neutral_reasoning
+        and model_name.lower() == _TABLES.flash_model
         and reasoning_effort in _THINKING_OFF_EFFORTS
     ):
         return {}
@@ -216,7 +219,7 @@ def build_openai_compatible_reasoning_kwargs(
     # explicit off request and exclude any reasoning trace from the response;
     # this is important for models whose gateway response otherwise uses the
     # ``reasoning`` field alongside ``content``.
-    if provider_name == "openrouter" and semantic_effort == "none":
+    if neutral_reasoning and semantic_effort == "none":
         kwargs["extra_body"] = {
             "reasoning": {"effort": "none", "exclude": True},
         }
@@ -225,15 +228,13 @@ def build_openai_compatible_reasoning_kwargs(
             thinking_style
             and (semantic_effort in _THINKING_OFF_EFFORTS or thinking_style == "enable_thinking")
         )
-        if not suppress_top_level and not (
-            provider_name == "openrouter" and semantic_effort == "none"
-        ):
+        if not suppress_top_level and not (neutral_reasoning and semantic_effort == "none"):
             kwargs["reasoning_effort"] = resolved_effort
 
     if (
         thinking_style
         and resolved_effort is not None
-        and not (provider_name == "openrouter" and semantic_effort == "none")
+        and not (neutral_reasoning and semantic_effort == "none")
     ):
         thinking_enabled = semantic_effort not in _THINKING_OFF_EFFORTS
         extra = _THINKING_STYLE_MAP.get(thinking_style, lambda _enabled: None)(thinking_enabled)

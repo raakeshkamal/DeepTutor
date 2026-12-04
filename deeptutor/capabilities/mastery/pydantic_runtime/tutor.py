@@ -50,7 +50,10 @@ call rag again for the same objective in this turn. Do not search for a better p
 Use mastery_quiz for assessed questions; it ends the turn after posting the card.
 Write any lead-in before calling it. Never expose an answer key for an open question.
 Keep grading and recorded mastery in the tools. Never claim a grade was saved without a receipt.
-If a step fails, report the result and stop that step without asking for an automatic repeat.
+If a step fails, report the result and stop that step when it is not retryable.
+When a tool result starts with "Retryable error:", correct only the named arguments
+and retry that same tool once in this turn. Do not repeat an unchanged call, and do
+not retry after a card was posted or a grade was saved.
 Ask about learner preferences only when the current request needs clarification.
 Use ordinary text for the final reply. Do not call finish_mastery_turn yourself.
 """

@@ -2,7 +2,7 @@
 
 Application code names a *role* (``tutor``, ``assessor``, ``card_writer``,
 ``lesson``) and never names a model, a thinking effort, a provider capability,
-a timeout, or a gateway header. Every one of those decisions lives in
+a timeout, or a credential. Every one of those decisions lives in
 ``inference.yaml``.
 
 The module gives you four things:
@@ -15,8 +15,13 @@ The module gives you four things:
 * ``ContractError`` for a bad or unsupported configuration. It fails at load
   time, never mid-turn.
 
+The ``router`` block is handed to ``litellm.Router`` unchanged. This module
+never interprets it, so adding a provider or a deployment is a YAML edit.
+
 Environment variables are expanded with ``${NAME}``. A missing variable is a
-configuration error. Secrets stay in the environment, never in the YAML file.
+configuration error. Secrets stay out of the YAML file: the ``secrets`` block
+names each environment variable and where its value comes from at runtime, and
+the loader copies that value into the process environment before expanding.
 
 CLI::
 
@@ -40,9 +45,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CONTRACT_FILENAME = "inference.yaml"
 CONTRACT_PATH_ENV = "DEEPTUTOR_INFERENCE_CONFIG"
-SUPPORTED_SCHEMA_VERSION = 1
+SUPPORTED_SCHEMA_VERSION = 2
+HOME_ENV = "DEEPTUTOR_HOME"
 
 _ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_INDEXED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\[([^\]]+)\]$")
 # Canonical order for effort rounding. A declared level outside this list
 # still resolves exactly; only unknown requests need a direction.
 _EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
@@ -58,21 +65,55 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class GatewaySpec(_Strict):
-    base_url: str
-    api_key_file: str
-    chat_completions_path: str = "/chat/completions"
-    session_header: str
-    session_placeholder: str
-    referer_header: str
-    referer_value: str
-    title_header: str
-    title_value: str
+class SessionSpec(_Strict):
+    """The one identity header the router forwards upstream per conversation."""
+
+    header: str
+    placeholder: str
 
 
-class PortSpec(_Strict):
-    path: str
-    streaming: bool = False
+class SecretSource(_Strict):
+    """One place a credential may come from. The first that yields wins."""
+
+    env: str | None = None
+    # Relative to ``DEEPTUTOR_HOME`` unless absolute or ``~``-prefixed.
+    file: str | None = None
+    # Dotted JSON path. ``list[name]`` selects the element whose ``id`` is name.
+    path: str | None = None
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> SecretSource:
+        if self.env and (self.file or self.path):
+            raise ValueError("A secret source names either `env` or `file`+`path`, not both.")
+        if bool(self.file) != bool(self.path):
+            raise ValueError("A `file` secret source also needs a `path`.")
+        if not (self.env or self.file):
+            raise ValueError("A secret source needs `env` or `file`+`path`.")
+        return self
+
+
+class SecretSpec(_Strict):
+    """One environment variable the contract reads, and its runtime sources."""
+
+    env: str
+    sources: tuple[SecretSource, ...] = ()
+
+
+class DeploymentSpec(_Strict):
+    """One ``model_list`` entry, passed to ``litellm.Router`` unchanged."""
+
+    model_name: str
+    litellm_params: dict[str, Any] = Field(default_factory=dict)
+    model_info: dict[str, Any] = Field(default_factory=dict)
+
+
+class RouterSpec(_Strict):
+    """What the in-process router may serve and how it behaves."""
+
+    deployments: tuple[DeploymentSpec, ...] = ()
+    # Handed to ``litellm.Router(**settings)``. Keeping the fallbacks here
+    # means the fallback exists only while YAML declares it.
+    settings: dict[str, Any] = Field(default_factory=dict)
 
 
 class AliasSpec(_Strict):
@@ -99,14 +140,15 @@ class RequestSpec(_Strict):
     effort_fallback: Literal["reject", "down"] = "reject"
 
 
-class DecisionSpec(_Strict):
+class RerankSpec(_Strict):
+    """A hosted rerank endpoint used when a model name carries a vendor slash."""
+
     model: str
-    # One number decides: the probability that the source pages state the fact
-    # the quiz answer key claims. No rubric and no second confidence gate.
-    accept_probability: float = Field(default=0.65, gt=0, le=1)
+    base_url: str
+    # The environment variable the rerank call authenticates with. It is
+    # resolved through `secrets`, so code never names a provider.
+    api_key_env: str
     timeout_seconds: float = Field(default=20.0, gt=0)
-    settings_filename: str
-    max_source_pages: int = Field(default=6, ge=1)
 
 
 class ThinkingStyleSpec(_Strict):
@@ -121,7 +163,11 @@ class ProviderThinkingSpec(_Strict):
     default_inferred_effort: str = "high"
     minimax_models: tuple[str, ...] = ()
     minimax_base_model: str = ""
-    openrouter_flash_model: str = ""
+    # The model that must not receive an effort level while it is off.
+    flash_model: str = ""
+    # Providers that take a neutral reasoning object instead of a top-level
+    # reasoning_effort. Declared as data so no module names a vendor.
+    reasoning_object_providers: tuple[str, ...] = ()
     provider_styles: dict[str, str] = Field(default_factory=dict)
     provider_reasoning_patterns: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     default_off_patterns: dict[str, tuple[str, ...]] = Field(default_factory=dict)
@@ -131,57 +177,18 @@ class ProviderThinkingSpec(_Strict):
     disabled_by_default: tuple[tuple[str, str], ...] = ()
 
 
-class ProxySpec(_Strict):
-    go_model_names: tuple[str, ...] = ()
-    go_api_base_prefix: str = ""
-    request_side_status: tuple[int, ...] = ()
-    primary_model_group: str = ""
-    session_aliases: tuple[str, ...] = ()
-    session_header: str = ""
-    session_placeholder: str = ""
-    go_route_host: str = ""
-    openrouter_route_host: str = ""
-    go_model_id_prefixes: tuple[str, ...] = ()
-    openrouter_model_id_prefixes: tuple[str, ...] = ()
-    openrouter_provider_name: str = ""
-    user_agent: str = ""
-
-
-class CatalogSpec(_Strict):
-    chat_profile_name: str
-    chat_model_name: str
-    task_profile_name: str
-    task_model_name: str
-    task_model_route: str
-    chat_vision: bool = True
-    chat_context_window: int
-    chat_reasoning_effort: str
-    chat_alias: str
-    openrouter_alias: str
-    legacy_openrouter_model: str
-    litellm_connection_id: str
-    placeholder_session: str
-
-
-class EmbeddingSpec(_Strict):
-    model: str
-    dimension: int = Field(gt=0)
-    endpoint: str
-    alias: str
-
-
 class InferenceContract(_Strict):
     schema_version: int = Field(default=SUPPORTED_SCHEMA_VERSION, ge=1)
-    gateway: GatewaySpec
-    ports: dict[str, PortSpec] = Field(default_factory=dict)
+    session: SessionSpec
+    secrets: tuple[SecretSpec, ...] = ()
+    router: RouterSpec
     aliases: dict[str, AliasSpec]
     roles: dict[str, RoleSpec]
     request: RequestSpec = Field(default_factory=RequestSpec)
-    decision: DecisionSpec
+    # Optional: a deployment with no hosted reranker omits this block and only
+    # local cross-encoders remain usable.
+    rerank: RerankSpec | None = None
     provider_thinking: ProviderThinkingSpec = Field(default_factory=ProviderThinkingSpec)
-    proxy: ProxySpec = Field(default_factory=ProxySpec)
-    catalog: CatalogSpec
-    embedding: EmbeddingSpec
 
     @model_validator(mode="after")
     def _check_references(self) -> InferenceContract:
@@ -196,6 +203,54 @@ class InferenceContract(_Strict):
                     f"roles.{role_name}.alias names {role.alias!r}, "
                     "which is not declared in aliases."
                 )
+
+        served = [deployment.model_name for deployment in self.router.deployments]
+        duplicates = {name for name in served if served.count(name) > 1}
+        if duplicates:
+            raise ValueError(
+                f"router.deployments repeats model_name {sorted(duplicates)}; "
+                "declare one entry per deployment instead."
+            )
+        for alias in self.aliases:
+            if alias not in served:
+                raise ValueError(
+                    f"aliases.{alias} has no router.deployments entry with that model_name."
+                )
+        for name in served:
+            if name not in self.aliases:
+                raise ValueError(
+                    f"router.deployments declares {name!r}, which is not an alias. "
+                    "Declare its capabilities under aliases first."
+                )
+
+        fallbacks = self.router.settings.get("fallbacks")
+        if fallbacks is None:
+            fallbacks = []
+        if not isinstance(fallbacks, list):
+            raise ValueError("router.settings.fallbacks must be a list of single-key maps.")
+        for rule in fallbacks:
+            if not isinstance(rule, dict) or len(rule) != 1:
+                raise ValueError(
+                    "Each router.settings.fallbacks entry maps one model group to a list."
+                )
+            for source, targets in rule.items():
+                if source not in self.aliases:
+                    raise ValueError(f"router.settings.fallbacks names unknown group {source!r}.")
+                if not isinstance(targets, list):
+                    raise ValueError(f"Fallback targets for {source!r} must be a list.")
+                for target in targets:
+                    if target not in self.aliases:
+                        raise ValueError(
+                            f"router.settings.fallbacks sends {source!r} to {target!r}, "
+                            "which is not a declared alias."
+                        )
+
+        declared_secrets = {secret.env for secret in self.secrets}
+        if self.rerank is not None and self.rerank.api_key_env not in declared_secrets:
+            raise ValueError(
+                f"rerank.api_key_env names {self.rerank.api_key_env!r}, "
+                "which is not declared under secrets."
+            )
         return self
 
 
@@ -221,12 +276,7 @@ class InferencePort(Protocol):
     @property
     def contract(self) -> InferenceContract: ...
 
-    @property
-    def base_url(self) -> str: ...
-
     def resolve(self, role: str) -> ResolvedRole: ...
-
-    def endpoint(self, port: str = "chat") -> str: ...
 
     def supports(self, alias: str, capability: str) -> bool: ...
 
@@ -240,10 +290,6 @@ class ContractInferencePort:
     @property
     def contract(self) -> InferenceContract:
         return self._contract
-
-    @property
-    def base_url(self) -> str:
-        return self._contract.gateway.base_url
 
     def supports(self, alias: str, capability: str) -> bool:
         try:
@@ -291,12 +337,6 @@ class ContractInferencePort:
             raise ContractError(f"No declared effort at or below {requested!r} in {list(declared)}.")
         return max(lower, key=lambda level: _EFFORT_ORDER.index(level))
 
-    def endpoint(self, port: str = "chat") -> str:
-        spec = self._contract.ports.get(port)
-        if spec is None:
-            raise ContractError(f"Unknown port {port!r}; declare it in inference.yaml.")
-        return self._contract.gateway.base_url.rstrip("/") + spec.path
-
 
 def _expand(value: Any, path: str = "") -> Any:
     """Expand ${NAME} recursively. A missing variable is a loud failure."""
@@ -316,13 +356,80 @@ def _expand(value: Any, path: str = "") -> Any:
     return value
 
 
+def _runtime_file(name: str) -> Path:
+    """Resolve a secret source file: absolute, ``~``-prefixed, or runtime-home."""
+    candidate = Path(name).expanduser()
+    if candidate.is_absolute():
+        return candidate
+    home = os.environ.get(HOME_ENV, "").strip() or str(Path.home() / "deeptutor")
+    return Path(home).expanduser() / candidate
+
+
+def _walk(document: Any, path: str) -> str:
+    """Read one dotted JSON path. ``list[name]`` selects an element by its id."""
+    node = document
+    for step in path.split("."):
+        indexed = _INDEXED.match(step)
+        key = indexed.group(1) if indexed else step
+        if isinstance(node, dict):
+            node = node.get(key)
+        elif isinstance(node, list):
+            node = next(
+                (item for item in node if isinstance(item, dict) and item.get("id") == key),
+                None,
+            )
+        else:
+            return ""
+        if indexed:
+            wanted = indexed.group(2)
+            if not isinstance(node, list):
+                return ""
+            node = next(
+                (item for item in node if isinstance(item, dict) and item.get("id") == wanted),
+                None,
+            )
+        if node is None:
+            return ""
+    return str(node).strip() if isinstance(node, (str, int, float)) else ""
+
+
+def resolve_secrets(raw: Mapping[str, Any]) -> None:
+    """Copy each declared credential into the environment, in priority order.
+
+    Runs before ``${NAME}`` expansion, so a deployment can reference a
+    credential this function just primed. A credential with no available
+    source stays unset, and expansion then fails with the variable's name.
+    """
+    for entry in raw.get("secrets") or ():
+        if not isinstance(entry, dict):
+            continue
+        target = str(entry.get("env") or "").strip()
+        if not target:
+            continue
+        for source in entry.get("sources") or ():
+            if not isinstance(source, dict):
+                continue
+            value = ""
+            if source.get("env"):
+                value = os.environ.get(str(source["env"]), "").strip()
+            elif source.get("file") and source.get("path"):
+                try:
+                    text = _runtime_file(str(source["file"])).read_text(encoding="utf-8")
+                    value = _walk(json.loads(text), str(source["path"]))
+                except (OSError, ValueError):
+                    value = ""
+            if value:
+                os.environ[target] = value
+                break
+
+
 def contract_candidates() -> list[Path]:
     """Resolution order: explicit path, runtime home override, shipped default."""
     candidates: list[Path] = []
     explicit = os.environ.get(CONTRACT_PATH_ENV, "").strip()
     if explicit:
         candidates.append(Path(explicit).expanduser())
-    home = os.environ.get("DEEPTUTOR_HOME", "").strip()
+    home = os.environ.get(HOME_ENV, "").strip()
     if home:
         candidates.append(Path(home).expanduser() / "data" / "user" / "settings" / CONTRACT_FILENAME)
     # Beside this module, so ``pip install deeptutor`` ships the default too.
@@ -340,6 +447,7 @@ def _load_path(path: str, stamp: tuple[int, int]) -> InferenceContract:
         raise ContractError(f"Cannot read inference contract {file}: {exc}") from exc
     if not isinstance(raw, dict):
         raise ContractError(f"Inference contract {file} must be a YAML mapping.")
+    resolve_secrets(raw)
     try:
         return InferenceContract.model_validate(_expand(raw))
     except ValueError as exc:
@@ -348,6 +456,7 @@ def _load_path(path: str, stamp: tuple[int, int]) -> InferenceContract:
 
 def load_contract(path: str | Path | None = None) -> InferenceContract:
     """Load and validate the contract. Raises ``ContractError`` on any problem."""
+    explicit = path is not None or bool(os.environ.get(CONTRACT_PATH_ENV, "").strip())
     if path is not None:
         candidates = [Path(path)]
     else:
@@ -360,6 +469,10 @@ def load_contract(path: str | Path | None = None) -> InferenceContract:
             stat = candidate.stat()
             return _load_path(str(candidate.resolve()), (stat.st_mtime_ns, stat.st_size))
         except ContractError as exc:
+            # A contract the operator pointed at is never silently replaced by
+            # another file. Only the runtime-home override may fall through.
+            if explicit:
+                raise
             if not first_error:
                 first_error = str(exc)
     raise ContractError(
@@ -388,34 +501,13 @@ def _main(argv: Sequence[str]) -> int:
         print(f"inference contract: FAIL: {exc}", file=sys.stderr)
         return 1
     print(
-        f"inference contract: OK (version {contract.schema_version}, "
-        f"{len(contract.aliases)} aliases, {len(contract.roles)} roles, "
-        f"{len(contract.ports)} ports)"
+        "inference contract: OK "
+        f"(schema {contract.schema_version}, "
+        f"{len(contract.router.deployments)} deployments, "
+        f"{len(contract.aliases)} aliases, {len(contract.roles)} roles)"
     )
     return 0
 
 
-if __name__ == "__main__":  # pragma: no cover - small CLI surface
+if __name__ == "__main__":
     raise SystemExit(_main(sys.argv[1:]))
-
-
-__all__ = [
-    "AliasSpec",
-    "CatalogSpec",
-    "ContractError",
-    "ContractInferencePort",
-    "DecisionSpec",
-    "EmbeddingSpec",
-    "GatewaySpec",
-    "InferenceContract",
-    "InferencePort",
-    "PortSpec",
-    "ProviderThinkingSpec",
-    "ProxySpec",
-    "RequestSpec",
-    "ResolvedRole",
-    "RoleSpec",
-    "contract_json_schema",
-    "get_inference_port",
-    "load_contract",
-]

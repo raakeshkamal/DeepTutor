@@ -346,7 +346,7 @@ DEFAULT_LLAMAINDEX_SETTINGS: dict[str, Any] = {
     "top_k": 5,
     "vector_top_k_multiplier": 2,
     "bm25_top_k_multiplier": 2,
-    "reranker_model": "",
+    "reranker_model": "cohere/rerank-5-fast",
     "rerank_top_k": 50,
     "vector_index_type": LLAMAINDEX_FLAT_VECTOR_INDEX,
     "hnsw_m": 32,

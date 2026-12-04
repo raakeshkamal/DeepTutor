@@ -18,7 +18,7 @@ def test_compactor_role_is_non_reasoning_with_an_output_ceiling() -> None:
     role = get_inference_port().resolve("context_compactor")
 
     assert role.thinking is False
-    assert role.alias == "deeptutor-worker"
+    assert role.alias == "dt-fast"
     assert role.max_output_tokens == 8_192
     assert role.timeout_seconds >= role.first_event_timeout_seconds
 
@@ -93,7 +93,7 @@ def _tutor_window_config() -> SimpleNamespace:
         context_window=1_048_576,
         raw_context_window=1_048_576,
         max_tokens=None,
-        model_name="deeptutor-chat",
+        model_name="dt-main",
     )
 
 

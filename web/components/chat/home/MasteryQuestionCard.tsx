@@ -129,7 +129,6 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
   const { t } = useTranslation();
   const [picked, setPicked] = useState<string>(() => grade?.final === false ? grade.learnerAnswer : "");
   const [skipping, setSkipping] = useState(false);
-  const [sourceUnavailable, setSourceUnavailable] = useState(false);
   const [freeText, setFreeText] = useState(() => grade?.final === false ? grade.learnerAnswer : "");
   const [freeSelected, setFreeSelected] = useState(false);
   const acknowledgementKey = grade ? grade.receiptKey ?? JSON.stringify(grade) : undefined;
@@ -151,8 +150,8 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
 
   const onGroupChange = groupInput?.onChange;
   useEffect(() => {
-    onGroupChange?.(question.questionId, answer, !sourceUnavailable);
-  }, [onGroupChange, question.questionId, answer, sourceUnavailable]);
+    onGroupChange?.(question.questionId, answer, true);
+  }, [onGroupChange, question.questionId, answer]);
 
   const handleSkip = useCallback(() => {
     if (locked || !onSkip) return;
@@ -164,12 +163,12 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
   }, [locked, onSkip, question.questionId]);
 
   const handleSubmit = useCallback(() => {
-    if (locked || !answer || sourceUnavailable) return;
+    if (locked || !answer) return;
     void submit({
       text: answer,
       answers: [{ questionId: question.questionId, text: answer }],
     });
-  }, [answer, locked, sourceUnavailable, submit, question.questionId]);
+  }, [answer, locked, submit, question.questionId]);
 
   // Which answer to treat as the learner's, preferring what the graded record
   // committed over what this browser happens to remember.
@@ -221,17 +220,6 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
         className="mt-0.5 font-semibold leading-relaxed tracking-[-0.01em] text-[var(--foreground)]"
         allowHtml={false}
       />
-      {question.visual && <div className="mt-3 space-y-2 text-xs text-[var(--muted-foreground)]">
-        <p>{grade?.independent === false || question.visual.hintsUsed || question.visual.answerCues !== "none" ? t("Guided visual practice — this does not demonstrate independent mastery.") : t("Visual practice with the original source.")}</p>
-        {sourceUnavailable && <p role="alert">{t("The source image is unavailable. Open the source or ask your tutor to inspect its current version.")}</p>}
-        {question.visual.keyStatus !== "verified" && <p>{t("The reference key is uncertain. This practice will remain ungraded.")}</p>}
-        {question.visual.pixelsInspected === false && <p>{t("Current model input has no verified source pixels. Retrieve the image again with a vision-capable model before grading.")}</p>}
-        {question.visual.sources.map((source, index) => <figure key={`${source.imageUrl}-${index}`}>
-          {/* Authenticated source endpoints need the browser's own cookies. */}
-          <a href={source.imageUrl} target="_blank" rel="noreferrer"><img src={source.imageUrl} alt={t("Original source evidence")} onError={() => setSourceUnavailable(true)} className="max-h-80 max-w-full object-contain" /></a>
-          <figcaption><a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.sourcePath}{source.page ? ` · ${t("Page")} ${source.page}` : ""}</a></figcaption>
-        </figure>)}
-      </div>}
 
       {hasChoices ? (
         <div className="mt-2.5 flex flex-col gap-0.5">
@@ -346,7 +334,7 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={locked || !answer || sourceUnavailable}
+              disabled={locked || !answer}
               className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-[12px] font-medium text-[var(--primary-foreground)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t("Submit")}

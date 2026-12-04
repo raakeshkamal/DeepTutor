@@ -57,18 +57,25 @@ def test_lesson_role_has_a_wall_clock_only_budget() -> None:
 
 
 def test_lesson_role_thinks_like_the_tutor() -> None:
-    """Source selection needs reasoning; only the card writer skips it."""
+    """Source selection needs reasoning; only the memory compactor skips it."""
     from pydantic_ai.models.test import TestModel
 
     factory = AgentFactory()
-    for role in ("tutor", "assessor", "lesson"):
+    # Group 1 runs high on dt-main; group 2 runs max on dt-fast; group 3 is off.
+    expected = {
+        "tutor": "high",
+        "lesson": "high",
+        "assessor": "max",
+        "card_writer": "max",
+    }
+    for role, effort in expected.items():
         agent = factory.build(role, session_id="test", instructions="x", model=TestModel())
         # PydanticAI resolves the Thinking capability into model settings.
-        assert agent._cap_model_settings["thinking"] == "max", role
-    writer = factory.build(
-        "card_writer", session_id="test", instructions="x", model=TestModel()
+        assert agent._cap_model_settings["thinking"] == effort, role
+    compactor = factory.build(
+        "context_compactor", session_id="test", instructions="x", model=TestModel()
     )
-    assert writer._cap_model_settings["thinking"] is False
+    assert compactor._cap_model_settings["thinking"] is False
 
 
 @pytest.mark.asyncio

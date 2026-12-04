@@ -3,7 +3,7 @@
 
 Roots are the runtime entry points, every string declared in the six module
 manifests, every ``__main__`` module, and script-only files that are executed
-rather than imported (notably ``scripts/litellm/``). Imports are resolved
+rather than imported (notably ``scripts/reachability.py``). Imports are resolved
 statically (AST, including relative and from-dot forms) and string literals
 naming a module are resolved too, because an import-only model misses dynamic
 loading.
@@ -29,15 +29,15 @@ MANIFESTS = ROOT / "deeptutor/modules/manifests"
 MODULE_STRING = re.compile(r"\b((?:deeptutor|deeptutor_cli|deeptutor_web|scripts)(?:\.[A-Za-z_][A-Za-z0-9_]*)+)\b")
 MODULE_ATTR = re.compile(r"^([A-Za-z_][\w.]*):([A-Za-z_]\w*)$")
 
-# Executed as scripts, never imported. scripts/litellm is the pinned proxy
-# entry point and is a false positive in an import-only model.
+# Executed as scripts, never imported. These are false positives in an
+# import-only model.
 SCRIPT_ROOT_PREFIXES = (
-    "scripts/litellm/", "scripts/build_router_index.py", "scripts/export_frontend_contracts.py",
+    "scripts/build_router_index.py", "scripts/export_frontend_contracts.py",
     "scripts/check_references.py", "scripts/reachability.py", "scripts/web_reachability.py",
     "scripts/install_extras.py", "scripts/start_web.py", "scripts/start_tour.py",
 )
 PROTECTED_PREFIXES = (
-    "tests/", "deeptutor/learning/tests/", "scripts/litellm/tests/", "tests/fixtures/",
+    "tests/", "deeptutor/learning/tests/", "tests/fixtures/",
 )
 PROTECTED_NAMES = {
     "conftest.py", "tests/conftest.py", "tests/__init__.py",
@@ -46,7 +46,6 @@ PROTECTED_NAMES = {
     "tests/api/test_mastery_path_reviews.py", "tests/api/test_mastery_path_turn_cancellation.py",
     "tests/services/session/test_legacy_note_payload.py",
     "tests/modules/test_manifest_references.py",
-    "scripts/litellm/tests/test_http_proxy.py", "scripts/litellm/tests/test_policy.py",
 }
 APP_ROOTS = {
     "deeptutor/api/main.py", "deeptutor_cli/main.py", "deeptutor/app/facade.py",

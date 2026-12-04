@@ -232,6 +232,29 @@ def build_retriever(
     return index.as_retriever(similarity_top_k=top_k)
 
 
+def _rerank_if_configured(
+    query: str,
+    candidates: list[Any],
+    *,
+    top_k: int,
+    config: Any,
+) -> list[Any]:
+    """Apply the configured reranker, or cut the first-stage list.
+
+    Both retrieval paths share this so a scoped lookup and an unscoped one rank
+    the same way.
+    """
+    requested = max(1, int(top_k))
+    if not config.reranker_model:
+        return candidates[:requested]
+    return rerank_nodes(
+        query,
+        candidates,
+        top_k=requested,
+        model_name=config.reranker_model,
+    )
+
+
 def retrieve_nodes(
     index: Any,
     storage_dir: Path,
@@ -239,7 +262,7 @@ def retrieve_nodes(
     *,
     top_k: int = 5,
 ) -> list[Any]:
-    """Run first-stage retrieval and the optional cross-encoder reranker."""
+    """Run first-stage retrieval and the optional reranker."""
     config = retrieval_config_from_settings()
     candidate_top_k = config.rerank_candidate_top_k(top_k)
     retriever = build_retriever(
@@ -249,15 +272,7 @@ def retrieve_nodes(
         config=config,
     )
     candidates = retriever.retrieve(query)
-    if not config.reranker_model:
-        return candidates[: max(1, int(top_k))]
-
-    return rerank_nodes(
-        query,
-        candidates,
-        top_k=top_k,
-        model_name=config.reranker_model,
-    )
+    return _rerank_if_configured(query, candidates, top_k=top_k, config=config)
 
 
 def _scope_key(value: str) -> str:
@@ -363,7 +378,9 @@ def retrieve_scoped_nodes(
         return []
     nodes = list(index.docstore.docs.values())
     ids = {node.node_id for node in nodes}
-    count = min(top_k, len(nodes))
+    config = retrieval_config_from_settings()
+    # Fetch wider than the answer when a reranker will cut the list back down.
+    count = min(config.rerank_candidate_top_k(top_k), len(nodes))
     vector = index.as_retriever(similarity_top_k=count)
     bm25_cls = _import_bm25_retriever()
     if bm25_cls is not None:
@@ -380,7 +397,8 @@ def retrieve_scoped_nodes(
         )
     else:
         retriever = vector
-    return [hit for hit in retriever.retrieve(query) if hit.node.node_id in ids][:count]
+    hits = [hit for hit in retriever.retrieve(query) if hit.node.node_id in ids]
+    return _rerank_if_configured(query, hits, top_k=top_k, config=config)
 
 
 class _UnstemmedPageRetriever:

@@ -75,7 +75,9 @@ _ALLOWED_INTERACTION_TRANSITIONS: dict[InteractionStatus, frozenset[InteractionS
             InteractionStatus.ABANDONED,
         }
     ),
-    InteractionStatus.GRADED: frozenset({InteractionStatus.GRADED}),
+    InteractionStatus.GRADED: frozenset(
+        {InteractionStatus.GRADED, InteractionStatus.ANSWERED}
+    ),
     InteractionStatus.ABANDONED: frozenset({InteractionStatus.ABANDONED}),
 }
 
@@ -2238,6 +2240,22 @@ class LearningStore:
                 (path_id, *_ACTIVE_INTERACTION_STATES),
             ).fetchone()
         return LearningTransaction._interaction_from_row(row)
+
+    def list_active_interactions(self, path_id: str) -> list[MasteryInteraction]:
+        """Every unfinished interaction, newest first, for branch filtering."""
+        path_id = self._validate_id(path_id)
+        self._import_legacy_if_needed(path_id)
+        placeholders = ",".join("?" for _ in _ACTIVE_INTERACTION_STATES)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT * FROM mastery_interactions
+                WHERE path_id = ? AND status IN ({placeholders})
+                ORDER BY created_at DESC
+                """,  # nosec B608 - placeholders is a generated "?,?" list; every value is bound
+                (path_id, *_ACTIVE_INTERACTION_STATES),
+            ).fetchall()
+        return [LearningTransaction._interaction_from_row(row) for row in rows]
 
     def list_interactions(self, path_id: str, *, limit: int = 200) -> list[MasteryInteraction]:
         """Question/answer transactions for a path, most recent first.

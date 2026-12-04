@@ -19,6 +19,7 @@ from deeptutor.core.context import UnifiedContext
 from deeptutor.core.stream import StreamEventType
 from deeptutor.learning.storage import LearningStore
 from deeptutor.runtime.stream_bus import StreamBus
+from deeptutor.services.llm.inference_router import ROUTER_BASE_URL, ROUTER_LOCAL_KEY
 
 
 @pytest.fixture(autouse=True)
@@ -40,14 +41,18 @@ async def _events(bus):
     return [event async for event in bus.subscribe()]
 
 
-def test_gateway_defaults_do_not_expose_the_key(tmp_path, monkeypatch):
+def test_gateway_defaults_need_no_credential_file(tmp_path, monkeypatch):
+    # The router runs in this process, so there is no gateway address to reach
+    # and no key file to read. Nothing secret exists for this object to hold.
     monkeypatch.setenv("DEEPTUTOR_HOME", str(tmp_path))
-    (tmp_path / "litellm").mkdir()
-    (tmp_path / "litellm/proxy.key").write_text("private-fixture-key\n")
     gateway = GatewaySettings.from_runtime()
-    assert gateway.base_url == "http://127.0.0.1:4000/v1"
-    assert gateway.api_key == "private-fixture-key"
-    assert "private-fixture-key" not in repr(gateway)
+    assert gateway.base_url == ROUTER_BASE_URL
+    assert gateway.api_key == ROUTER_LOCAL_KEY
+    assert not (tmp_path / "litellm").exists()
+    # `api_key` is excluded from repr, so no credential-shaped value can reach
+    # a log line through this object.
+    assert "depth" not in repr(gateway)
+    assert "deeptutor-in-process" not in repr(gateway)
 
 
 @pytest.mark.asyncio
@@ -137,11 +142,14 @@ async def test_tutor_gateway_wire_format_with_no_network(monkeypatch):
 
     def reply(request: httpx.Request) -> httpx.Response:
         requests.append(request)
-        assert request.url == "http://127.0.0.1:4000/v1/chat/completions"
-        assert request.headers["x-opencode-session"].startswith("dt_")
+        # The router no longer listens on a port; the client targets the
+        # in-process endpoint, which this mock transport intercepts.
+        assert request.url == f"{ROUTER_BASE_URL}/chat/completions"
+        assert request.headers["x-dt-session"].startswith("dt_")
         body = json.loads(request.content)
-        assert body["model"] == "deeptutor-chat"
-        assert body["reasoning_effort"] == "max"
+        assert body["model"] == "dt-main"
+        # Group 1 asks dt-main for high.
+        assert body["reasoning_effort"] == "high"
         assert body["stream"] is True
         assert body["parallel_tool_calls"] is False
         chunks = [
@@ -151,7 +159,7 @@ async def test_tutor_gateway_wire_format_with_no_network(monkeypatch):
         ]
         text = "".join(
             "data: " + json.dumps({
-                "id": "fixture", "created": 0, "model": "deeptutor-chat",
+                "id": "fixture", "created": 0, "model": "dt-main",
                 "object": "chat.completion.chunk", "choices": [{"index": 0, **chunk}],
             }) + "\n\n"
             for chunk in chunks

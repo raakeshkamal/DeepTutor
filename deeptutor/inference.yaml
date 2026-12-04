@@ -1,75 +1,145 @@
 # DeepTutor inference contract.
 #
 # The application names a role. Everything about the model lives here.
-# No Python module names a model, an effort level, a provider capability,
+# No Python module names a model, an effort level, a provider, a capability,
 # a timeout, or a gateway header.
 #
-# A value may reference an environment variable with ${NAME}.
-# Missing variables fail at load time, so a bad deployment stops loudly.
-# Secrets stay out of this file. Only env var names belong here.
+# LiteLLM runs in this process as a library. The `router` block below is the
+# only description of what the router may serve: `deployments` is handed to
+# `litellm.Router` verbatim as `model_list`, and `settings` is handed to it
+# verbatim as keyword arguments. There is no second config file and no
+# standalone proxy process.
+#
+# A value may reference an environment variable with ${NAME}. Missing
+# variables fail at load time, so a bad deployment stops loudly. Secrets stay
+# out of this file. Only env var names belong here, and `secrets` says where
+# each one comes from at runtime.
 #
 # Resolution order for the file itself:
 #   1. ${DEEPTUTOR_INFERENCE_CONFIG} (explicit path)
 #   2. ${DEEPTUTOR_HOME}/data/user/settings/inference.yaml (runtime override)
 #   3. <deeptutor package>/inference.yaml (the shipped default below)
 
-schema_version: 1
+schema_version: 2
 
-# The single OpenAI-compatible endpoint the application may call.
-gateway:
-  base_url: http://127.0.0.1:4000/v1
-  api_key_file: litellm/proxy.key
-  chat_completions_path: /chat/completions
-  session_header: x-opencode-session
-  session_placeholder: __deeptutor_conversation__
-  referer_header: HTTP-Referer
-  referer_value: https://github.com/HKUDS/DeepTutor
-  title_header: X-OpenRouter-Title
-  title_value: DeepTutor
+# One identity header per conversation. A deployment opts in by declaring the
+# placeholder in its own extra_headers; none of the current routes need it.
+session:
+  header: x-dt-session
+  placeholder: __deeptutor_conversation__
 
-# Declared ports. The application sees these as one black box.
-ports:
-  chat:
-    path: /chat/completions
-    streaming: true
-  embeddings:
-    path: /embeddings
-    streaming: false
-  decision:
-    path: /decisions
-    streaming: false
+# Where each router credential comes from at runtime, in priority order.
+# Nothing here is ever written back to disk or included in a log line.
+# Both chat models and the embedding model use the same endpoint, so there is
+# exactly one credential to resolve.
+secrets:
+  - env: DEEPTUTOR_ROUTER_PRIMARY_KEY
+    sources:
+      - env: OPENROUTER_API_KEY
+      - file: data/user/settings/model_catalog.json
+        path: connections[conn-openrouter].api_key
+
+router:
+  # Passed to `litellm.Router(model_list=...)` without changes.
+  #
+  # Two names cover every LLM call. `dt-main` answers the deep-reasoning
+  # roles (tutor, lesson). `dt-fast` answers the judgment roles (assessor,
+  # card_writer) and the compression role (context_compactor).
+  deployments:
+    - model_name: dt-main
+      litellm_params:
+        # StepFun Step-5 through OpenRouter. Reasoning is mandatory on this
+        # model; group 1 asks for high. Reads text, image and video.
+        model: openai/stepfun/step-5
+        api_base: https://openrouter.ai/api/v1
+        api_key: ${DEEPTUTOR_ROUTER_PRIMARY_KEY}
+        allowed_openai_params: [reasoning_effort]
+        timeout: 600
+        max_retries: 0
+        extra_headers:
+          HTTP-Referer: https://github.com/HKUDS/DeepTutor
+          X-OpenRouter-Title: DeepTutor
+          # Pins this conversation to one provider so the prompt cache stays
+          # warm. The router substitutes the placeholder per request.
+          x-session-id: __deeptutor_conversation__
+      model_info:
+        id: dt-main-step5
+        mode: chat
+        max_tokens: 1048576
+        max_input_tokens: 1048576
+        max_output_tokens: 943718
+    - model_name: dt-fast
+      litellm_params:
+        # DeepSeek V4.1 Flash 1017 through OpenRouter. Bounded judgments and
+        # short compression. Also accepts reasoning_effort: max.
+        model: openai/deepseek/deepseek-v4.1-flash-1017
+        api_base: https://openrouter.ai/api/v1
+        api_key: ${DEEPTUTOR_ROUTER_PRIMARY_KEY}
+        allowed_openai_params: [reasoning_effort]
+        timeout: 600
+        max_retries: 0
+        extra_headers:
+          HTTP-Referer: https://github.com/HKUDS/DeepTutor
+          X-OpenRouter-Title: DeepTutor
+          # Pins this conversation to one provider so the prompt cache stays
+          # warm. The router substitutes the placeholder per request.
+          x-session-id: __deeptutor_conversation__
+      model_info:
+        id: dt-fast-deepseek
+        mode: chat
+        max_tokens: 1048576
+        max_input_tokens: 1048576
+        max_output_tokens: 393216
+    - model_name: dt-embeddings
+      litellm_params:
+        # The one knowledge-base embedding profile: Cohere Embed 5 Fast, 2048
+        # dimensions, through the same OpenAI-compatible endpoint.
+        model: openai/cohere/embed-5-fast
+        api_base: https://openrouter.ai/api/v1
+        api_key: ${DEEPTUTOR_ROUTER_PRIMARY_KEY}
+        timeout: 120
+        max_retries: 0
+        extra_headers:
+          HTTP-Referer: https://github.com/HKUDS/DeepTutor
+          X-OpenRouter-Title: DeepTutor
+      model_info:
+        id: dt-embeddings-cohere
+        mode: embedding
+
+    # Passed to `litellm.Router(**settings)` without changes.
+    # No `fallbacks` key: every role serves only the model it names.
+  settings:
+    num_retries: 0
+    timeout: 600
+    stream_timeout: 600
+    disable_cooldowns: true
+    # A parameter this endpoint cannot accept is our bug, not a provider
+    # fault, so it must not be retried down a different route.
+    fallback_on_unsupported_params: false
 
 # Capabilities are data that tests can assert, not assumptions in code.
+# Every alias names a deployment above; every deployment is named here.
 aliases:
-  deeptutor-chat:
+  dt-main:
     capabilities: [tools, vision, json_output, reasoning]
-    reasoning_effort_levels: [none, high, max]
+    # Exactly what stepfun/step-5 advertises on OpenRouter.
+    reasoning_effort_levels: [low, medium, high, xhigh, max]
+    context_window: 1048576
+    profile:
+      supports_thinking: true
+      openai_supports_reasoning: true
+      openai_chat_supports_max_reasoning_effort: true
+      openai_reasoning_efforts: [low, medium, high, xhigh, max]
+  dt-fast:
+    capabilities: [tools, vision, json_output, reasoning]
+    reasoning_effort_levels: [none, low, high, max]
     context_window: 1048576
     profile:
       supports_thinking: true
       openai_supports_reasoning: true
       openai_chat_supports_max_reasoning_effort: true
       openai_reasoning_efforts: [none, high, max]
-  deeptutor-worker:
-    capabilities: [tools, json_output]
-    reasoning_effort_levels: [none, high, max]
-    context_window: 1048576
-    profile:
-      supports_thinking: true
-      openai_supports_reasoning: true
-      openai_chat_supports_max_reasoning_effort: true
-      openai_reasoning_efforts: [none, high, max]
-  deeptutor-go:
-    capabilities: [tools, vision, reasoning]
-    reasoning_effort_levels: [none, high]
-    context_window: 1048576
-    profile: {}
-  deeptutor-openrouter:
-    capabilities: [tools, vision, json_output, reasoning]
-    reasoning_effort_levels: [none, high, max]
-    context_window: 1048576
-    profile: {}
-  deeptutor-embeddings:
+  dt-embeddings:
     capabilities: [embeddings]
     reasoning_effort_levels: []
     context_window: null
@@ -78,30 +148,30 @@ aliases:
 # A role is an application concept. It resolves to one alias and one policy.
 roles:
   tutor:
-    alias: deeptutor-chat
-    thinking: max
+    alias: dt-main
+    thinking: high
     timeout_seconds: 300.0
-    # A max-reasoning model on an image-heavy lesson prompt needs time before
+    # A high-reasoning model on an image-heavy lesson prompt needs time before
     # its first stream event. 20s was too tight and failed real turns.
     first_event_timeout_seconds: 90.0
   assessor:
-    alias: deeptutor-chat
+    alias: dt-fast
     thinking: max
     timeout_seconds: 180.0
     first_event_timeout_seconds: 20.0
   card_writer:
-    alias: deeptutor-worker
-    thinking: false
+    alias: dt-fast
+    thinking: max
     timeout_seconds: 180.0
     first_event_timeout_seconds: 20.0
   lesson:
-    alias: deeptutor-chat
-    thinking: max
+    alias: dt-main
+    thinking: high
     timeout_seconds: 180.0
-    # Source selection also runs a max-reasoning model over rendered pages.
+    # Source selection also runs a high-reasoning model over rendered pages.
     first_event_timeout_seconds: 90.0
   context_compactor:
-    alias: deeptutor-worker
+    alias: dt-fast
     thinking: false
     timeout_seconds: 300.0
     first_event_timeout_seconds: 60.0
@@ -113,15 +183,16 @@ request:
   retries: 0
   effort_fallback: reject
 
-decision:
-  model: openrouter/google/gemini-decision-1
-  # One number, one rule: the probability that the source pages state the fact
-  # the quiz answer key claims. Replaces a five-level rubric plus a separate
-  # confidence gate, which refused answers whose score had already passed.
-  accept_probability: 0.65
+# Hosted reranking connection. Settings picks the model name; this block holds
+# the endpoint, the credential and the timeout. A model name containing a
+# vendor slash ("cohere/rerank-5-fast") is sent here. A bare name loads a local
+# SentenceTransformers cross-encoder instead, and needs `sentence-transformers`.
+rerank:
+  model: cohere/rerank-5-fast
+  base_url: https://openrouter.ai/api/v1/rerank
+  # Resolved through `secrets` above; no key is written here.
+  api_key_env: DEEPTUTOR_ROUTER_PRIMARY_KEY
   timeout_seconds: 20.0
-  settings_filename: source_support.json
-  max_source_pages: 6
 
 # Provider-specific thinking tables. These used to be Python dict literals.
 # The translation functions stay in code; only the data lives here.
@@ -132,7 +203,11 @@ provider_thinking:
   default_inferred_effort: high
   minimax_models: [minimax-m3.1-flash, minimax-m3]
   minimax_base_model: minimax-m3
-  openrouter_flash_model: minimax/minimax-m3.1-flash:free
+  # The one model that must not receive an effort level while it is off.
+  flash_model: minimax/minimax-m3.1-flash:free
+  # Providers that take a neutral `reasoning` object instead of a top-level
+  # `reasoning_effort`. Declared here so no code names a vendor.
+  reasoning_object_providers: [openrouter]
   provider_styles:
     deepseek: thinking_type
     volcengine: thinking_type
@@ -155,39 +230,3 @@ provider_thinking:
       style: thinking_type
   disabled_by_default_models: []
   disabled_by_default: []
-
-proxy:
-  go_model_names: [hy4, openai/hy4]
-  go_api_base_prefix: https://opencode.ai/
-  request_side_status: [400, 401, 403, 404, 405, 409, 413, 422]
-  primary_model_group: deeptutor-chat
-  session_aliases: [deeptutor-chat, deeptutor-worker]
-  session_header: x-opencode-session
-  session_placeholder: __deeptutor_conversation__
-  go_route_host: opencode.ai
-  openrouter_route_host: openrouter.ai
-  go_model_id_prefixes: [deeptutor-go-]
-  openrouter_model_id_prefixes: [deeptutor-openrouter-, deeptutor-chat-muse]
-  openrouter_provider_name: openrouter
-  user_agent: DeepTutor/1.7.4 (LiteLLM gateway)
-
-catalog:
-  chat_profile_name: OpenRouter Muse Ember (via LiteLLM)
-  chat_model_name: Muse Ember (OpenRouter; Go on provider failure)
-  task_profile_name: OpenCode Go Hy4 (via LiteLLM)
-  task_model_name: Hy4 (Go)
-  task_model_route: deeptutor-go
-  chat_vision: true
-  chat_context_window: 1048576
-  chat_reasoning_effort: max
-  chat_alias: deeptutor-chat
-  openrouter_alias: deeptutor-openrouter
-  legacy_openrouter_model: meta/muse-ember
-  litellm_connection_id: conn-litellm
-  placeholder_session: __deeptutor_conversation__
-
-embedding:
-  model: cohere/embed-5-fast
-  dimension: 2048
-  endpoint: https://openrouter.ai/api/v1/embeddings
-  alias: deeptutor-embeddings

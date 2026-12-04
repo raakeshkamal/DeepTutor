@@ -86,6 +86,7 @@ import { reconcileTurnIds } from "@/lib/turn-reconcile";
 import { decideFailedTurnReplay, isFailedTurnVisible } from "@/lib/chat-resend";
 import { shouldAppendEventContent } from "@/lib/stream";
 import { hasPendingAskUserInMessages, pendingAskUserKeyInMessages } from "@/lib/ask-user-state";
+import { collectMasteryGrades, reviseMasteryAnswerForEdit } from "@/lib/mastery-question";
 import {
   dropUnvalidatedReasoningEffort,
   normalizeReasoningEffort,
@@ -161,7 +162,7 @@ export interface SendMessageOptions {
    *  came from a question card, so the backend can commit the answer to the
    *  engine before the tutor's first token instead of pairing a bare "C"
    *  with a question from scrollback. */
-  masteryAnswer?: { question_id: string; text: string } | null;
+  masteryAnswer?: { question_id: string; text: string; answers?: Record<string, string> | null } | null;
   /** Which mastery question this message drops. Set when the learner used the
    *  card's skip control, so the engine is clear of it before the tutor's
    *  first ``mastery_status`` — otherwise the next ``mastery_quiz`` simply
@@ -353,7 +354,7 @@ export interface MessageRequestSnapshot {
   readingReferences?: ReadingReferencePayload[];
   masteryPathId?: string;
   masterySessionMode?: string;
-  masteryAnswer?: { question_id: string; text: string };
+  masteryAnswer?: { question_id: string; text: string; answers?: Record<string, string> | null };
   masterySkip?: { question_id: string };
   timedMediaId?: string;
   persona?: string;
@@ -622,6 +623,20 @@ function withCurrentGenerationSettings(
     language: session.replyLanguageOverride ?? readStoredResponseLanguage(),
     replyLanguageOverride: session.replyLanguageOverride,
   };
+}
+
+function remainingMasteryChildIds(
+  questionId: string,
+  messages: MessageItem[],
+): ReadonlySet<string> | undefined {
+  const grade = collectMasteryGrades(messages).get(questionId);
+  if (!grade) return undefined;
+  return new Set(
+    grade.remainingQuestionIds ??
+      (grade.results ?? [])
+        .filter((result) => result.final === false)
+        .map((result) => result.questionId),
+  );
 }
 
 function draftFailedSubmissionKey(): string {
@@ -2065,11 +2080,27 @@ function hydrateRequestSnapshot(
     };
   }
   const masteryAnswer = asRecord(stored.masteryAnswer);
-  if (typeof masteryAnswer?.question_id === "string" &&
-      typeof masteryAnswer.text === "string") {
+  const masteryQuestionId =
+    typeof masteryAnswer?.question_id === "string"
+      ? masteryAnswer.question_id
+      : "";
+  const masteryAnswerText =
+    typeof masteryAnswer?.text === "string" ? masteryAnswer.text : "";
+  if (masteryAnswer && masteryQuestionId && masteryAnswerText) {
+    const answers = asRecord(masteryAnswer.answers);
+    const revisedAnswers = answers
+      ? (Object.fromEntries(
+          Object.entries(answers).filter(
+            ([, value]) => typeof value === "string",
+          ),
+        ) as Record<string, string>)
+      : undefined;
     snapshot.masteryAnswer = {
-      question_id: masteryAnswer.question_id,
-      text: masteryAnswer.text,
+      question_id: masteryQuestionId,
+      text: masteryAnswerText,
+      ...(revisedAnswers && Object.keys(revisedAnswers).length
+        ? { answers: revisedAnswers }
+        : {}),
     };
   }
   const masterySkip = asRecord(stored.masterySkip);
@@ -4109,6 +4140,14 @@ export function ChatStateAdapterProvider({
           delete snapshot.replacementRequest;
           delete snapshot.replacesSubmissionId;
         }
+        const revisedAnswer = snapshot.masteryAnswer
+          ? reviseMasteryAnswerForEdit(
+              snapshot.masteryAnswer,
+              trimmed,
+              remainingMasteryChildIds(snapshot.masteryAnswer.question_id, session.messages),
+            )
+          : null;
+        if (revisedAnswer) snapshot.masteryAnswer = revisedAnswer;
         return sendMessage(trimmed, undefined, undefined, undefined, undefined, {
           requestSnapshotOverride: snapshot,
           retrySubmissionId: sameEdit ? pending.submissionId : undefined,
@@ -4134,26 +4173,40 @@ export function ChatStateAdapterProvider({
       }
       if (!original || generation !== runtimeGeneration.current) return false;
       const parentId = original.parentMessageId ?? null;
+      const baseSnapshot = local?.requestSnapshot ?? original.requestSnapshot;
+      const requestSnapshot = baseSnapshot
+        ? withCurrentGenerationSettings(
+            {
+              ...baseSnapshot,
+              content: trimmed,
+              // An edit is a new turn under the current settings; it does
+              // not inherit the failed submission's replacement identity.
+              replacesSubmissionId: undefined,
+              replacementRequest: undefined,
+            },
+            session,
+          )
+        : undefined;
+      const revisedAnswer = requestSnapshot?.masteryAnswer
+        ? reviseMasteryAnswerForEdit(
+            requestSnapshot.masteryAnswer,
+            trimmed,
+            remainingMasteryChildIds(
+              requestSnapshot.masteryAnswer.question_id,
+              session.messages,
+            ),
+          )
+        : null;
+      if (requestSnapshot && revisedAnswer) {
+        requestSnapshot.masteryAnswer = revisedAnswer;
+      }
       return sendMessage(
         trimmed,
         original.attachments,
         undefined,
         undefined,
         undefined,
-        { parentMessageId: parentId,
-          requestSnapshotOverride: (local?.requestSnapshot ?? original.requestSnapshot)
-            ? withCurrentGenerationSettings(
-                {
-                  ...(local?.requestSnapshot ?? original.requestSnapshot)!,
-                  content: trimmed,
-                  // An edit is a new turn under the current settings; it does
-                  // not inherit the failed submission's replacement identity.
-                  replacesSubmissionId: undefined,
-                  replacementRequest: undefined,
-                },
-                session,
-              )
-            : undefined },
+        { parentMessageId: parentId, requestSnapshotOverride: requestSnapshot },
         undefined,
         undefined,
         undefined,

@@ -85,26 +85,9 @@ def is_assessed_mastered(progress: LearningProgress, kp: KnowledgePoint) -> bool
     * MEMORY / PROCEDURE: recency-weighted accuracy ≥ the type's threshold.
     * CONCEPT / DESIGN: a recorded qualitative pass (``mastery_assess``).
     """
-    if not set(kp.required_visual_tasks).issubset(visual_achievements(progress, kp.id)):
-        return False
     if kp.type in QUALITATIVE_TYPES:
         return bool(progress.qualitative_mastery.get(kp.id, False))
     return progress.mastery_levels.get(kp.id, 0.0) >= gate_threshold(kp.type)
-
-
-def visual_achievements(progress: LearningProgress, kp_id: str) -> list[str]:
-    """Independent source-verified visual tasks, separate from generic text scores."""
-    return sorted(
-        {
-            event.visual_context["task"]
-            for event in progress.learning_evidence
-            if event.knowledge_point_id == kp_id
-            and event.result == "correct"
-            and event.visual_context.get("task")
-            and event.visual_context.get("key_status") == "verified"
-            and not event.hints_used
-        }
-    )
 
 
 def learning_stage(progress: LearningProgress, kp_id: str) -> str:
@@ -521,8 +504,6 @@ def objective_report(
         # The learner's own words, kept as the evidence behind a qualitative pass.
         "explanation": progress.feynman_explanations.get(kp_id, ""),
         "explained": progress.explained_objectives.get(kp_id),
-        "required_visual_tasks": kp.required_visual_tasks,
-        "demonstrated_visual_tasks": visual_achievements(progress, kp_id),
         "review": _review_report(progress, kp_id, state, due_at, now=moment),
         "errors": [
             {

@@ -90,9 +90,6 @@ class KnowledgePoint(BaseModel):
     # Selected non-goal sources that justify this objective. They are curriculum
     # provenance, not proof of factual correctness or retrieval permission.
     topic_source_ids: list[str] = Field(default_factory=list)
-    required_visual_tasks: list[
-        Literal["identification", "relationship", "table_graph", "comparison"]
-    ] = Field(default_factory=list)
 
 
 class LearningModule(BaseModel):
@@ -138,7 +135,6 @@ class QuizAttempt(BaseModel):
     voided: bool = False
     void_reason: str = ""
     independent: bool = True
-    visual_context: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _legacy_result(self):
@@ -197,7 +193,6 @@ class LearningEvidence(BaseModel):
     response_time: float | None = None
     session_id: str = ""
     turn_id: str = ""
-    visual_context: dict[str, Any] = Field(default_factory=dict)
 
 
 class RepetitionState(BaseModel):
@@ -401,18 +396,20 @@ class PendingQuestion(BaseModel):
     difficulty: str = ""
     # Server-side provenance snapshot; never projected onto an answer card.
     source_evidence: dict[str, Any] = Field(default_factory=dict)
-    # Server-owned exposure evidence, independent of visual-task metadata.
+    # Server-owned exposure evidence, independent of the answer key.
     # Never included in the learner's question/answer-key projection.
     assistance_used: bool = False
     # Native registration identity; later teaching must not contaminate an
     # unrelated question merely because it cites the same physical page.
     assistance_context: dict[str, str] = Field(default_factory=dict)
     created_at: float = Field(default_factory=time.time)
-    visual_context: dict[str, Any] = Field(default_factory=dict)
     accepted_answers: list[str] = Field(default_factory=list)
     # One active interaction can present multiple independent questions. The
     # parent owns lifecycle only; answer keys and credit remain on its leaves.
     questions: list[PendingQuestion] = Field(default_factory=list)
+    # The learner message whose branch posed this card. A sibling branch that
+    # does not descend from it must not see the card as its pending question.
+    branch_leaf_message_id: int | str | None = None
 
     @model_validator(mode="after")
     def _validate_group(self) -> PendingQuestion:
@@ -439,8 +436,8 @@ class PendingQuestion(BaseModel):
             for q in self.questions
         ):
             raise ValueError("Group leaves need independent, non-nested answer contracts")
-        if self.expected_answer or self.options or self.visual_context:
-            raise ValueError("A group parent cannot carry an answer key or visual task")
+        if self.expected_answer or self.options:
+            raise ValueError("A group parent cannot carry an answer key")
         return self
 
     @field_validator("options", mode="before")

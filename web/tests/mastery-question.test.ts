@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { StreamEvent } from '../features/chat/model/protocol'
-import { collectMasteryGrades, extractMasteryQuestion } from '../lib/mastery-question'
+import { collectMasteryGrades, extractMasteryQuestion, reviseMasteryAnswerForEdit } from '../lib/mastery-question'
 
 function toolResult(metadata: Record<string, unknown>): StreamEvent {
   return {
@@ -172,4 +172,106 @@ test('a ruling the runtime published reaches the card the same way', () => {
 
 test('an ungraded conversation yields no verdicts', () => {
   assert.equal(collectMasteryGrades([{ events: [POSED] }]).size, 0)
+})
+
+const GROUP_ORIGINAL = `1. command -v cmake ninja dtc gperf ccache
+cmake --version
+python3 --version
+dtc --version
+2. need to setup python virutal env
+and 
+cd ~/zephyrproject
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install west
+Activate the environment in every new terminal. Otherwise west might be missing or might run from another environment.
+3. export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
+export ZEPHYR_SDK_INSTALL_DIR=/absolute/path/to/zephyr-sdk`
+
+const GROUP_ANSWER = {
+  question_id: 'group-1',
+  text: GROUP_ORIGINAL,
+  answers: {
+    'part-dtc': 'command -v cmake ninja dtc gperf ccache\ncmake --version\npython3 --version\ndtc --version',
+    'part-python':
+      'need to setup python virutal env\nand \ncd ~/zephyrproject\npython3 -m venv .venv\nsource .venv/bin/activate\npython -m pip install west\nActivate the environment in every new terminal. Otherwise west might be missing or might run from another environment.',
+    'part-sdk':
+      'export ZEPHYR_TOOLCHAIN_VARIANT=zephyr\nexport ZEPHYR_SDK_INSTALL_DIR=/absolute/path/to/zephyr-sdk',
+  },
+}
+
+test('an edit sends only the changed child answer for regrading', () => {
+  const edited = GROUP_ORIGINAL.replace(
+    '1. command -v cmake ninja dtc gperf ccache\ncmake --version\npython3 --version\ndtc --version',
+    '1. command -v dtc\nand then\ndtc --version',
+  )
+
+  const revised = reviseMasteryAnswerForEdit(GROUP_ANSWER, edited)
+
+  assert.ok(revised)
+  assert.equal(revised.text, edited)
+  assert.deepEqual(revised.answers, {
+    'part-dtc': 'command -v dtc\nand then\ndtc --version',
+  })
+})
+
+test('two open children are both sent when both are open', () => {
+  const edited = GROUP_ORIGINAL.replace(
+    '1. command -v cmake ninja dtc gperf ccache\ncmake --version\npython3 --version\ndtc --version',
+    '1. command -v dtc\nand then\ndtc --version',
+  ).replace(
+    '/absolute/path/to/zephyr-sdk',
+    '/opt/zephyr-sdk-0.17.0',
+  )
+
+  const revised = reviseMasteryAnswerForEdit(
+    GROUP_ANSWER,
+    edited,
+    new Set(['part-dtc', 'part-sdk']),
+  )
+
+  assert.ok(revised)
+  assert.deepEqual(revised.answers, {
+    'part-dtc': 'command -v dtc\nand then\ndtc --version',
+    'part-sdk':
+      'export ZEPHYR_TOOLCHAIN_VARIANT=zephyr\nexport ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-0.17.0',
+  })
+})
+
+test('an edit cannot replace a child result that is already final', () => {
+  const edited = GROUP_ORIGINAL.replace(
+    '/absolute/path/to/zephyr-sdk',
+    '/opt/zephyr-sdk-0.17.0',
+  )
+
+  const revised = reviseMasteryAnswerForEdit(
+    GROUP_ANSWER,
+    edited,
+    new Set(['part-dtc']),
+  )
+
+  assert.equal(revised, null)
+})
+
+test('an edit that changes no child answer stays a plain text edit', () => {
+  assert.equal(reviseMasteryAnswerForEdit(GROUP_ANSWER, GROUP_ORIGINAL), null)
+})
+
+test('an edited answer without numbered parts falls back to plain text', () => {
+  assert.equal(
+    reviseMasteryAnswerForEdit(GROUP_ANSWER, 'command -v dtc'),
+    null,
+  )
+})
+
+test('an edit of a single open question sends the edited text for regrading', () => {
+  const revised = reviseMasteryAnswerForEdit(
+    { question_id: 'q1', text: 'the old answer' },
+    'the corrected answer',
+  )
+
+  assert.deepEqual(revised, {
+    question_id: 'q1',
+    text: 'the corrected answer',
+  })
 })

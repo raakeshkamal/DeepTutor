@@ -75,6 +75,9 @@ dependencies = [
     "dashscope>=1.14.0",
     "pydantic-ai-slim[openai]==2.77.0",
     "pydantic-ai-harness==0.77.0",
+    # The gateway runs in this process as a library, so the version is part of
+    # the application, not of a separately installed tool.
+    "litellm>=1.112.0,<2.0.0",
 ]
 
 [dependency-groups]

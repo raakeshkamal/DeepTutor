@@ -57,7 +57,7 @@ _LEARNER_PROFILE_FIELDS: tuple[str, ...] = (
 
 
 def _source_page_key(source: dict) -> tuple | None:
-    """Conservative physical-page identity, shared by native visual/lesson refs."""
+    """Conservative physical-page identity, shared by native lesson refs."""
     ref = source.get("source_ref") or source.get("ref") or source
     if not isinstance(ref, dict):
         return None
@@ -75,13 +75,9 @@ def _source_page_key(source: dict) -> tuple | None:
 
 def _question_source_pages(question: PendingQuestion) -> set[tuple]:
     sources = question.source_evidence.get("sources", [])
-    citations = question.source_evidence.get("assessment_contract", {}).get("citations", [])
-    if citations:
-        indices = {row.get("index") for row in citations}
-        sources = [row for index, row in enumerate(sources) if index in indices]
     return {
         key
-        for source in [*sources, *question.visual_context.get("sources", [])]
+        for source in sources
         if (key := _source_page_key(source)) is not None
     }
 
@@ -112,7 +108,7 @@ def _apply_source_assistance(progress: LearningProgress, question: PendingQuesti
 
 
 def _question_independent(question: PendingQuestion) -> bool:
-    return not (question.assistance_used or question.visual_context.get("hints_used"))
+    return not question.assistance_used
 
 
 def _objective_fingerprint(kp: KnowledgePoint) -> tuple[str, str]:
@@ -585,7 +581,6 @@ class LearningService:
         scheduler: SpacedRepetitionScheduler | None = None,
         session_id: str = "",
         turn_id: str = "",
-        visual_context: dict[str, Any] | None = None,
         assistance_used: bool = False,
         verdict: dict[str, Any] | None = None,
     ) -> bool:
@@ -617,8 +612,7 @@ class LearningService:
                 error_type=None
                 if is_correct or verdict and verdict["result"] == "partial"
                 else classify_error(user_answer),
-                independent=not assistance_used and not (visual_context or {}).get("hints_used"),
-                visual_context=visual_context or {},
+                independent=not assistance_used,
             ),
         )
         evidence = None
@@ -634,12 +628,7 @@ class LearningService:
                 turn_id=turn_id,
                 assessment_type="review" if already_scheduled else "quiz",
             )
-            evidence.visual_context = visual_context or {}
-            evidence.hints_used = max(
-                int((visual_context or {}).get("hints_used") or 0), int(assistance_used)
-            )
-            if evidence.hints_used and is_correct:
-                evidence.quality = min(evidence.quality or 1.0, 0.6)
+            evidence.hints_used = int(assistance_used)
             if verdict:
                 evidence.result = verdict["result"]
                 evidence.quality = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}[
@@ -822,6 +811,8 @@ class LearningService:
         resume_question_id: str = "",
         session_id: str = "",
         turn_id: str = "",
+        branch_leaf_message_id: int | str | None = None,
+        active_interaction_id: str | None = None,
     ) -> tuple[LearningProgress, MasteryInteraction, bool]:
         """Atomically register one outstanding question.
 
@@ -842,9 +833,21 @@ class LearningService:
                 "A new question contract cannot include resume_question_id"
             )
 
+        if pending is not None and branch_leaf_message_id is not None:
+            pending = pending.model_copy(
+                update={"branch_leaf_message_id": branch_leaf_message_id}
+            )
+
         def register(tx):
-            active = tx.active_interaction()
-            if active is None:
+            if active_interaction_id is None:
+                active = tx.active_interaction()
+            else:
+                active = (
+                    tx.get_interaction(active_interaction_id)
+                    if active_interaction_id
+                    else None
+                )
+            if active is None and active_interaction_id is None:
                 active = self._interaction_from_legacy_pending(
                     tx.progress, session_id=session_id, turn_id=turn_id
                 )
@@ -901,9 +904,6 @@ class LearningService:
                             raise MasteryInteractionError(
                                 "The pending objective changed; refresh mastery_status"
                             )
-                        from deeptutor.learning.semantic_assessment import validate_question
-
-                        validate_question(self._store, tx.progress, question)
                 except LessonUnavailable as exc:
                     raise MasteryInteractionError(str(exc)) from exc
                 return active, False
@@ -950,23 +950,10 @@ class LearningService:
                     raise MasteryInteractionError(
                         f"Unknown objective {question.knowledge_point_id!r}; refresh mastery_status"
                     )
-            from deeptutor.learning.lesson_evidence import LessonUnavailable, question_snapshot
-
-            try:
-                for question in leaves:
-                    if question.source_evidence.get("assessment_contract"):
-                        from deeptutor.learning.semantic_assessment import validate_question
-
-                        validate_question(self._store, tx.progress, question)
-                    else:
-                        question.source_evidence = question_snapshot(
-                            self._store, tx.progress, question.knowledge_point_id
-                        )
-                    question.assistance_context = {"session_id": session_id, "turn_id": turn_id}
-                    question.created_at = time.time()
-                    _apply_source_assistance(tx.progress, question)
-            except LessonUnavailable as exc:
-                raise MasteryInteractionError(str(exc)) from exc
+            for question in leaves:
+                question.assistance_context = {"session_id": session_id, "turn_id": turn_id}
+                question.created_at = time.time()
+                _apply_source_assistance(tx.progress, question)
             if active is not None:
                 active.status = InteractionStatus.ABANDONED
                 tx.put_interaction(active)
@@ -1116,6 +1103,32 @@ class LearningService:
                     turn_id=interaction.turn_id,
                 )
             elif (
+                interaction.status == InteractionStatus.GRADED
+                and str(answer or "").strip()
+                and str(answer or "").strip() != str(interaction.user_answer or "").strip()
+            ):
+                # A learner may edit a committed reply. The edited message is
+                # the next turn's trusted learner text, so reopen the single
+                # question and clear the old verdict; grading then runs again
+                # instead of replaying the stale final result.
+                tx.emit(
+                    "assessment.revised",
+                    {
+                        "question_id": interaction.interaction_id,
+                        "previous_answer": interaction.user_answer,
+                        "previous_result": interaction.result,
+                    },
+                    session_id=session_id,
+                    turn_id=turn_id,
+                )
+                interaction.status = InteractionStatus.ANSWERED
+                interaction.user_answer = str(answer or "")
+                interaction.result = {}
+                interaction.session_id = session_id or interaction.session_id
+                interaction.turn_id = turn_id or interaction.turn_id
+                tx.progress.pending_question = interaction.question
+                tx.put_interaction(interaction)
+            elif (
                 interaction.status == InteractionStatus.ANSWERED
                 and interaction.result.get("final") is False
             ):
@@ -1234,16 +1247,7 @@ class LearningService:
                     verdicts=_assessment["verdicts"] if _assessment else None,
                 )
 
-            from deeptutor.learning.lesson_evidence import LessonUnavailable
-
-            try:
-                from deeptutor.learning.semantic_assessment import validate_question
-
-                validate_question(self._store, tx.progress, interaction.question)
-            except LessonUnavailable as exc:
-                raise MasteryInteractionError(str(exc)) from exc
-
-            raw_answer, is_correct, visual_result, visual_diagnosis = self._evaluate_question(
+            raw_answer, is_correct, result, diagnosis = self._evaluate_question(
                 tx,
                 interaction,
                 answer=answer,
@@ -1259,12 +1263,12 @@ class LearningService:
             )
             pending = interaction.question
             receipt = (_assessment or {}).get("verdicts", {}).get(pending.question_id, {})
-            if visual_result == "ungraded" and not receipt:
+            if result == "ungraded" and not receipt:
                 receipt = {
                     "result": "ungraded",
                     "final": False,
                     "needs_clarification": True,
-                    "feedback": visual_diagnosis,
+                    "feedback": diagnosis,
                     "confidence": None,
                     "is_correct": None,
                 }
@@ -1288,18 +1292,9 @@ class LearningService:
                 **receipt,
                 "independent": _question_independent(pending),
             }
-            if pending.visual_context:
-                interaction.result.update(
-                    {
-                        "result": visual_result,
-                        "diagnosis": visual_diagnosis,
-                        "visual_context": pending.visual_context,
-                        "independent": _question_independent(pending),
-                    }
-                )
             tx.put_interaction(interaction)
             tx.emit(
-                "practice.ungraded" if visual_result == "ungraded" else "attempt.recorded",
+                "practice.ungraded" if result == "ungraded" else "attempt.recorded",
                 {
                     "interaction_id": interaction.interaction_id,
                     "knowledge_point_id": pending.knowledge_point_id,
@@ -1308,7 +1303,7 @@ class LearningService:
                 session_id=interaction.session_id,
                 turn_id=interaction.turn_id,
             )
-            if visual_result != "ungraded" and tx.progress.learning_evidence:
+            if result != "ungraded" and tx.progress.learning_evidence:
                 latest = tx.progress.learning_evidence[-1]
                 if latest.knowledge_point_id == pending.knowledge_point_id:
                     tx.emit(
@@ -1347,7 +1342,6 @@ class LearningService:
                 q.choice_map.get(q.expected_answer, q.expected_answer),
                 q.explanation,
                 q.difficulty,
-                q.visual_context,
             )
             for q in pending.questions
         ]
@@ -1458,17 +1452,6 @@ class LearningService:
                 and stored.result.get("final", True)
             ):
                 raise MasteryInteractionError("This child belongs to another interaction or reply")
-            if (
-                stored is None
-                or stored.status != InteractionStatus.GRADED
-                or not stored.result.get("final", True)
-            ):
-                try:
-                    from deeptutor.learning.semantic_assessment import validate_question
-
-                    validate_question(self._store, tx.progress, question)
-                except LessonUnavailable as exc:
-                    raise MasteryInteractionError(str(exc)) from exc
             leaves.append((question, stored))
 
         results = []
@@ -1500,7 +1483,7 @@ class LearningService:
                 status=InteractionStatus.ANSWERED,
                 user_answer=submitted[question.question_id],
             )
-            raw, correct, visual_result, diagnosis = self._evaluate_question(
+            raw, correct, result, diagnosis = self._evaluate_question(
                 tx,
                 leaf,
                 answer=submitted[question.question_id],
@@ -1516,7 +1499,7 @@ class LearningService:
                 correct_label=question.expected_answer if correct is not None else "",
                 choice_options=question.choice_map,
                 explanation=question.explanation if correct is not None else diagnosis,
-                result=visual_result,
+                result=result,
                 final=correct is not None,
                 needs_clarification=correct is None,
                 feedback=diagnosis,
@@ -1642,41 +1625,9 @@ class LearningService:
             ]
             pending.expected_answer = authoritative_answer
             interaction.question = pending
-        visual_result = ""
-        visual_diagnosis = ""
-        if pending.visual_context:
-            from deeptutor.learning.visual_practice import (
-                account_for_recent_assistance,
-                evaluate_visual,
-            )
-
-            pending.visual_context = account_for_recent_assistance(
-                pending.visual_context, tx.progress.quiz_attempts, pending.knowledge_point_id
-            )
-            visual_result, visual_diagnosis = evaluate_visual(pending, raw_answer)
-            if (
-                tx.progress.explained_objectives.get(pending.knowledge_point_id, {}).get(
-                    "timestamp", 0
-                )
-                > pending.created_at
-            ):
-                pending.visual_context["hints_used"] = max(
-                    1, pending.visual_context.get("hints_used", 0)
-                )
-                pending.visual_context["teaching_after_question"] = True
-            if visual_result == "correct":
-                graded_answer = authoritative_answer
-            if verdict and verdict["final"]:
-                from deeptutor.learning.visual_practice import verified_visual_images
-
-                try:
-                    verified_visual_images(pending)
-                except ValueError as exc:
-                    raise MasteryInteractionError(str(exc)) from exc
-                visual_result = verdict["result"]
         is_correct = (
             None
-            if visual_result == "ungraded" or verdict and not verdict["final"]
+            if verdict and not verdict["final"]
             else self._apply_grade(
                 tx.progress,
                 question_id=pending.question_id,
@@ -1688,16 +1639,18 @@ class LearningService:
                 scheduler=scheduler,
                 session_id=session_id,
                 turn_id=turn_id,
-                visual_context=pending.visual_context,
                 assistance_used=pending.assistance_used,
                 verdict=verdict,
             )
         )
         if verdict:
             is_correct = verdict["is_correct"]
-            visual_result = verdict["result"]
-            visual_diagnosis = verdict["feedback"]
-        return raw_answer, is_correct, visual_result, visual_diagnosis
+            result = verdict["result"]
+            diagnosis = verdict["feedback"]
+        else:
+            result = "" if is_correct is None else ("correct" if is_correct else "incorrect")
+            diagnosis = ""
+        return raw_answer, is_correct, result, diagnosis
 
     def replace_modules_for_path(
         self,
@@ -2537,38 +2490,13 @@ class LearningService:
                 raise MasteryInteractionError(
                     f"Objective {kp.name!r} must be graded with mastery_quiz + mastery_grade"
                 )
-            from deeptutor.learning.lesson_evidence import (
-                LessonUnavailable,
-                assessment_evidence,
-                validate_evidence,
-            )
+            # Grading never depends on a source packet. Only the objective the
+            # grade was computed against must still be the same one.
+            if _assessment:
+                from deeptutor.learning.lesson_evidence import objective_fingerprint
 
-            try:
-                packet = assessment_evidence(tx.progress, kp_id)
-                if _assessment and _assessment.get("ungrounded"):
-                    # No source packet authorized this grade, so only the
-                    # objective must still match.
-                    from deeptutor.learning.lesson_evidence import objective_fingerprint
-
-                    if objective_fingerprint(tx.progress, kp_id) != _assessment["objective"]:
-                        raise MasteryInteractionError(
-                            "Objective changed during assessment; retry."
-                        )
-                else:
-                    validate_evidence(self._store, tx.progress, kp_id, packet)
-                    if _assessment:
-                        from deeptutor.learning.lesson_evidence import objective_fingerprint
-                        from deeptutor.learning.semantic_assessment import fingerprint
-
-                        if (
-                            objective_fingerprint(tx.progress, kp_id) != _assessment["objective"]
-                            or fingerprint(packet) != _assessment["source"]
-                        ):
-                            raise MasteryInteractionError(
-                                "Objective or source changed during assessment; retry."
-                            )
-            except LessonUnavailable as exc:
-                raise MasteryInteractionError(str(exc)) from exc
+                if objective_fingerprint(tx.progress, kp_id) != _assessment["objective"]:
+                    raise MasteryInteractionError("Objective changed during assessment; retry.")
             applied = self.record_qualitative_in_memory(
                 tx.progress,
                 kp_id,
@@ -2764,9 +2692,7 @@ class LearningService:
         from deeptutor.learning import semantic_assessment as semantic
         from deeptutor.learning.lesson_evidence import (
             LessonUnavailable,
-            assessment_evidence,
             objective_fingerprint,
-            validate_evidence,
         )
         from deeptutor.learning.policy import find_knowledge_point
 
@@ -2813,14 +2739,8 @@ class LearningService:
             # replies that have not necessarily gone through the grader yet.
             if recent_learner_answer and len(recent_learner_answer) <= limit:
                 answer = recent_learner_answer
-        # ``ungrounded`` means the selected material was already checked this
-        # turn and does not cover the objective. Grade from the model's own
-        # knowledge instead of refusing the learner a verdict they earned.
-        ungrounded = bool(kwargs.pop("ungrounded", False))
-        evidence = {} if ungrounded else assessment_evidence(progress, kp_id)
+        kwargs.pop("ungrounded", None)
         try:
-            if not ungrounded:
-                validate_evidence(self._store, progress, kp_id, evidence)
             objective = objective_fingerprint(progress, kp_id)
             judge = kwargs.pop("_assessment_judge", None)
             if judge is None:
@@ -2836,7 +2756,6 @@ class LearningService:
                         "objective": kp.model_dump(),
                         "module_id": module_id,
                         "answer": answer,
-                        "source_evidence": evidence,
                     }
                 ],
             )
@@ -2868,9 +2787,7 @@ class LearningService:
             evidence=answer,
             _assessment={
                 "objective": objective,
-                "source": semantic.fingerprint(evidence),
                 "receipt": receipt,
-                "ungrounded": ungrounded,
             },
             **kwargs,
         )
@@ -2954,60 +2871,18 @@ class LearningService:
                     and stored.result.get("final", True)
                 ):
                     continue
-                if question.source_evidence and not question.source_evidence.get(
-                    "assessment_contract"
-                ):
-                    await semantic.bind_question(self._store, progress, question, config)
-                    source_updates[question.question_id] = question.source_evidence
-                semantic.validate_question(self._store, progress, question)
                 objectives[question.knowledge_point_id] = objective_fingerprint(
                     progress, question.knowledge_point_id
                 )
-                if question.visual_context:
-                    from deeptutor.learning.visual_practice import (
-                        evaluate_visual,
-                        verified_visual_images,
-                    )
-
-                    visual_result, diagnosis = evaluate_visual(
-                        question, answers[question.question_id]
-                    )
-                    if visual_result in {"correct", "incorrect"}:
-                        continue
-                    try:
-                        images = verified_visual_images(question)
-                    except ValueError:
-                        # A failed source/key/pixel check remains ungraded; a
-                        # semantic model cannot promote missing authority.
-                        verdicts[question.question_id] = semantic.Verdict(
-                            result="ungraded", confidence=0, feedback=diagnosis
-                        ).receipt()
-                        continue
-                    if question.question_type == "choice":
-                        verdicts[question.question_id] = semantic.Verdict(
-                            result="ungraded", confidence=0, feedback=diagnosis
-                        ).receipt()
-                        continue
-                    items.append(
-                        {
-                            **semantic.question_contract(question),
-                            "answer": answers[question.question_id],
-                            "source_evidence": {},
-                            "_visual_images": images,
-                        }
-                    )
-                    continue
-                exact = semantic.exact_verdict(question, answers[question.question_id])
-                if exact:
-                    verdicts[question.question_id] = exact.receipt()
-                else:
-                    items.append(
-                        {
-                            **semantic.question_contract(question),
-                            "answer": answers[question.question_id],
-                            "source_evidence": question.source_evidence,
-                        }
-                    )
+                # Every answer goes to the assessor. A literal match or a
+                # choice label is not proof: the stored key was written by a
+                # model and the assessor re-derives the correct answer.
+                items.append(
+                    {
+                        **semantic.question_contract(question),
+                        "answer": answers[question.question_id],
+                    }
+                )
             if items:
                 decisions = await judge(config, items)
                 verdicts.update({key: value.receipt() for key, value in decisions.items()})

@@ -50,7 +50,6 @@ default.
 | --- | --- |
 | `pydantic_runtime/factory.py`: `_GATEWAY_URL`, `_BUDGETS`, `Thinking(effort=...)`, `OpenAIModelProfile(...)`, timeouts | `gateway`, `roles`, `aliases`, `request` |
 | `services/llm/reasoning_params.py`: provider style and pattern tables | `provider_thinking` |
-| `learning/source_support.py`: `DEFAULT_SETTINGS`, threshold, page cap | `decision` |
 | `scripts/litellm/configure.py`: chat and task labels, aliases, effort | `catalog` |
 | `scripts/litellm/proxy_hooks.py`: Go model names, status set, headers | `proxy` |
 

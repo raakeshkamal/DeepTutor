@@ -80,7 +80,6 @@ from deeptutor.learning.policy import (
     map_summary,
     next_objective,
     path_display_name,
-    visual_achievements,
 )
 from deeptutor.learning.question_card import (
     QUESTION_CARD_KEY,
@@ -371,51 +370,140 @@ async def _resolve_pending_choice(
     return options, resolve_answer(pending.expected_answer, options) or pending.expected_answer
 
 
-_ASSESSED_LEARNER_MESSAGES = 5
+_PRIOR_EXPLANATION_LIMIT = 3
 
 
-async def _recent_learner_messages(session_id: str, current: str, *, leaf_message_id) -> str:
-    """Join up to five actual learner replies on the current branch for grading."""
-    if not session_id or not current or leaf_message_id is None:
+def _prior_objective_explanations(
+    progress: Any, kp_id: str, current: str, *, session_id: str = ""
+) -> str:
+    """Join this objective's last unfinished explanation with the current answer.
+
+    Chat order is not assessment evidence. A branch can contain commands,
+    acknowledgements, card picks and side questions, and feeding those to the
+    assessor makes it grade the transcript instead of the answer. Continuity
+    for a retry comes from the evidence recorded for this objective only, and
+    only while that retry chain is still the active one.
+    """
+    if not current or progress is None:
+        return current
+    if kp_id in getattr(progress, "deferred_objectives", {}):
         return current
 
+    from deeptutor.learning import storage
     from deeptutor.learning.semantic_assessment import QUALITATIVE_ANSWER_CHAR_LIMIT
-    from deeptutor.services.session import get_session_store
 
     if len(current) >= QUALITATIVE_ANSWER_CHAR_LIMIT:
         return current
+    graded = [
+        evidence
+        for evidence in progress.learning_evidence
+        if evidence.assessment_type == "qualitative"
+    ]
+    if not graded:
+        return current
+    # Moving to another objective ends the retry chain. So does a pass: any
+    # evidence before the latest correct answer belongs to a finished attempt.
+    if graded[-1].knowledge_point_id != kp_id:
+        return current
+    latest_pass = max(
+        (
+            index
+            for index, evidence in enumerate(graded)
+            if evidence.knowledge_point_id == kp_id and evidence.result == "correct"
+        ),
+        default=-1,
+    )
+    cutoff = time.time() - storage.PENDING_EXPLANATION_TTL_SECONDS
+    prior = [
+        evidence.learner_answer.strip()
+        for evidence in graded[latest_pass + 1 :]
+        if evidence.knowledge_point_id == kp_id
+        and evidence.result == "partial"
+        and evidence.timestamp >= cutoff
+        and (not session_id or not evidence.session_id or evidence.session_id == session_id)
+        and evidence.learner_answer.strip()
+        and evidence.learner_answer.strip() != current.strip()
+    ][-_PRIOR_EXPLANATION_LIMIT:]
+    if not prior:
+        return current
+
+    while prior:
+        blocks = [
+            f"[Earlier graded answer {index} of {len(prior)} for this objective]\n{text}"
+            for index, text in enumerate(prior, 1)
+        ]
+        blocks.append(f"[Current answer]\n{current}")
+        bundle = "\n\n".join(blocks)
+        if len(bundle) <= QUALITATIVE_ANSWER_CHAR_LIMIT:
+            return bundle
+        prior.pop(0)
+    return current
+
+
+async def _interaction_on_branch(
+    session_id: str,
+    interaction: Any,
+    *,
+    leaf_message_id: int | str | None,
+) -> bool:
+    """Whether the pending card was posed on the branch ending at this leaf.
+
+    The chat transcript is a parent-linked tree; the mastery path is shared.
+    A card posed on a sibling branch must not stall this branch on
+    ``answer_pending``, so walk the current leaf's ancestry and require the
+    posting turn (or the new question anchor) to be on it.
+    """
+    if not session_id or leaf_message_id is None:
+        return True
+    from deeptutor.services.session import get_session_store
+
+    anchor = getattr(interaction.question, "branch_leaf_message_id", None)
     try:
-        rows = await get_session_store().get_messages_for_context(
+        store = get_session_store()
+        if anchor is None:
+            # Older cards have no anchor. Their interaction turn is often the
+            # answer turn, not the turn that posed the card, so read the
+            # question's provenance first and fall back to the interaction.
+            posed_turn_id = str(
+                interaction.question.assistance_context.get("turn_id") or ""
+            ).strip()
+            if not posed_turn_id:
+                for child in interaction.question.questions:
+                    posed_turn_id = str(
+                        child.assistance_context.get("turn_id") or ""
+                    ).strip()
+                    if posed_turn_id:
+                        break
+            turn = await store.get_turn(posed_turn_id or interaction.turn_id)
+            if turn is not None:
+                anchor = turn.get("assistant_message_id")
+        if anchor is None:
+            return True
+        rows = await store.get_messages_for_context(
             session_id, leaf_message_id=leaf_message_id
         )
     except Exception as exc:
-        logger.warning("Failed to read recent learner messages (%s)", type(exc).__name__)
-        return current
+        logger.warning("Failed to check pending question branch (%s)", type(exc).__name__)
+        return True
+    return str(anchor) in {str(row.get("id")) for row in rows}
 
-    # The linear storage backend can return rows after the requested message.
-    # Stop at the persisted user message; never guess the branch or leaf.
-    leaf = next(
-        (i for i, row in enumerate(rows) if str(row.get("id")) == str(leaf_message_id)), None
-    )
-    if leaf is None or rows[leaf].get("role") != "user":
-        return current
 
-    texts = [current]
-    for row in reversed(rows[:leaf]):
-        text = row.get("content")
-        if row.get("role") == "user" and isinstance(text, str) and (text := text.strip()):
-            texts.append(text)
-            if len(texts) == _ASSESSED_LEARNER_MESSAGES:
-                break
-    texts.reverse()
-    while len(texts) > 1:
-        bundle = "\n\n".join(
-            f"[Learner message {i} of {len(texts)}]\n{text}" for i, text in enumerate(texts, 1)
-        )
-        if len(bundle) <= QUALITATIVE_ANSWER_CHAR_LIMIT:
-            return bundle
-        texts.pop(0)
-    return current
+async def _active_interaction_for_branch(
+    store: Any,
+    path_id: str,
+    session_id: str,
+    *,
+    leaf_message_id: int | str | None,
+) -> Any:
+    """Newest unfinished card that belongs to the branch at this leaf."""
+    if leaf_message_id is None:
+        return store.get_active_interaction(path_id)
+    for interaction in store.list_active_interactions(path_id):
+        if await _interaction_on_branch(
+            session_id, interaction, leaf_message_id=leaf_message_id
+        ):
+            return interaction
+    return None
 
 
 async def _sync_mastery_attempt_to_question_bank(
@@ -472,7 +560,6 @@ async def _sync_mastery_attempt_to_question_bank(
         confidence=confidence,
         response_time=response_time,
         quality=quality,
-        visual_context=pending.visual_context,
     )
     try:
         await asyncio.wait_for(record_assessment(record), timeout=5.0)
@@ -572,6 +659,22 @@ def _no_path_result() -> ToolResult:
     )
 
 
+def _retryable_tool_failure(result: ToolResult) -> ToolResult:
+    """Mark a failed argument check that the model can correct once.
+
+    The tutor prompt treats a failure beginning with ``Retryable error:`` as a
+    repair instruction, not as a dead end. Prefixing here keeps that signal
+    tied to validation failures instead of every write error.
+    """
+    content = str(result.content or "").strip()
+    if content.startswith("Retryable error:"):
+        return result
+    return ToolResult(
+        content=f"Retryable error: {content}",
+        success=False,
+    )
+
+
 def _load_path(service: LearningService, path_id: str) -> LearningProgress | None:
     """Read a path, or ``None`` when it does not exist yet.
 
@@ -582,6 +685,37 @@ def _load_path(service: LearningService, path_id: str) -> LearningProgress | Non
     each time (#909).
     """
     return service.store.load(path_id)
+
+
+def _path_id_objective_refusal(
+    path_id: str,
+    kp_id: str,
+    progress: LearningProgress | None,
+    tool_name: str,
+) -> ToolResult | None:
+    """Reject a knowledge_point_id that is actually the path id.
+
+    Both ids share the same long prefix, and the working brief prints the path
+    id above the next objective. A model can therefore copy the wrong field.
+    The failure is safe to retry in the same turn: no state was written and the
+    exact valid objective can be named.
+    """
+    if not kp_id or kp_id.strip() != path_id:
+        return None
+    valid_id = next_objective(progress).knowledge_point_id if progress else ""
+    retry = (
+        f"Call {tool_name} again with knowledge_point_id={valid_id!r}."
+        if valid_id
+        else "Call mastery_status and use its next.knowledge_point_id."
+    )
+    return ToolResult(
+        content=(
+            f"Retryable error: {kp_id!r} is the path id, not an objective id. "
+            "No action was taken. "
+            f"{retry}"
+        ),
+        success=False,
+    )
 
 
 def _profile_status(
@@ -837,7 +971,7 @@ class MasteryStatusTool(BaseTool):
                 if any(kp["id"] in selected for kp in module["knowledge_points"])
             ],
         }
-        for key in ("learning_stages", "visual_requirements"):
+        for key in ("learning_stages",):
             payload[key] = {kp: value for kp, value in payload[key].items() if kp in selected}
         payload["state_scope"] = "working_brief"
         payload["inspection_instruction"] = (
@@ -892,6 +1026,23 @@ class MasteryStatusTool(BaseTool):
             return ToolResult(content="full_map must be a boolean.", success=False)
         service = _new_service()
         progress = _load_path(service, path_id)
+        interaction = await _active_interaction_for_branch(
+            service.store,
+            path_id,
+            _resolve_session_id(kwargs),
+            leaf_message_id=kwargs.get("_learner_message_id"),
+        )
+        if kwargs.get("_learner_message_id") is not None:
+            # The compatibility field holds only the newest card. Report the
+            # card this branch actually owns so ``next`` and the interaction
+            # payload never disagree.
+            progress = progress.model_copy(
+                update={
+                    "pending_question": (
+                        interaction.question if interaction is not None else None
+                    )
+                }
+            )
         # Which goal this is, in the learner's own words. The tutor had no way
         # to see it before: the map carries a name, and the sentence the
         # learner actually wrote when they created the goal lived only in the
@@ -948,32 +1099,23 @@ class MasteryStatusTool(BaseTool):
             }
             if progress
             else {},
-            "visual_requirements": {
-                kp.id: {
-                    "required": kp.required_visual_tasks,
-                    "demonstrated": visual_achievements(progress, kp.id),
-                }
-                for module in progress.modules
-                for kp in module.knowledge_points
-            }
-            if progress
-            else {},
         }
-        interaction = service.store.get_active_interaction(path_id)
         if interaction is not None:
             pending_interaction: dict[str, Any] = {
                 "question_id": interaction.interaction_id,
                 "status": interaction.status.value,
             }
             if interaction.question.questions:
-                graded_ids = {
-                    result["question_id"] for result in interaction.result.get("results", [])
+                final_ids = {
+                    result["question_id"]
+                    for result in interaction.result.get("results", [])
+                    if result.get("final") is not False
                 }
                 pending_interaction["answers"] = dict(interaction.answers)
                 pending_interaction["remaining_question_ids"] = [
                     q.question_id
                     for q in interaction.question.questions
-                    if q.question_id not in graded_ids
+                    if q.question_id not in final_ids
                 ]
                 pending_interaction["instruction"] = (
                     "Keep committed child replies verbatim. Grade only actual replies; "
@@ -1120,8 +1262,14 @@ class MasteryNoteExplainedTool(BaseTool):
             "event_timestamp_range": [matched[0][1], matched[-1][1]],
         }
         service = _new_service()
-        if _load_path(service, path_id) is None:
+        progress = _load_path(service, path_id)
+        if progress is None:
             return _no_built_path_result("mastery_note_explained")
+        refusal = _path_id_objective_refusal(
+            path_id, kp_id, progress, "mastery_note_explained"
+        )
+        if refusal is not None:
+            return refusal
 
         def note(tx):
             import time
@@ -1174,29 +1322,6 @@ class MasteryNoteExplainedTool(BaseTool):
         )
 
 
-_VISUAL_SOURCE_REFERENCES = ("kb_name", "asset_id", "source_path", "source_hash", "figure")
-
-
-def _is_placeholder_visual(visual: Any) -> bool:
-    """Read a visual the model filled only because it had to fill it.
-
-    Endpoints that normalise optional properties into required ones make the
-    model send ``visual`` even for a text-only card, with every source left
-    blank (issue #2427). A visual that names no source can never resolve, so
-    it is absent. ``page``, ``region`` and the enum fields are forced values
-    there, not intent, and are not consulted. A named source, even a wrong
-    one, keeps the request and its error.
-    """
-    if not isinstance(visual, dict):
-        return False
-    sources = visual.get("sources") or []
-    if not isinstance(sources, list):
-        return False
-    return all(
-        isinstance(source, dict)
-        and not any(str(source.get(key) or "").strip() for key in _VISUAL_SOURCE_REFERENCES)
-        for source in sources
-    )
 
 
 class MasteryQuizTool(BaseTool):
@@ -1227,13 +1352,6 @@ class MasteryQuizTool(BaseTool):
                 "debug_code, show faulty code but not its corrected solution."
             ),
             parameters=[
-                ToolParameter(
-                    name="visual",
-                    type="object",
-                    required=False,
-                    sensitive=True,
-                    description="Optional source-grounded task: {task: identification|relationship|table_graph|comparison, sources:[{kb_name, asset_id OR source_path/page, source_hash?, region?}], reference_quote, accepted_answers: verified equivalent terms (including other languages), key_status: verified|unverified, answer_cues: none|visible|unverified, hints_used}. Retrieve and inspect original pixels first. reference_quote and expected_answer must use the source-grounded canonical terminology; accepted_answers may add verified translations for learner replies. Uncertain or conflicting keys stay ungraded. Visible or unknown cues mean guided practice, not independent mastery. Do not invent masks or regions.",
-                ),
                 ToolParameter(
                     name="knowledge_point_id",
                     type="string",
@@ -1365,9 +1483,6 @@ class MasteryQuizTool(BaseTool):
             ],
         )
         leaf_parameters = {p.name: p.to_schema() for p in definition.parameters}
-        from deeptutor.learning.visual_practice import visual_request_schema
-
-        leaf_parameters["visual"].update(visual_request_schema())
         for parameter in definition.parameters:
             if parameter.name in {"knowledge_point_id", "question", "expected_answer"}:
                 parameter.required = False
@@ -1420,9 +1535,7 @@ class MasteryQuizTool(BaseTool):
                 ),
             ]
         )
-        schema = definition.to_openai_schema()["function"]["parameters"]
-        schema["properties"]["visual"].update(visual_request_schema())
-        definition.raw_parameters = schema
+        definition.raw_parameters = definition.to_openai_schema()["function"]["parameters"]
         return definition
 
     async def execute(self, **kwargs: Any) -> ToolResult:
@@ -1451,7 +1564,6 @@ class MasteryQuizTool(BaseTool):
                 "options",
                 "explanation",
                 "difficulty",
-                "visual",
                 "questions",
                 "code_task",
                 "replace_question_id",
@@ -1501,14 +1613,18 @@ class MasteryQuizTool(BaseTool):
             pending, echoed_options, kp = built
         else:
             if kwargs.get("code_task") is not None:
-                return ToolResult(
-                    content="For a questions group, set code_task on each code question, not the parent.",
-                    success=False,
+                return _retryable_tool_failure(
+                    ToolResult(
+                        content="For a questions group, set code_task on each code question, not the parent.",
+                        success=False,
+                    )
                 )
             if not isinstance(raw_questions, list) or not 2 <= len(raw_questions) <= 4:
-                return ToolResult(
-                    content="questions must contain two to four independent questions.",
-                    success=False,
+                return _retryable_tool_failure(
+                    ToolResult(
+                        content="questions must contain two to four independent questions.",
+                        success=False,
+                    )
                 )
             fields = {
                 "knowledge_point_id",
@@ -1519,33 +1635,20 @@ class MasteryQuizTool(BaseTool):
                 "options",
                 "explanation",
                 "difficulty",
-                "visual",
             }
             leaves = []
             echoed_options = False
-            # Reject malformed assistance anywhere in the batch before the
-            # first leaf performs source/image inspection.
-            from deeptutor.learning.visual_practice import visual_hint_count
-
-            try:
-                for raw in raw_questions:
-                    if (
-                        isinstance(raw, dict)
-                        and isinstance(raw.get("visual"), dict)
-                        and not _is_placeholder_visual(raw["visual"])
-                    ):
-                        visual_hint_count(raw["visual"].get("hints_used"))
-            except ValueError as exc:
-                return ToolResult(content=str(exc), success=False)
             for raw in raw_questions:
                 if (
                     not isinstance(raw, dict)
                     or set(raw) - fields
                     or not {"knowledge_point_id", "question", "expected_answer"} <= set(raw)
                 ):
-                    return ToolResult(
-                        content="Group leaves must use the single-question contract, without nested groups.",
-                        success=False,
+                    return _retryable_tool_failure(
+                        ToolResult(
+                            content="Group leaves must use the single-question contract, without nested groups.",
+                            success=False,
+                        )
                     )
                 built = await self._build_question(
                     {
@@ -1556,7 +1659,7 @@ class MasteryQuizTool(BaseTool):
                     progress,
                 )
                 if isinstance(built, ToolResult):
-                    return built
+                    return _retryable_tool_failure(built)
                 question, echoed, kp = built
                 leaves.append(question)
                 echoed_options = echoed_options or echoed
@@ -1573,23 +1676,43 @@ class MasteryQuizTool(BaseTool):
                 return ToolResult(content=str(exc), success=False)
         from deeptutor.learning.service import MasteryInteractionError
 
-        if pending is not None:
-            from deeptutor.learning.lesson_evidence import LessonUnavailable
-            from deeptutor.learning.semantic_assessment import AssessmentUnavailable, bind_questions
-
-            try:
-                await bind_questions(service.store, progress, pending.questions or [pending])
-            except (AssessmentUnavailable, LessonUnavailable) as exc:
-                return ToolResult(content=str(exc), success=False)
+        branch_leaf = kwargs.get("_learner_message_id")
+        branch_active = await _active_interaction_for_branch(
+            service.store,
+            path_id,
+            _resolve_session_id(kwargs),
+            leaf_message_id=branch_leaf,
+        )
+        write_active = branch_active
+        replace_id = ""
+        if branch_leaf is not None and branch_active is None:
+            # The path keeps one open card. Posing on a sibling branch takes
+            # it over with an explicit replacement instead of failing the
+            # retain guard against a card this branch never showed.
+            current_active = service.store.get_active_interaction(path_id)
+            if current_active is not None and pending_action == "retain":
+                pending_action = "replace"
+                replace_id = current_active.interaction_id
+                write_active = current_active
         try:
             progress, interaction, created = service.register_question(
                 path_id,
                 pending,
                 pending_action=pending_action,
-                replace_question_id=str(kwargs.get("replace_question_id") or ""),
+                replace_question_id=str(
+                    kwargs.get("replace_question_id") or replace_id or ""
+                ),
                 resume_question_id=str(resume_id or ""),
                 session_id=_resolve_session_id(kwargs),
                 turn_id=_resolve_turn_id(kwargs),
+                branch_leaf_message_id=branch_leaf,
+                active_interaction_id=(
+                    write_active.interaction_id
+                    if write_active is not None
+                    else ""
+                )
+                if branch_leaf is not None
+                else None,
             )
         except MasteryInteractionError as exc:
             return ToolResult(content=str(exc), success=False)
@@ -1738,6 +1861,14 @@ class MasteryQuizTool(BaseTool):
                 content="mastery_quiz needs knowledge_point_id, question, and expected_answer.",
                 success=False,
             )
+        refusal = _path_id_objective_refusal(
+            str(getattr(progress, "book_id", "") or "").strip(),
+            kp_id,
+            progress,
+            "mastery_quiz",
+        )
+        if refusal is not None:
+            return refusal
         try:
             q_type, options, expected = _normalize_quiz_contract(
                 kwargs.get("question_type"), kwargs.get("options"), expected
@@ -1749,7 +1880,7 @@ class MasteryQuizTool(BaseTool):
                 kwargs.get("code_task"),
             )
         except ValueError as exc:
-            return ToolResult(content=str(exc), success=False)
+            return _retryable_tool_failure(ToolResult(content=str(exc), success=False))
 
         question, echoed_options = strip_echoed_options(
             question, {option["label"]: option["body"] for option in options}
@@ -1767,35 +1898,7 @@ class MasteryQuizTool(BaseTool):
                 content=f"Unknown objective {kp_id!r}; call mastery_status for valid ids.",
                 success=False,
             )
-        visual_context: dict[str, Any] = {}
         accepted_answers: list[str] = []
-        # A visual that names no source is a forced placeholder; the card is text-only.
-        if kwargs.get("visual") is not None and not _is_placeholder_visual(kwargs["visual"]):
-            from deeptutor.learning.visual_practice import prepare_visual
-
-            if not isinstance(kwargs["visual"], dict):
-                return ToolResult(
-                    content="visual must be an object with exact source references.", success=False
-                )
-            try:
-                visual_context, accepted_answers = await asyncio.to_thread(
-                    prepare_visual,
-                    kwargs["visual"],
-                    expected_answer=expected,
-                    options={option["label"]: option["body"] for option in options},
-                    attached_kbs=kwargs.get("_attached_kb_names"),
-                    inspected_image_hashes=kwargs.get("_inspected_image_hashes", []),
-                )
-                from deeptutor.learning.visual_practice import account_for_recent_assistance
-
-                visual_context = account_for_recent_assistance(
-                    visual_context, progress.quiz_attempts, kp_id
-                )
-            except (OSError, ValueError, TypeError) as exc:
-                return ToolResult(
-                    content=f"Visual practice is unavailable: {exc}. Inspect/clarify the source; no assessment was created.",
-                    success=False,
-                )
         pending = PendingQuestion(
             question_id=uuid.uuid4().hex,
             knowledge_point_id=kp_id,
@@ -1806,7 +1909,6 @@ class MasteryQuizTool(BaseTool):
             options=options,
             explanation=str(kwargs.get("explanation") or "").strip()[:2000],
             difficulty=_normalize_difficulty(kwargs.get("difficulty")),
-            visual_context=visual_context,
             accepted_answers=accepted_answers,
         )
         return pending, echoed_options, kp
@@ -2243,6 +2345,9 @@ class MasteryAssessTool(BaseTool):
         progress = _load_path(service, path_id)
         if progress is None:
             return _no_built_path_result("mastery_assess")
+        refusal = _path_id_objective_refusal(path_id, kp_id, progress, "mastery_assess")
+        if refusal is not None:
+            return refusal
         scope = _review_scope_refusal(kwargs, progress, kp_id)
         if scope is not None:
             return scope
@@ -2264,18 +2369,11 @@ class MasteryAssessTool(BaseTool):
         from deeptutor.learning.service import MasteryInteractionError
 
         session_id = _resolve_session_id(kwargs)
-        recent_answer = await _recent_learner_messages(
-            session_id, learner_answer, leaf_message_id=kwargs.get("_learner_message_id")
+        recent_answer = _prior_objective_explanations(
+            progress, kp_id, learner_answer, session_id=session_id
         )
-        blocked, grounded = await _ensure_assessment_packet(
-            service,
-            progress,
-            kp_id,
-            turn_id=_resolve_turn_id(kwargs),
-            learner_request=learner_answer,
-        )
-        if blocked is not None:
-            return blocked
+        # Source material is collected as context, never required for a grade.
+        grounded = not _assessment_packet_blocked(service.store, progress, kp_id)
         try:
             progress, receipt = await service.assess_qualitative_semantic(
                 path_id,
@@ -2343,11 +2441,6 @@ class MasteryAssessTool(BaseTool):
         return _json_result(payload, meta_key="mastery_assess")
 
 
-# One objective-scoped auto-build per (path, objective, turn): a tutor model
-# that retries a blocked ``mastery_assess`` must not pay a fresh retrieval round
-# on every retry, and one failed build must not restart within the same turn.
-_ASSESS_PACKET_BUILDS: dict[tuple[str, str, str], None] = {}
-_ASSESS_BUILD_WINDOW_SECONDS = 300.0
 # Shown once when a grade comes from the model's own knowledge because the
 # selected material was checked and does not cover the objective.
 _UNGROUNDED_NOTE = "Graded from general knowledge, not from your selected material."
@@ -2383,103 +2476,6 @@ def _assessment_packet_blocked(store: Any, progress: Any, kp_id: str) -> bool:
         or coverage.get("complete") is not True
         or coverage.get("scope") == "focus"
     )
-
-
-def _objective_packet_is_incomplete(store: Any, progress: Any, kp_id: str) -> bool:
-    """True when stored evidence already says these sources miss the objective.
-
-    Rebuilding reaches the same conclusion for the same objective on the same
-    selected material, so the turn grades from model knowledge instead of
-    paying for that search again.
-    """
-    from deeptutor.learning.lesson_evidence import (
-        LessonUnavailable,
-        assessment_evidence,
-        objective_fingerprint,
-        scope_snapshot,
-    )
-
-    try:
-        topic = store.get_topic(progress.book_id, progress=progress)
-        current_scope, _ = scope_snapshot(topic, progress, kp_id)
-        current_objective = objective_fingerprint(progress, kp_id)
-    except (AttributeError, TypeError, ValueError, LessonUnavailable):
-        return False
-    for packet in (
-        assessment_evidence(progress, kp_id),
-        progress.lesson_evidence.get(kp_id, {}),
-    ):
-        if not packet:
-            continue
-        if packet.get("objective_fingerprint") != current_objective:
-            continue
-        if packet.get("scope_fingerprint") != current_scope:
-            continue
-        coverage = packet.get("coverage") or {}
-        if coverage.get("complete") is False and str(coverage.get("missing") or "").strip():
-            return True
-    return False
-
-
-async def _ensure_assessment_packet(
-    service: Any,
-    progress: Any,
-    kp_id: str,
-    *,
-    turn_id: str,
-    learner_request: str = "",
-) -> tuple[ToolResult | None, bool]:
-    """Spend at most one objective-scoped preparation, then let grading proceed.
-
-    Returns ``(result, grounded)``. ``grounded`` is True when the packet may
-    authorize grading against the selected material. When the sources cannot
-    cover the objective, the turn grades from the model's own knowledge rather
-    than stalling the learner behind repeated source searches.
-
-    ``result`` stays ``None`` unless this path cannot be graded at all.
-    """
-    if not _assessment_packet_blocked(service.store, progress, kp_id):
-        return None, True
-    if _objective_packet_is_incomplete(service.store, progress, kp_id):
-        # These sources already failed this objective; grade from knowledge.
-        return None, False
-    from deeptutor.capabilities.mastery.pydantic_runtime.lesson_agent import (
-        prepare_lesson,
-    )
-    from deeptutor.learning.lesson_evidence import LessonUnavailable
-    from deeptutor.runtime.stream_bus import get_bus
-    from deeptutor.services.llm.config import get_llm_config
-
-    window = str(turn_id or "").strip()
-    if not window:
-        # Turns without an id fall back to a coarse time window so a later
-        # turn may build again while one model turn cannot loop the build.
-        window = f"t{int(time.monotonic() // _ASSESS_BUILD_WINDOW_SECONDS)}"
-    key = (str(progress.book_id), kp_id, window)
-    if key in _ASSESS_PACKET_BUILDS:
-        # This turn already spent its one build; grade from knowledge, never
-        # rebuild.
-        return None, False
-    _ASSESS_PACKET_BUILDS[key] = None
-    while len(_ASSESS_PACKET_BUILDS) > 512:
-        _ASSESS_PACKET_BUILDS.pop(next(iter(_ASSESS_PACKET_BUILDS)))
-
-    try:
-        evidence = await prepare_lesson(
-            service.store,
-            str(progress.book_id),
-            kp_id,
-            get_llm_config(),
-            stream=get_bus(turn_id),
-            focus="",
-            learner_request=str(learner_request or "")[:1500],
-        )
-    except LessonUnavailable:
-        # Unavailable sources are not a learner verdict; grade from knowledge.
-        return None, False
-    coverage = (evidence or {}).get("coverage") or {}
-    grounded = coverage.get("complete") is True and coverage.get("scope") == "objective"
-    return None, grounded
 
 
 def _assess_next_move(mastered: bool, next_step: dict) -> str:
@@ -2578,15 +2574,38 @@ class MasteryDeferObjectiveTool(BaseTool):
         from deeptutor.learning.service import MasteryInteractionError
 
         service = _new_service()
-        if _load_path(service, path_id) is None:
+        progress = _load_path(service, path_id)
+        if progress is None:
             return _no_built_path_result("mastery_defer_objective")
+        kp_id = str(kwargs.get("knowledge_point_id") or "").strip()
+        refusal = _path_id_objective_refusal(
+            path_id, kp_id, progress, "mastery_defer_objective"
+        )
+        if refusal is not None:
+            return refusal
+        turn_id = _resolve_turn_id(kwargs)
+        # One objective per turn. "Move on" must not empty a whole module:
+        # without this, the tutor deferred four objectives in a row, the module
+        # ran out of work, and the cursor fell through to the next module.
+        if turn_id and any(
+            event.turn_id == turn_id and event.event_type == "objective.deferred"
+            for event in service.store.list_events(path_id)
+        ):
+            return ToolResult(
+                content=(
+                    "One objective can be deferred per turn, and one was already "
+                    "deferred this turn. Continue with mastery_status.next, and "
+                    "ask the learner before deferring another objective."
+                ),
+                success=False,
+            )
         try:
             progress, details = service.defer_objective(
                 path_id,
-                str(kwargs.get("knowledge_point_id") or "").strip(),
+                kp_id,
                 note=str(kwargs.get("reason") or ""),
                 session_id=_resolve_session_id(kwargs),
-                turn_id=_resolve_turn_id(kwargs),
+                turn_id=turn_id,
             )
         except MasteryInteractionError as exc:
             return ToolResult(content=str(exc), success=False)
@@ -2598,12 +2617,22 @@ class MasteryDeferObjectiveTool(BaseTool):
             "mastered": is_mastered(progress, kp) if kp is not None else False,
             "abandoned_question": details["abandoned_question"],
             "next": next_objective(progress).to_dict(),
-            "map": map_summary(progress),
+            "map": _tutor_map_summary(progress),
+            "learning_stages": {
+                point.id: learning_stage(progress, point.id)
+                for module in progress.modules
+                for point in module.knowledge_points
+            },
             "instruction": (
                 "The objective is deferred, not mastered. Continue with "
                 "mastery_status.next. Do not treat this as clearing the gate."
             ),
         }
+        # Same projection mastery_status uses. The raw map is 20 modules and
+        # 123 objectives (~42 KB); this keeps the response near 2 KB.
+        payload = MasteryStatusTool._working_brief(
+            payload, progress, focus_id=details["knowledge_point_id"]
+        )
         return _json_result(payload, meta_key="mastery_defer_objective")
 
 
@@ -3925,7 +3954,6 @@ def _revise_points(
                 module_id=module.id,
                 prerequisite_ids=relation_values(raw, "prerequisite_ids", kp.prerequisite_ids),
                 topic_source_ids=relation_values(raw, "topic_source_ids", kp.topic_source_ids),
-                required_visual_tasks=raw.get("required_visual_tasks", kp.required_visual_tasks),
             )
         )
         rewrite_ids[kp.id] = points[-1].id
@@ -3956,9 +3984,6 @@ def _revise_points(
                     if isinstance(raw, dict)
                     else []
                 ),
-                required_visual_tasks=(raw.get("required_visual_tasks") or [])
-                if isinstance(raw, dict)
-                else [],
             )
         )
 
@@ -4026,9 +4051,6 @@ def _parse_modules_with_refs(
                     name=kp_name,
                     type=KnowledgeType(kp_type),
                     module_id=module_id,
-                    required_visual_tasks=(raw_kp.get("required_visual_tasks") or [])
-                    if isinstance(raw_kp, dict)
-                    else [],
                 )
             )
             relation_refs[kps[-1].id] = RelationRefs(
@@ -4142,13 +4164,22 @@ class MasteryPrepareLessonTool(BaseTool):
         path_id = _resolve_path_id(kwargs)
         if not path_id:
             return _no_path_result()
+        progress = _load_path(service, path_id)
+        if progress is None:
+            return _no_built_path_result("mastery_prepare_lesson")
+        kp_id = str(kwargs.get("knowledge_point_id") or "").strip()
+        refusal = _path_id_objective_refusal(
+            path_id, kp_id, progress, "mastery_prepare_lesson"
+        )
+        if refusal is not None:
+            return refusal
         try:
             from deeptutor.runtime.stream_bus import get_bus
 
             evidence = await prepare_lesson(
                 service.store,
                 path_id,
-                str(kwargs.get("knowledge_point_id") or ""),
+                kp_id,
                 get_llm_config(),
                 stream=get_bus(_resolve_turn_id(kwargs)),
                 language=kwargs.get("_language") or "en",
@@ -4160,7 +4191,7 @@ class MasteryPrepareLessonTool(BaseTool):
             return ToolResult(content=str(exc), success=False)
         bind = kwargs.get("_bind_lesson_objective")
         if callable(bind):
-            bind(str(kwargs.get("knowledge_point_id") or ""))
+            bind(kp_id)
         return ToolResult(
             content=lesson_context(evidence)
             if evidence

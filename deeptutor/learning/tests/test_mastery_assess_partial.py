@@ -190,3 +190,64 @@ async def test_an_expired_partial_is_dropped(path_id, judged, monkeypatch):
     monkeypatch.setattr(storage, "PENDING_EXPLANATION_TTL_SECONDS", -1)
     await _assess(path_id, kp, SECOND_HALF, turn="t2")
     assert judged[1] == SECOND_HALF
+
+
+@pytest.mark.asyncio
+async def test_a_second_deferral_in_the_same_turn_is_refused(path_id):
+    """One "move on" must not empty a module (#defer-cascade)."""
+    kp, other = await _build(path_id)
+    first = await MasteryDeferObjectiveTool().execute(
+        _mastery_path_id=path_id,
+        _mastery_session_mode=STUDY,
+        _session_id="s1",
+        _turn_id="t1",
+        knowledge_point_id=kp,
+    )
+    assert first.success, first.content
+
+    second = await MasteryDeferObjectiveTool().execute(
+        _mastery_path_id=path_id,
+        _mastery_session_mode=STUDY,
+        _session_id="s1",
+        _turn_id="t1",
+        knowledge_point_id=other,
+    )
+    assert second.success is False
+    assert "One objective can be deferred per turn" in second.content
+
+    progress = LearningStore().load(path_id)
+    assert kp in progress.deferred_objectives
+    assert other not in progress.deferred_objectives
+
+
+@pytest.mark.asyncio
+async def test_a_later_turn_may_defer_another_objective(path_id):
+    kp, other = await _build(path_id)
+    for turn, target in (("t1", kp), ("t2", other)):
+        result = await MasteryDeferObjectiveTool().execute(
+            _mastery_path_id=path_id,
+            _mastery_session_mode=STUDY,
+            _session_id="s1",
+            _turn_id=turn,
+            knowledge_point_id=target,
+        )
+        assert result.success, result.content
+
+
+@pytest.mark.asyncio
+async def test_the_defer_payload_is_a_working_brief(path_id):
+    """The tutor gets the current objective, not the whole map."""
+    kp, _ = await _build(path_id)
+    result = await MasteryDeferObjectiveTool().execute(
+        _mastery_path_id=path_id,
+        _mastery_session_mode=STUDY,
+        _session_id="s1",
+        _turn_id="t1",
+        knowledge_point_id=kp,
+    )
+    assert result.success, result.content
+    payload = json.loads(result.content)
+    assert payload["status"] == "deferred"
+    assert payload["knowledge_point_id"] == kp
+    assert "state_scope" in payload
+    assert len(result.content) < 4_000

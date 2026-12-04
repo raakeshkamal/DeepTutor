@@ -10,8 +10,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 import hashlib
-import os
-from pathlib import Path
 from typing import Any, Literal
 
 from pydantic_ai import Agent, UsageLimits
@@ -25,6 +23,11 @@ from pydantic_ai_harness import DetectLoops
 
 from deeptutor.inference_contract import ResolvedRole, get_inference_port
 from deeptutor.learning.semantic_assessment import Verdict
+from deeptutor.services.llm.inference_router import (
+    ROUTER_BASE_URL,
+    ROUTER_LOCAL_KEY,
+    router_http_client,
+)
 
 
 # Agent roles are application concepts, not model decisions. The set stays in
@@ -34,20 +37,19 @@ AgentRole = Literal["tutor", "assessor", "card_writer", "lesson", "context_compa
 
 @dataclass(frozen=True, slots=True)
 class GatewaySettings:
-    """Connection details resolved from the inference contract."""
+    """Where the model lives. LiteLLM runs in this process, so it is a name.
 
-    base_url: str = field(default_factory=lambda: get_inference_port().base_url)
-    api_key: str = field(default="", repr=False)
+    No address and no credential travel here. The router client is bound to an
+    in-memory transport, and `api_key` is a fixed non-secret marker that the
+    OpenAI client requires but the router never checks.
+    """
+
+    base_url: str = field(default_factory=lambda: ROUTER_BASE_URL)
+    api_key: str = field(default=ROUTER_LOCAL_KEY, repr=False)
 
     @classmethod
     def from_runtime(cls) -> GatewaySettings:
-        port = get_inference_port()
-        home = Path(os.environ.get("DEEPTUTOR_HOME", str(Path.home() / "deeptutor")))
-        key_path = home / port.contract.gateway.api_key_file
-        key = key_path.read_text(encoding="utf-8").strip()
-        if not key:
-            raise RuntimeError("The LiteLLM gateway key is empty.")
-        return cls(api_key=key)
+        return cls()
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +68,7 @@ def resolved_session_header(session_id: str, *, owner_id: str = "", workspace_id
     learner or worker identity.
     """
 
-    placeholder = get_inference_port().contract.gateway.session_placeholder
+    placeholder = get_inference_port().contract.session.placeholder
     candidate = session_id.strip()
     if not candidate or candidate == placeholder:
         raise ValueError("A resolved session id is required for a mastery agent.")
@@ -121,7 +123,7 @@ class AgentFactory:
         port = get_inference_port()
         resolved = port.resolve(role)
         request = port.contract.request
-        gateway_spec = port.contract.gateway
+        session_spec = port.contract.session
 
         if model is None:
             gateway = self._gateway or GatewaySettings.from_runtime()
@@ -133,11 +135,17 @@ class AgentFactory:
             )
             model = OpenAIChatModel(
                 override or resolved.alias,
-                provider=OpenAIProvider(base_url=gateway.base_url, api_key=gateway.api_key),
+                provider=OpenAIProvider(
+                    base_url=gateway.base_url,
+                    api_key=gateway.api_key,
+                    # The transport hands every request straight to the
+                    # in-process LiteLLM router; no socket is opened.
+                    http_client=router_http_client(),
+                ),
                 profile=OpenAIModelProfile(**_profile_kwargs(resolved)),
                 settings=ModelSettings(
                     extra_headers={
-                        gateway_spec.session_header: resolved_session_header(
+                        session_spec.header: resolved_session_header(
                             session_id, owner_id=owner_id, workspace_id=workspace_id
                         )
                     }

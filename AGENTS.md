@@ -49,9 +49,10 @@ see `docs-for-dev/cleanup-contract.md`.
 ## Local verification harness
 
 `/srv/deeptutor-mastery/` holds an isolated runtime home and a loopback-only
-stack: Next dev on `127.0.0.1:3782`, uvicorn on `127.0.0.1:8001`, pinned
-LiteLLM 1.101.0 proxy on `127.0.0.1:4000`, fake OpenAI upstream on
-`127.0.0.1:4098`. All keys are dummy fixtures; no live provider is contacted.
+stack: Next dev on `127.0.0.1:3782`, uvicorn on `127.0.0.1:8001`, fake OpenAI
+upstream on `127.0.0.1:4098`. There is no LiteLLM port any more: the router runs
+inside the API process, so port 4000 is free. All keys are dummy fixtures; no
+live provider is contacted.
 `bin/verify_round2.sh full|quick|clean-install` runs the gates; `bin/ws_turn.py`
 runs a real WebSocket mastery turn with `rag` retrieval from a fixture KB.
 Run pytest with the API stopped and a separate runtime home (the runtime lease
@@ -76,12 +77,13 @@ other gate passed.
   exceptions in the backend log. Its allowlist names exactly two WARNING-level
   patterns and is documented in the script. Run it after a mastery turn and for
   the final five-minute window.
-- `scripts/litellm/tests/` — proxy policy and real HTTP proxy tests with fake
-  upstreams. `deeptutor-chat` is Muse Ember on OpenRouter, the paid primary.
-  `deeptutor-go` (OpenCode Go Hy4) is the free fallback. It serves any
-  provider-side failure, but not a request the primary rejected as malformed
-  or unauthenticated. Background jobs use `deeptutor-go` directly and never
-  reach the paid primary. Cohere Embed 5 Fast stays direct.
+- `tests/runtime/test_inference_router.py` — the gateway surface, with no port
+  and no proxy process. `deeptutor/inference.yaml` is the single source for
+  deployments, fallbacks, credentials and capabilities. The `fallbacks` key
+  under `router.settings` is optional: delete it and the router serves only the
+  group a role names. Removing that key is the supported way to disable the
+  fallback. Credentials are resolved by the `secrets` block into the process
+  environment, so no key is written into the repository.
 
 ## Contract
 
