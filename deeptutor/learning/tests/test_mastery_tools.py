@@ -161,21 +161,21 @@ async def test_build_names_the_path_and_a_rebuild_keeps_that_name(path_id):
     build = MasteryBuildTool()
     first = await build.execute(
         _mastery_path_id=path_id,
-        path_name="一元二次方程基础",
-        modules=[{"name": "模块一：定义", "knowledge_points": [{"name": "标准形式"}]}],
+        path_name="Quadratic equations",
+        modules=[{"name": "Module 1: definitions", "knowledge_points": [{"name": "standard form"}]}],
     )
-    assert json.loads(first.content)["path_name"] == "一元二次方程基础"
+    assert json.loads(first.content)["path_name"] == "Quadratic equations"
 
     rebuilt = await build.execute(
         _mastery_path_id=path_id,
         mode="replace",
-        path_name="配方法",
-        modules=[{"name": "模块一：配方法", "knowledge_points": [{"name": "配方法解方程"}]}],
+        path_name="Completing the square",
+        modules=[{"name": "Module 1: completing the square", "knowledge_points": [{"name": "Solve by completing the square"}]}],
     )
     payload = json.loads(rebuilt.content)
-    assert payload["path_name"] == "一元二次方程基础"
-    assert payload["map"]["modules"][0]["name"] == "模块一：配方法"
-    assert LearningStore().load(path_id).name == "一元二次方程基础"
+    assert payload["path_name"] == "Quadratic equations"
+    assert payload["map"]["modules"][0]["name"] == "Module 1: completing the square"
+    assert LearningStore().load(path_id).name == "Quadratic equations"
 
 
 @pytest.mark.asyncio
@@ -870,7 +870,7 @@ async def test_choice_grade_reads_an_answer_typed_in_the_composer(path_id):
     # The shuffle re-labels options, so the typed answer targets whatever
     # label the correct body carries after registration.
     expected_label = LearningStore().load(path_id).pending_question.expected_answer
-    grade = await MasteryGradeTool().execute(_mastery_path_id=path_id, answer=f"选{expected_label}")
+    grade = await MasteryGradeTool().execute(_mastery_path_id=path_id, answer=f"I choose {expected_label}")
     assert grade.success is True
     assert json.loads(grade.content)["is_correct"] is True
 
@@ -1311,7 +1311,7 @@ async def test_grade_recovers_unreadable_choice_answer(path_id):
     # Simulate the pre-fix deadlock: clarifying prose already persisted.
     LearningService().record_question_answer(
         path_id,
-        "先告诉我三角恒等式是什么？",
+        "Please explain what trigonometric identity means",
         interaction_id=quiz["question_id"],
     )
     stuck = LearningStore().get_interaction(path_id, quiz["question_id"])
@@ -1321,7 +1321,7 @@ async def test_grade_recovers_unreadable_choice_answer(path_id):
     blocked = await MasteryGradeTool().execute(
         _mastery_path_id=path_id,
         question_id=quiz["question_id"],
-        answer="先告诉我三角恒等式是什么？",
+        answer="Please explain what trigonometric identity means",
     )
     assert blocked.success is False
     assert "NOT graded" in blocked.content
@@ -1975,14 +1975,14 @@ async def _build_with_objective(path_id):
     build = MasteryBuildTool()
     return await build.execute(
         _mastery_path_id=path_id,
-        path_name="命题逻辑",
+        path_name="Propositional logic",
         modules=[
             {
-                "name": "布尔基础",
-                "objective": "读懂一个真值表并判断两个命题是否等价",
+                "name": "Boolean basics",
+                "objective": "Read a truth table and decide whether two statements are equivalent",
                 "knowledge_points": [
-                    {"name": "真值表", "type": "memory"},
-                    {"name": "XOR 的意义", "type": "concept"},
+                    {"name": "Truth tables", "type": "memory"},
+                    {"name": "What XOR means", "type": "concept"},
                 ],
             }
         ],
@@ -1995,7 +1995,7 @@ async def test_build_keeps_the_module_objective(path_id):
     it has to survive the build that wrote it."""
     payload = json.loads((await _build_with_objective(path_id)).content)
     module = payload["map"]["modules"][0]
-    assert module["objective"] == "读懂一个真值表并判断两个命题是否等价"
+    assert module["objective"] == "Read a truth table and decide whether two statements are equivalent"
 
 
 @pytest.mark.asyncio
@@ -2012,7 +2012,7 @@ async def test_revise_rewrites_a_waypoint_and_resets_only_its_progress(path_id):
         rewrite=[
             {
                 "knowledge_point_id": target["id"],
-                "name": "用 XOR 判断两个命题何时等价",
+                "name": "Decide with XOR when two statements are equivalent",
                 "type": "procedure",
             }
         ],
@@ -2020,14 +2020,14 @@ async def test_revise_rewrites_a_waypoint_and_resets_only_its_progress(path_id):
     payload = json.loads(revised.content)
     assert payload["status"] == "revised"
     # The promise the revision had to stay inside is echoed back with it.
-    assert payload["module_objective"] == "读懂一个真值表并判断两个命题是否等价"
+    assert payload["module_objective"] == "Read a truth table and decide whether two statements are equivalent"
     names = [kp["name"] for kp in payload["knowledge_points"]]
-    assert names == ["真值表", "用 XOR 判断两个命题何时等价"]
+    assert names == ["Truth tables", "Decide with XOR when two statements are equivalent"]
     # A restated waypoint is a different waypoint: fresh id, progress reset,
     # and the tutor is told so it can say so.
     assert payload["knowledge_points"][1]["id"] != target["id"]
     assert payload["knowledge_points"][1]["type"] == "procedure"
-    assert payload["progress_reset"] == ["XOR 的意义"]
+    assert payload["progress_reset"] == ["What XOR means"]
     # The untouched waypoint keeps its identity, and so its evidence.
     assert payload["knowledge_points"][0]["id"] == module["knowledge_points"][0]["id"]
 
@@ -2197,10 +2197,10 @@ async def test_revise_adds_and_removes_within_one_module(path_id):
         _mastery_path_id=path_id,
         module_id=module["id"],
         remove=[module["knowledge_points"][0]["id"]],
-        add=[{"name": "德摩根定律", "type": "memory"}],
+        add=[{"name": "De Morgan's laws", "type": "memory"}],
     )
     payload = json.loads(revised.content)
-    assert [kp["name"] for kp in payload["knowledge_points"]] == ["XOR 的意义", "德摩根定律"]
+    assert [kp["name"] for kp in payload["knowledge_points"]] == ["What XOR means", "De Morgan's laws"]
     assert payload["progress_reset"] == []
 
 
@@ -2218,14 +2218,14 @@ async def test_revise_refuses_to_erase_a_mastered_waypoint(path_id):
         knowledge_point_id=concept["id"],
         _learner_message="XOR is exclusive or.",
         passed=True,
-        explanation="学习者说清楚了 XOR 与等价的关系。",
+        explanation="The learner explained how XOR and equivalence relate.",
     )
     assert json.loads(assessed.content)["mastered"] is True
 
     refused = await MasteryReviseTool().execute(
         _mastery_path_id=path_id,
         module_id=module["id"],
-        rewrite=[{"knowledge_point_id": concept["id"], "name": "换一个说法"}],
+        rewrite=[{"knowledge_point_id": concept["id"], "name": "say it another way"}],
     )
     assert refused.success is False
     assert "already mastered" in refused.content
@@ -2247,7 +2247,7 @@ async def test_revise_rejects_an_unknown_module_by_listing_the_real_ones(path_id
         remove=["whatever"],
     )
     assert result.success is False
-    assert "布尔基础" in result.content
+    assert "Boolean basics" in result.content
 
 
 # ── intake: who is learning this goal ───────────────────────────────────────
@@ -2266,12 +2266,12 @@ async def test_status_asks_for_intake_until_the_learner_has_been_asked(path_id):
 
     await MasteryProfileTool().execute(
         _mastery_path_id=path_id,
-        prior_knowledge="矩阵乘法会，特征值忘了",
-        time_budget="两周，每天晚上一小时",
+        prior_knowledge="I can multiply matrices; I forgot eigenvalues",
+        time_budget="two weeks, an hour each evening",
     )
     after = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
     assert after["intake_needed"] is False
-    assert after["learner_profile"]["time_budget"] == "两周，每天晚上一小时"
+    assert after["learner_profile"]["time_budget"] == "two weeks, an hour each evening"
 
 
 @pytest.mark.asyncio
@@ -2281,13 +2281,13 @@ async def test_the_profile_travels_with_every_status_call_not_just_the_first(pat
     from deeptutor.tools.mastery_tool import MasteryProfileTool
 
     await MasteryProfileTool().execute(
-        _mastery_path_id=path_id, preferences="中文讲解，术语保留英文"
+        _mastery_path_id=path_id, preferences="explain in English, keep the technical terms"
     )
     await _build_basic(path_id)
 
     status = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
     assert status["status"] == "active"
-    assert status["learner_profile"]["preferences"] == "中文讲解，术语保留英文"
+    assert status["learner_profile"]["preferences"] == "explain in English, keep the technical terms"
     assert status["intake_needed"] is False
 
 
@@ -2298,19 +2298,19 @@ async def test_a_correction_merges_instead_of_wiping_the_other_answers(path_id):
     profile = MasteryProfileTool()
     await profile.execute(
         _mastery_path_id=path_id,
-        prior_knowledge="学过一学期线性代数",
-        target_level="能看懂论文里的推导",
-        time_budget="一个月",
+        prior_knowledge="One semester of linear algebra",
+        target_level="Follow a derivation in a paper",
+        time_budget="one month",
     )
     # Months later: only the time changed.
     corrected = json.loads(
-        (await profile.execute(_mastery_path_id=path_id, time_budget="改成两周")).content
+        (await profile.execute(_mastery_path_id=path_id, time_budget="two weeks now")).content
     )
     assert corrected["updated_fields"] == ["time_budget"]
     expected_answers = {
-        "prior_knowledge": "学过一学期线性代数",
-        "target_level": "能看懂论文里的推导",
-        "time_budget": "改成两周",
+        "prior_knowledge": "One semester of linear algebra",
+        "target_level": "Follow a derivation in a paper",
+        "time_budget": "two weeks now",
         "preferences": "",
         "teaching_strategy": "probe_first",
         "notes": "",
@@ -2346,9 +2346,9 @@ async def test_resending_an_unchanged_answer_reports_no_new_information(path_id)
     from deeptutor.tools.mastery_tool import MasteryProfileTool
 
     profile = MasteryProfileTool()
-    await profile.execute(_mastery_path_id=path_id, target_level="能自己实现一遍")
+    await profile.execute(_mastery_path_id=path_id, target_level="implement it once myself")
     again = json.loads(
-        (await profile.execute(_mastery_path_id=path_id, target_level="能自己实现一遍")).content
+        (await profile.execute(_mastery_path_id=path_id, target_level="implement it once myself")).content
     )
     assert again["updated_fields"] == []
 

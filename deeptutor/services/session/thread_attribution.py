@@ -58,12 +58,6 @@ _EN_PROMPT = re.compile(
     r"(?P<selection>.*?)(?=\n\s*Source session:|\Z)",
     re.DOTALL,
 )
-_ZH_PROMPT = re.compile(
-    r"\[原消息上下文\]\s*\n\s*消息角色：\s*(?P<role>\w+)\s*\n"
-    r"(?P<containing>.*?)\n\s*\[用户精确选中的内容\]\s*\n"
-    r"(?P<selection>.*?)(?=\n\s*来源会话：|\Z)",
-    re.DOTALL,
-)
 
 # Parent locks are per event loop and per store (account). A loop can outlive
 # individual calls, so a WeakKeyDictionary keeps the registry from pinning
@@ -248,7 +242,7 @@ class _ThreadEvidence:
 
 
 def _parse_prompt_evidence(system: str) -> _PromptEvidence | None:
-    for pattern in (_EN_PROMPT, _ZH_PROMPT):
+    for pattern in (_EN_PROMPT,):
         match = pattern.search(system)
         if match is None:
             continue

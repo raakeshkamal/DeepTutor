@@ -55,18 +55,18 @@ def _summary_table(
         return "、".join(domain_label(v) if as_domain else v for v in vals)
 
     table = Table(title=title, show_header=False, title_style="bold")
-    table.add_column("字段", style="dim")
-    table.add_column("值")
+    table.add_column("Field", style="dim")
+    table.add_column("Value")
     table.add_row("hub", hub)
     table.add_row("slug", slug)
-    table.add_row("version", version or "[red]缺失[/]")
+    table.add_row("version", version or "[red]missing[/]")
     track = overrides.get("track", "")
-    table.add_row("track", f"{track_label(track)} [dim]{track}[/]" if track else "[red]缺失[/]")
+    table.add_row("track", f"{track_label(track)} [dim]{track}[/]" if track else "[red]missing[/]")
     table.add_row("language", overrides.get("language", ""))
-    table.add_row("domains", shown("domains", "[dim]通用[/]", as_domain=True))
-    table.add_row("stages", shown("stages", "[dim]全学段[/]"))
+    table.add_row("domains", shown("domains", "[dim]general[/]", as_domain=True))
+    table.add_row("stages", shown("stages", "[dim]all stages[/]"))
     table.add_row("forms", shown("forms", "[dim]—[/]"))
-    table.add_row("audiences", shown("audiences", "[dim]学习者[/]"))
+    table.add_row("audiences", shown("audiences", "[dim]learners[/]"))
     table.add_row("tags", shown("tags", "[dim]—[/]"))
     return table
 
@@ -187,14 +187,14 @@ def register(app: typer.Typer) -> None:
     @app.command("login")
     def skill_login(
         provider: str | None = typer.Argument(
-            None, help="登录方式：github | google（不填则在终端询问）。"
+            None, help="Sign-in provider: github | google (prompted in the terminal when omitted)."
         ),
         hub: str | None = typer.Option(None, "--hub", help="Target hub (default from settings)."),
         no_browser: bool = typer.Option(
-            False, "--no-browser", help="不自动打开浏览器，只打印授权链接。"
+            False, "--no-browser", help="Do not open a browser; print the authorization link instead."
         ),
     ) -> None:
-        """浏览器授权登录到 skill hub，令牌保存在本地供 publish / update 使用。"""
+        """Sign in to the skill hub in a browser; the token is saved for publish / update."""
         from deeptutor.services.skill import credentials
         from deeptutor.services.skill.hub import HubError, default_hub, get_hub_provider
         from deeptutor.services.skill.taxonomy import Option
@@ -210,7 +210,7 @@ def register(app: typer.Typer) -> None:
             raise typer.Exit(code=1)
         base_url = getattr(provider_obj, "base_url", None)
         if not base_url:
-            console.print(f"[bold red]Hub `{target_hub}` 不支持网页登录（非 clawhub 型）。[/]")
+            console.print(f"[bold red]Hub `{target_hub}` does not support browser sign-in (not a clawhub hub).[/]")
             raise typer.Exit(code=1)
         origin = hub_origin_from_base(str(base_url))
 
@@ -218,42 +218,42 @@ def register(app: typer.Typer) -> None:
         if prov not in ("github", "google"):
             prov = select_one(
                 [Option("github", "GitHub", "GitHub"), Option("google", "Google", "Google")],
-                "选择登录方式",
+                "Sign-in provider",
             )
 
-        console.print(f"[dim]在浏览器完成 {prov} 授权（hub: {target_hub}）…[/]")
+        console.print(f"[dim]Finish the {prov} authorization in the browser (hub: {target_hub})…[/]")
         result = run_login(
             origin,
             prov,
             on_url=lambda u: console.print(
-                f"  若浏览器未自动打开，请手动访问：\n  [underline]{u}[/]"
+                f"  If the browser did not open, visit this link:\n  [underline]{u}[/]"
             ),
             open_browser=not no_browser,
         )
         if result.error or not result.token:
-            console.print(f"[bold red]登录失败：[/] {result.error or '未收到令牌'}")
+            console.print(f"[bold red]Sign-in failed:[/] {result.error or 'no token received'}")
             raise typer.Exit(code=1)
         try:
             credentials.store_token(target_hub, result.token, login=result.login)
         except RuntimeError as exc:
-            console.print(f"[bold red]令牌保存失败：[/] {exc}")
+            console.print(f"[bold red]Could not save the token:[/] {exc}")
             raise typer.Exit(code=1)
         who = f" as @{result.login}" if result.login else ""
-        console.print(f"[bold green]已登录[/] {target_hub}{who}，令牌已保存到本地。")
+        console.print(f"[bold green]Signed in[/] {target_hub}{who}; the token is saved locally.")
 
     @app.command("logout")
     def skill_logout(
         hub: str | None = typer.Option(None, "--hub", help="Target hub (default from settings)."),
     ) -> None:
-        """清除本地保存的某个 hub 登录令牌。"""
+        """Delete the locally saved token for one hub."""
         from deeptutor.services.skill import credentials
         from deeptutor.services.skill.hub import default_hub
 
         target_hub = (hub or default_hub()).strip().lower()
         if credentials.clear_token(target_hub):
-            console.print(f"[green]已登出[/] {target_hub}。")
+            console.print(f"[green]Signed out[/] {target_hub}.")
         else:
-            console.print(f"[dim]{target_hub} 本来就没有保存的令牌。[/]")
+            console.print(f"[dim]No saved token for {target_hub}.[/]")
 
     @app.command("publish")
     def skill_publish(
@@ -305,14 +305,14 @@ def register(app: typer.Typer) -> None:
         for warning in pre.warnings:
             console.print(f"[yellow]⚠[/] {warning}")
         if not pre.ok:
-            console.print("[bold red]格式预检未通过，请先修复：[/]")
+            console.print("[bold red]The format check failed. Fix these first:[/]")
             for err in pre.errors:
                 console.print(f"  [red]✗[/] {err}")
-            console.print("  [dim]格式规范见 https://eduhub.deeptutor.info/skill-format.md[/]")
+            console.print("  [dim]Format rules: https://eduhub.deeptutor.info/skill-format.md[/]")
             raise typer.Exit(code=1)
         console.print(
-            f"[green]✓[/] 格式预检通过 "
-            f"[dim]({pre.file_count} 个文件, {pre.total_bytes // 1024} KB)[/]"
+            f"[green]✓[/] Format check passed "
+            f"[dim]({pre.file_count} files, {pre.total_bytes // 1024} KB)[/]"
         )
 
         fm = read_skill_metadata(directory)
@@ -324,36 +324,36 @@ def register(app: typer.Typer) -> None:
             # step 4: required track + optional facets, pre-filled from frontmatter
             overrides = collect_classification({**fm, "track": track or fm.get("track")})
             if not eff_version:
-                eff_version = typer.prompt("\n版本号 version (semver)", default="1.0.0").strip()
+                eff_version = typer.prompt("\nVersion (semver)", default="1.0.0").strip()
             # step 5: confirmation summary
             preview_slug, _ = resolve_publish_identity(directory, slug=slug, version=eff_version)
             console.print(
                 _summary_table(
-                    "确认发布信息",
+                    "Confirm the publish details",
                     hub=target_hub,
                     slug=preview_slug,
                     version=eff_version,
                     overrides=overrides,
                 )
             )
-            if not typer.confirm("确认提交？", default=True):
-                console.print("[dim]已取消。[/]")
+            if not typer.confirm("Submit now?", default=True):
+                console.print("[dim]Cancelled.[/]")
                 raise typer.Exit(code=0)
         else:
             # Non-interactive (CI): track must come from --track or frontmatter.
             eff_track = track or str(fm.get("track") or "")
             if not eff_track:
                 console.print(
-                    "[bold red]缺少 track。[/] 加 --track，或在 SKILL.md 写 track:，"
-                    "或去掉 --yes 走交互式打标。"
+                    "[bold red]track is missing.[/] Pass --track, write track: in SKILL.md, "
+                    "or drop --yes and tag interactively."
                 )
                 raise typer.Exit(code=1)
 
         tok = _resolve_token(token, target_hub)
         if not tok:
             console.print(
-                "[bold red]未登录。[/] 运行 [bold]deeptutor skills login[/] 完成浏览器授权，"
-                "或用 --token / $DEEPTUTOR_HUB_TOKEN 传入令牌。"
+                "[bold red]Not signed in.[/] Run [bold]deeptutor skills login[/] to authorize in a browser, "
+                "or pass a token with --token / $DEEPTUTOR_HUB_TOKEN."
             )
             raise typer.Exit(code=1)
 
@@ -381,17 +381,18 @@ def register(app: typer.Typer) -> None:
     @app.command("update")
     def skill_update(
         directory: str | None = typer.Argument(
-            None, help="新版本的 skill 目录（升级新版本时用；回退不需要）。"
+            None, help="Skill directory for a new version (not needed for a rollback)."
         ),
         hub: str | None = typer.Option(None, "--hub", help="Target hub (default from settings)."),
         token: str | None = typer.Option(
             None, "--token", help="Publish token; else env / `deeptutor skills login`."
         ),
     ) -> None:
-        """维护已发布技能：列出我的技能 → 选一个 → 回退旧版本，或发布新版本。
+        """Maintain a published skill: list mine, pick one, then roll back or upgrade.
 
-        升级新版本时，打标环节默认沿用该技能当前的 track 与各维度标签；回退则
-        把 ``latest`` 指针指回某个更旧的已发布版本，不新建版本。
+        An upgrade reuses the skill's current track and facet labels as the
+        tagging defaults. A rollback points ``latest`` at an older published
+        version and creates nothing.
         """
         import sys
 
@@ -409,29 +410,29 @@ def register(app: typer.Typer) -> None:
 
         target_hub = (hub or default_hub()).strip().lower()
         if not sys.stdin.isatty():
-            console.print("[bold red]update 是交互式命令，请在终端中运行。[/]")
+            console.print("[bold red]update is interactive; run it in a terminal.[/]")
             raise typer.Exit(code=1)
 
         tok = _resolve_token(token, target_hub)
         if not tok:
             console.print(
-                "[bold red]未登录。[/] 运行 [bold]deeptutor skills login[/] 完成浏览器授权，"
-                "或用 --token 传入令牌。"
+                "[bold red]Not signed in.[/] Run [bold]deeptutor skills login[/] to authorize in a browser, "
+                "or pass --token."
             )
             raise typer.Exit(code=1)
 
         provider = get_hub_provider(target_hub)
         lister = getattr(provider, "list_my_skills", None)
         if not callable(lister):
-            console.print(f"[bold red]Hub `{target_hub}` 不支持列出已发布技能。[/]")
+            console.print(f"[bold red]Hub `{target_hub}` cannot list published skills.[/]")
             raise typer.Exit(code=1)
         try:
             mine = [s for s in lister(tok) if s.get("slug")]
         except HubError as exc:
-            console.print(f"[bold red]获取失败：[/] {exc}")
+            console.print(f"[bold red]Fetch failed:[/] {exc}")
             raise typer.Exit(code=1)
         if not mine:
-            console.print(f"[dim]你还没有在 {target_hub} 发布过技能。[/]")
+            console.print(f"[dim]You have not published a skill to {target_hub} yet.[/]")
             raise typer.Exit(code=0)
 
         # ── step 3: pick a skill, then pick the action ────────────────────
@@ -443,81 +444,81 @@ def register(app: typer.Typer) -> None:
             )
             for s in mine
         ]
-        chosen_slug = select_one(skill_opts, "选择要更新的技能")
+        chosen_slug = select_one(skill_opts, "Skill to update")
         chosen = next(s for s in mine if s.get("slug") == chosen_slug)
         versions = [str(v) for v in (chosen.get("versions") or [])]
         current = str(chosen.get("version") or "")
 
         action = select_one(
             [
-                Option("rollback", "回退版本（把 latest 指回旧版本）", "Roll back"),
-                Option("upgrade", "发布新版本", "Publish a new version"),
+                Option("rollback", "Roll back"),
+                Option("upgrade", "Publish a new version"),
             ],
-            f"对 {chosen_slug} 做什么？",
+            f"What do you want to do with {chosen_slug}?",
         )
 
         # ── rollback: move latest to an older version ─────────────────────
         if action == "rollback":
             if len([v for v in versions if v != current]) == 0:
-                console.print(f"[dim]{chosen_slug} 只有一个版本（{current}），无法回退。[/]")
+                console.print(f"[dim]{chosen_slug} has only one version ({current}); nothing to roll back to.[/]")
                 raise typer.Exit(code=0)
-            version_opts = [Option(v, "← 当前 latest" if v == current else "", v) for v in versions]
-            target_version = select_one(version_opts, "回退 latest 到哪个版本？")
+            version_opts = [Option(v, f"{v}  ← current latest" if v == current else v) for v in versions]
+            target_version = select_one(version_opts, "Version to point latest at")
             if target_version == current:
-                console.print("[dim]已是当前 latest，无需回退。[/]")
+                console.print("[dim]That is already latest; nothing to roll back.[/]")
                 raise typer.Exit(code=0)
             if not typer.confirm(
-                f"把 {chosen_slug} 的 latest 从 {current or '-'} 回退到 {target_version}？",
+                f"Point {chosen_slug} latest from {current or '-'} back to {target_version}?",
                 default=True,
             ):
-                console.print("[dim]已取消。[/]")
+                console.print("[dim]Cancelled.[/]")
                 raise typer.Exit(code=0)
             tag_setter = getattr(provider, "set_dist_tag", None)
             if not callable(tag_setter):
-                console.print(f"[bold red]Hub `{target_hub}` 不支持回退 latest。[/]")
+                console.print(f"[bold red]Hub `{target_hub}` cannot roll back latest.[/]")
                 raise typer.Exit(code=1)
             try:
                 tag_setter(chosen_slug, version=target_version, token=tok)
             except HubError as exc:
-                console.print(f"[bold red]回退失败：[/] {exc}")
+                console.print(f"[bold red]Rollback failed:[/] {exc}")
                 raise typer.Exit(code=1)
             console.print(
-                f"[bold green]已回退[/] {chosen_slug} 的 latest → [bold]{target_version}[/]"
+                f"[bold green]Rolled back[/] {chosen_slug} latest → [bold]{target_version}[/]"
             )
             return
 
         # ── upgrade: publish a new version (tags default to current) ──────
         if not directory:
-            directory = typer.prompt("新版本的 skill 目录路径").strip()
+            directory = typer.prompt("Skill directory for the new version").strip()
         pre = preflight_skill_dir(directory)
         for warning in pre.warnings:
             console.print(f"[yellow]⚠[/] {warning}")
         if not pre.ok:
-            console.print("[bold red]格式预检未通过，请先修复：[/]")
+            console.print("[bold red]The format check failed. Fix these first:[/]")
             for err in pre.errors:
                 console.print(f"  [red]✗[/] {err}")
             raise typer.Exit(code=1)
         console.print(
-            f"[green]✓[/] 格式预检通过 "
-            f"[dim]({pre.file_count} 个文件, {pre.total_bytes // 1024} KB)[/]"
+            f"[green]✓[/] Format check passed "
+            f"[dim]({pre.file_count} files, {pre.total_bytes // 1024} KB)[/]"
         )
 
         overrides = collect_classification(chosen)
         new_version = typer.prompt(
-            f"\n新版本号 version (semver，当前 latest = {current or '-'})"
+            f"\nNew version (semver, current latest = {current or '-'})"
         ).strip()
 
         console.print(
             _summary_table(
-                "确认升级信息",
+                "Confirm the upgrade details",
                 hub=target_hub,
                 slug=chosen_slug,
                 version=new_version,
                 overrides=overrides,
             )
         )
-        if not typer.confirm("确认发布新版本？", default=True):
-            console.print("[dim]已取消。[/]")
+        if not typer.confirm("Publish the new version?", default=True):
+            console.print("[dim]Cancelled.[/]")
             raise typer.Exit(code=0)
 
         try:

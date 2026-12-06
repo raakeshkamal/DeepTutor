@@ -14,7 +14,7 @@ Two consumers:
   * ``reading.extract`` — maps markers to section locators so the reader pane
     can display each image next to the section that contains it.
 
-Markers use a fixed, greppable format (``[图片 3: image-03.png]``) so both
+Markers use a fixed, greppable format (``[Image 3: image-03.png]``) so both
 consumers and the model itself can tie an image back to its position without
 any side-channel. Numbering is 1-based and document-wide, matching the
 ``name`` given to each :class:`EmbeddedImage`.
@@ -196,13 +196,13 @@ class ImageCollection:
         """One-line note for the extracted text describing what was dropped."""
         parts: list[str] = []
         if self.skipped_vector:
-            parts.append(f"{self.skipped_vector} 张矢量图(EMF/WMF)未提取")
+            parts.append(f"{self.skipped_vector} vector image(s) (EMF/WMF) not extracted")
         if self.skipped_other:
-            parts.append(f"{self.skipped_other} 张不支持的图片格式未提取")
+            parts.append(f"{self.skipped_other} unsupported image format(s) not extracted")
         if self.skipped_budget:
-            parts.append(f"{self.skipped_budget} 张图片超出数量/大小上限未提取")
+            parts.append(f"{self.skipped_budget} image(s) over the count/size limit not extracted")
         if self.skipped_page_budget:
-            parts.append(f"{self.skipped_page_budget} 张超出单页上限未提取")
+            parts.append(f"{self.skipped_page_budget} image(s) over the per-page limit not extracted")
         if not parts:
             return ""
         return "[" + "，".join(parts) + "]"
@@ -244,10 +244,10 @@ def image_index_from_name(name: str) -> int:
 
 def build_marker(image: EmbeddedImage) -> str:
     """The canonical in-text marker for one image."""
-    return f"[图片 {image_index_from_name(image.name)}: {image.name}]"
+    return f"[Image {image_index_from_name(image.name)}: {image.name}]"
 
 
-_MARKER_PATTERN = re.compile(r"\[图片 (\d+): ([^\]\s]+)\]")
+_MARKER_PATTERN = re.compile(r"\[Image (\d+): ([^\]\s]+)\]")
 
 
 def find_markers(text: str) -> list[tuple[int, str]]:

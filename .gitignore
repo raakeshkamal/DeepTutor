@@ -231,7 +231,7 @@ $RECYCLE.BIN/
 *.backup
 
 # Local scripts
-启动 DeepTutor.bat
+Start DeepTutor.bat
 
 # ============================================
 # Testing and Coverage

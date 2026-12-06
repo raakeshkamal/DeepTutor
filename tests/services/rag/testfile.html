@@ -1,94 +1,94 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>深度学习基础 - 测试文档</title>
+    <title>Deep Learning Basics - Test Document</title>
 </head>
 <body>
     <header>
-        <h1>深度学习基础教程</h1>
-        <p>本文档用于RAG管道测试</p>
+        <h1>Deep Learning Basics</h1>
+        <p>This document exists to test the RAG pipeline</p>
     </header>
 
     <main>
         <article>
-            <h2>什么是深度学习？</h2>
-            <p>深度学习（Deep Learning）是机器学习的一个分支，它使用多层神经网络来学习数据的层次化表示。深度学习在图像识别、自然语言处理和语音识别等领域取得了突破性进展。</p>
+            <h2>What is deep learning?</h2>
+            <p>Deep learning is a branch of machine learning that uses multilayer neural networks to learn a layered representation of data. It has made breakthroughs in image recognition, natural language processing and speech recognition.</p>
 
-            <h3>神经网络的基本组成</h3>
+            <h3>The parts of a neural network</h3>
             <ul>
-                <li><strong>输入层</strong>：接收原始数据</li>
-                <li><strong>隐藏层</strong>：进行特征提取和转换</li>
-                <li><strong>输出层</strong>：产生最终预测结果</li>
+                <li><strong>Input layer</strong>: receives the raw data</li>
+                <li><strong>Hidden layers</strong>: extract and transform features</li>
+                <li><strong>Output layer</strong>: produces the final prediction</li>
             </ul>
 
-            <h3>常见的深度学习模型</h3>
+            <h3>Common model families</h3>
             <table border="1">
                 <thead>
                     <tr>
-                        <th>模型类型</th>
-                        <th>主要应用</th>
-                        <th>特点</th>
+                        <th>Model family</th>
+                        <th>Main use</th>
+                        <th>Property</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td>卷积神经网络 (CNN)</td>
-                        <td>图像分类、目标检测</td>
-                        <td>局部感受野、参数共享</td>
+                        <td>Convolutional network (CNN)</td>
+                        <td>Image classification, object detection</td>
+                        <td>Local receptive field, shared weights</td>
                     </tr>
                     <tr>
-                        <td>循环神经网络 (RNN)</td>
-                        <td>序列建模、时间序列预测</td>
-                        <td>处理变长序列、记忆功能</td>
+                        <td>Recurrent network (RNN)</td>
+                        <td>Sequence modelling, time series prediction</td>
+                        <td>Variable-length input, memory</td>
                     </tr>
                     <tr>
                         <td>Transformer</td>
-                        <td>自然语言处理、大语言模型</td>
-                        <td>自注意力机制、并行计算</td>
+                        <td>Natural language processing, large language models</td>
+                        <td>Self attention, parallel computation</td>
                     </tr>
                 </tbody>
             </table>
 
-            <h2>深度学习的训练过程</h2>
+            <h2>How training works</h2>
             <ol>
-                <li>数据预处理：清洗、归一化、数据增强</li>
-                <li>前向传播：计算预测值</li>
-                <li>损失计算：比较预测值与真实值</li>
-                <li>反向传播：计算梯度</li>
-                <li>参数更新：使用优化器更新权重</li>
+                <li>Data preparation: cleaning, normalisation, augmentation</li>
+                <li>Forward pass: compute the prediction</li>
+                <li>Loss: compare the prediction with the target</li>
+                <li>Backward pass: compute the gradients</li>
+                <li>Update: apply the optimiser to the weights</li>
             </ol>
 
-            <h3>常用激活函数</h3>
-            <p>激活函数为神经网络引入非线性，常用的激活函数包括：</p>
+            <h3>Common activation functions</h3>
+            <p>An activation function adds non-linearity to the network. The usual ones are:</p>
             <ul>
                 <li><code>ReLU</code>: f(x) = max(0, x)</li>
                 <li><code>Sigmoid</code>: f(x) = 1 / (1 + e^(-x))</li>
                 <li><code>Tanh</code>: f(x) = (e^x - e^(-x)) / (e^x + e^(-x))</li>
-                <li><code>Softmax</code>: 用于多分类问题的输出层</li>
+                <li><code>Softmax</code>: the output layer for a multi-class question</li>
             </ul>
 
             <blockquote>
-                <p>"深度学习的成功在于其能够自动学习特征表示，而无需人工设计特征。"</p>
-                <footer>—— Yann LeCun, Geoffrey Hinton, Yoshua Bengio</footer>
+                <p>"Deep learning works because it learns its own features instead of depending on hand-designed ones."</p>
+                <footer>— Yann LeCun, Geoffrey Hinton, Yoshua Bengio</footer>
             </blockquote>
         </article>
 
         <aside>
-            <h3>相关资源</h3>
+            <h3>Related resources</h3>
             <nav>
                 <ul>
-                    <li><a href="https://pytorch.org">PyTorch 官方文档</a></li>
-                    <li><a href="https://tensorflow.org">TensorFlow 官方文档</a></li>
-                    <li><a href="https://keras.io">Keras 教程</a></li>
+                    <li><a href="https://pytorch.org">PyTorch documentation</a></li>
+                    <li><a href="https://tensorflow.org">TensorFlow documentation</a></li>
+                    <li><a href="https://keras.io">Keras tutorials</a></li>
                 </ul>
             </nav>
         </aside>
     </main>
 
     <footer>
-        <p>© 2024 DeepTutor 测试文件 | 仅用于单元测试</p>
+        <p>© 2024 DeepTutor test file | unit tests only</p>
     </footer>
 </body>
 </html>

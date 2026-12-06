@@ -148,7 +148,11 @@ async def test_prepare_lesson_tool_delegates_to_the_agent(
         return {"status": "ready", "coverage": {"complete": True}, "sources": []}
 
     monkeypatch.setattr(lesson_agent, "prepare_lesson", fake_prepare_lesson)
-    monkeypatch.setattr(tools, "_new_service", lambda: SimpleNamespace(store=object()))
+    # The tool reads the path before it calls the agent, so the stub store
+    # answers a load. The objective guard returns early here, so an empty
+    # progress object is enough.
+    stub_store = SimpleNamespace(load=lambda _path_id: SimpleNamespace())
+    monkeypatch.setattr(tools, "_new_service", lambda: SimpleNamespace(store=stub_store))
     monkeypatch.setattr(stream_bus, "get_bus", lambda _turn_id: None)
     monkeypatch.setattr(llm_config, "get_llm_config", lambda: object())
 

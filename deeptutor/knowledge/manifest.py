@@ -292,101 +292,64 @@ def _size_of(path: Path) -> int:
 # and the tool report describe the same facts in the same words.
 # ---------------------------------------------------------------------------
 
-_STATUS_LABELS: dict[str, dict[str, str]] = {
-    "en": {
-        "ready": "index ready",
-        "needs_reindex": "needs reindexing, retrieval may be incomplete",
-        "processing": "still indexing, retrieval may be incomplete",
-        "initializing": "still indexing, retrieval may be incomplete",
-        "error": "indexing failed, retrieval may be unavailable",
-    },
-    "zh": {
-        "ready": "索引就绪",
-        "needs_reindex": "需要重建索引，检索结果可能不完整",
-        "processing": "正在索引，检索结果可能不完整",
-        "initializing": "正在索引，检索结果可能不完整",
-        "error": "索引失败，检索可能不可用",
-    },
+_STATUS_LABELS: dict[str, str] = {
+    "ready": "index ready",
+    "needs_reindex": "needs reindexing, retrieval may be incomplete",
+    "processing": "still indexing, retrieval may be incomplete",
+    "initializing": "still indexing, retrieval may be incomplete",
+    "error": "indexing failed, retrieval may be unavailable",
 }
 
 # Complete sentences, so the manifest note and the tool report can share one
 # wording instead of each phrasing the same fact its own way.
-_UNAVAILABLE_LABELS: dict[str, dict[str, str]] = {
-    "en": {
-        UNAVAILABLE_REMOTE: "Hosted on a remote server; its document list cannot be read.",
-        UNAVAILABLE_AGENT: "A connected agent, not a document collection.",
-        UNAVAILABLE_MISSING: (
-            "Its document folder cannot be read right now — it may still be "
-            "under construction, or be an external folder that has moved."
-        ),
-    },
-    "zh": {
-        UNAVAILABLE_REMOTE: "由远端服务器托管，无法读取文档清单。",
-        UNAVAILABLE_AGENT: "是连接的智能体，不是文档集合。",
-        UNAVAILABLE_MISSING: "当前读不到它的文档目录——可能仍在创建中，也可能是外部文件夹已移动。",
-    },
+_UNAVAILABLE_LABELS: dict[str, str] = {
+    UNAVAILABLE_REMOTE: "Hosted on a remote server; its document list cannot be read.",
+    UNAVAILABLE_AGENT: "A connected agent, not a document collection.",
+    UNAVAILABLE_MISSING: (
+        "Its document folder cannot be read right now — it may still be "
+        "under construction, or be an external folder that has moved."
+    ),
 }
 
-_NOTE_TEXT: dict[str, dict[str, str]] = {
-    "en": {
-        "header": (
-            "[Knowledge Base Inventory]\n"
-            "What the attached knowledge bases actually contain, read from the "
-            "knowledge bases themselves."
-        ),
-        "empty": "no documents yet",
-        "total": "{count} document{plural}",
-        "omitted": "and {count} more, use kb_files for the full list",
-        "authority": (
-            "Answer questions about document counts, file names, and whether a "
-            "given file is present from this inventory — it is authoritative. "
-            "Retrieved passages only show what a search happened to match and "
-            "must never be used to infer how many documents a knowledge base "
-            "holds or whether one exists in it. Call kb_files for the full list "
-            "or to filter by name."
-        ),
-    },
-    "zh": {
-        "header": "[知识库清单]\n以下是已挂载知识库的真实文档构成，直接读取自各知识库本身。",
-        "empty": "暂无文档",
-        "total": "共 {count} 个文档",
-        "omitted": "另有 {count} 个未列出，可用 kb_files 查看完整清单",
-        "authority": (
-            "回答文档数量、文件名、某个文件是否存在这类问题时，一律以本清单为准，"
-            "它是权威事实。检索到的片段只代表某次搜索命中的内容，"
-            "绝不能用来推断知识库有多少文档、或某个文档是否存在。"
-            "需要完整清单或按名称筛选时，调用 kb_files。"
-        ),
-    },
+_NOTE_TEXT: dict[str, str] = {
+    "header": (
+        "[Knowledge Base Inventory]\n"
+        "What the attached knowledge bases actually contain, read from the "
+        "knowledge bases themselves."
+    ),
+    "empty": "no documents yet",
+    "total": "{count} document{plural}",
+    "omitted": "and {count} more, use kb_files for the full list",
+    "authority": (
+        "Answer questions about document counts, file names, and whether a "
+        "given file is present from this inventory — it is authoritative. "
+        "Retrieved passages only show what a search happened to match and "
+        "must never be used to infer how many documents a knowledge base "
+        "holds or whether one exists in it. Call kb_files for the full list "
+        "or to filter by name."
+    ),
 }
 
-_REPORT_TEXT: dict[str, dict[str, str]] = {
-    "en": {
-        "heading": 'Knowledge base "{name}"{qualifier}: {total} document{plural}.',
-        "empty": 'Knowledge base "{name}"{qualifier} holds no documents.',
-        "unavailable": 'Knowledge base "{name}": {reason}',
-        "matched": 'Matching "{pattern}": {count}.',
-        "no_match": 'No document name matches "{pattern}".',
-        "omitted": "Showing the first {shown}; {omitted} more not listed "
-        "(narrow with pattern, or raise limit).",
-    },
-    "zh": {
-        "heading": "知识库「{name}」{qualifier}共 {total} 个文档。",
-        "empty": "知识库「{name}」{qualifier}暂无文档。",
-        "unavailable": "知识库「{name}」：{reason}",
-        "matched": "匹配「{pattern}」的有 {count} 个。",
-        "no_match": "没有文档名匹配「{pattern}」。",
-        "omitted": "以下列出前 {shown} 个，另有 {omitted} 个未列出（可用 pattern 缩小范围或提高 limit）。",
-    },
+_REPORT_TEXT: dict[str, str] = {
+    "heading": 'Knowledge base "{name}"{qualifier}: {total} document{plural}.',
+    "empty": 'Knowledge base "{name}"{qualifier} holds no documents.',
+    "unavailable": 'Knowledge base "{name}": {reason}',
+    "matched": 'Matching "{pattern}": {count}.',
+    "no_match": 'No document name matches "{pattern}".',
+    "omitted": "Showing the first {shown}; {omitted} more not listed "
+    "(narrow with pattern, or raise limit).",
 }
 
 
 def _lang(language: str) -> str:
-    return "zh" if str(language or "en").lower().startswith("zh") else "en"
+    """One language ships. The parameter stays because callers pass a setting."""
+    del language
+    return "en"
 
 
 def _colon(language: str) -> str:
-    return "：" if language == "zh" else ": "
+    del language
+    return ": "
 
 
 def _total_label(manifest: KbManifest, text: Mapping[str, str]) -> str:
@@ -404,11 +367,12 @@ def _qualifier(manifest: KbManifest, language: str) -> str:
     parts = [part for part in (manifest.provider, _status_label(manifest, language)) if part]
     if not parts:
         return ""
-    return f"（{'，'.join(parts)}）" if language == "zh" else f" ({', '.join(parts)})"
+    return f" ({', '.join(parts)})"
 
 
 def _status_label(manifest: KbManifest, language: str) -> str:
-    return _STATUS_LABELS[language].get(manifest.status, "")
+    del language
+    return _STATUS_LABELS.get(manifest.status, "")
 
 
 def render_manifest_note(manifests: Sequence[KbManifest], *, language: str) -> str:
@@ -420,32 +384,32 @@ def render_manifest_note(manifests: Sequence[KbManifest], *, language: str) -> s
     if not manifests:
         return ""
     language = _lang(language)
-    text = _NOTE_TEXT[language]
+    text = _NOTE_TEXT
     lines = [f"- {_note_line(manifest, language)}" for manifest in manifests]
     return "\n".join([text["header"], *lines, text["authority"]])
 
 
 def _note_line(manifest: KbManifest, language: str) -> str:
-    text = _NOTE_TEXT[language]
+    text = _NOTE_TEXT
     head = f"{manifest.name}{_qualifier(manifest, language)}{_colon(language)}"
     if not manifest.enumerable:
-        return f"{head}{_UNAVAILABLE_LABELS[language][manifest.unavailable]}"
+        return f"{head}{_UNAVAILABLE_LABELS[manifest.unavailable]}"
     if not manifest.total:
         return f"{head}{text['empty']}"
     listed = "; ".join(document.name for document in manifest.documents)
     if manifest.omitted:
         tail = text["omitted"].format(count=manifest.omitted)
-        listed = f"{listed}（{tail}）" if language == "zh" else f"{listed} ({tail})"
+        listed = f"{listed} ({tail})"
     return f"{head}{_total_label(manifest, text)} — {listed}"
 
 
 def render_manifest_report(manifest: KbManifest, *, language: str) -> str:
     """The ``kb_files`` tool's answer for one knowledge base."""
     language = _lang(language)
-    text = _REPORT_TEXT[language]
+    text = _REPORT_TEXT
     qualifier = _qualifier(manifest, language)
     if not manifest.enumerable:
-        reason = _UNAVAILABLE_LABELS[language][manifest.unavailable]
+        reason = _UNAVAILABLE_LABELS[manifest.unavailable]
         return text["unavailable"].format(name=manifest.name, reason=reason)
     if not manifest.total:
         return text["empty"].format(name=manifest.name, qualifier=qualifier)

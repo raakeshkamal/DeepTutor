@@ -32,7 +32,7 @@ module.exports = {
         // which differs per machine and per OS — a serif heading rendered its
         // Latin in Lora and its Chinese in whatever the browser happened to
         // pick. Naming the CJK faces makes both scripts deterministic and
-        // pairs a Latin serif with a proper 宋体 rather than a stray fallback.
+        // pairs a Latin serif with a proper CJK serif rather than a stray fallback.
         sans: [
           'var(--font-sans)',
           'PingFang SC',

@@ -21,10 +21,10 @@ MAX_QUESTIONS = 30
 MAX_CONTENT = 24000
 _SKIP = {"header", "footer", "page_header", "page_footer", "page_number"}
 _PAIR = re.compile(r"(?<![\dA-Za-z.])(\d{1,3})\s*[-.]\s*(\d{1,3})(?!\d|[.-]\d)")
-_CHAPTER = re.compile(r"第\s*([零〇一二两三四五六七八九十百\d]+)\s*章")
-_START = re.compile(r"^\s*(?:(\d{1,3})\s*[-.]\s*(\d{1,3})[.、]?\s*|(\d{1,3})[.、]\s+)(?=\S)")
+_CHAPTER = re.compile(r"chapter\s*(\d+)", re.I)
+_START = re.compile(r"^\s*(?:(\d{1,3})\s*[-.]\s*(\d{1,3})[.):]?\s*|(\d{1,3})[.)]\s+)(?=\S)")
 _INTENT = re.compile(
-    r"习题|思考题|练习题|题干|题目|第.{0,8}题|解答|怎么做|怎么解|problem|exercise", re.I
+    r"question|exercise|problem set|problems?|how do (?:i|you) (?:solve|work)|solution", re.I
 )
 
 
@@ -33,17 +33,7 @@ def _normal(text: str) -> str:
 
 
 def _number(text: str) -> int:
-    if text.isdigit():
-        return int(text)
-    digits = dict(zip("零〇一二两三四五六七八九", [0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9]))
-    value = current = 0
-    for char in text:
-        if char in digits:
-            current = digits[char]
-        elif char in "十百":
-            value += (current or 1) * (10 if char == "十" else 100)
-            current = 0
-    return value + current
+    return int(text) if text.isdigit() else 0
 
 
 def requested_exercises(query: str) -> tuple[list[tuple[int, int]], str | None]:
@@ -51,12 +41,12 @@ def requested_exercises(query: str) -> tuple[list[tuple[int, int]], str | None]:
     query = _normal(query)
     explicit = bool(_INTENT.search(query))
     if not explicit and re.search(
-        r"公式|方程|图\s*\d|式\s*\d|节|section|equation|figure", query, re.I
+        r"formula|equation|figure\s*\d|section", query, re.I
     ):
         return [], None
     matches = list(_PAIR.finditer(query))
-    bare = re.sub(r"[\d\s.,、;:()\-]+", "", query) == ""
-    lookup_request = bool(re.search(r"找|查找|查一下|查下|搜索|lookup|find", query, re.I))
+    bare = re.sub(r"[\d\s.,;:()\-]+", "", query) == ""
+    lookup_request = bool(re.search(r"lookup|find|search", query, re.I))
     if not explicit and not bare and not lookup_request:
         return [], None
     keys = []
@@ -66,22 +56,22 @@ def requested_exercises(query: str) -> tuple[list[tuple[int, int]], str | None]:
             keys.append(key)
     chapter = _CHAPTER.search(query)
     if not keys and chapter:
-        for match in re.finditer(r"第?\s*(\d{1,3})\s*题", query[chapter.end() :]):
+        for match in re.finditer(r"(?:question|problem)\s*(\d{1,3})", query[chapter.end() :], re.I):
             key = (_number(chapter[1]), int(match[1]))
             if all(key) and key not in keys:
                 keys.append(key)
-    # Bounded explicit ranges, e.g. 2-13 至 2-15.
+    # Bounded explicit ranges, e.g. 2-13 to 2-15.
     for left, right in zip(matches, matches[1:]):
-        if re.fullmatch(r"\s*(?:到|至|~|～)\s*", query[left.end() : right.start()]):
+        if re.fullmatch(r"\s*(?:to|through|~)\s*", query[left.end() : right.start()], re.I):
             a, b = (int(left[1]), int(left[2])), (int(right[1]), int(right[2]))
             if a[0] == b[0] and 0 < b[1] - a[1] < MAX_QUESTIONS:
                 pos = keys.index(a)
                 keys[pos : pos + 1] = [(a[0], n) for n in range(a[1], b[1])]
     kind = (
-        "思考题"
-        if "思考题" in query
-        else "习题"
-        if re.search(r"习题|练习题|exercise", query, re.I)
+        "problem"
+        if re.search(r"\bproblems?\b", query, re.I)
+        else "exercise"
+        if re.search(r"\bexercises?\b", query, re.I)
         else None
     )
     return list(dict.fromkeys(keys)), kind
@@ -158,14 +148,14 @@ def collect_exercises(blocks: list[dict[str, Any]]) -> list[Exercise]:
             kind = None
             current = None
             continue
-        if compact in {"习题", "练习题", "思考题", "Exercises", "Problems"}:
-            kind = "思考题" if compact == "思考题" else "习题"
+        if compact.lower() in {"exercise", "exercises", "problem", "problems", "questions"}:
+            kind = "problem" if compact.lower().startswith("problem") else "exercise"
             current = None
             section_chapter = None
             continue
         if not kind:
             continue
-        caption = re.fullmatch(r"(?:习题|思考题)\s*(\d+)\s*[-.]\s*(\d+)", normal)
+        caption = re.fullmatch(r"(?:exercises?|problems?)\s*(\d+)\s*[-.]\s*(\d+)", normal, re.I)
         if caption and block.get("type") != "image":
             # OCR occasionally drops the next question's opening paragraph.
             # A later question's figure caption still gives us a boundary;
@@ -331,7 +321,10 @@ def lookup_exercises(
     if not keys:
         return None
     if len(keys) > MAX_QUESTIONS:
-        content = f"本次包含 {len(keys)} 个题号，请分批检索，每批不超过 {MAX_QUESTIONS} 题，以免遗漏题干。"
+        content = (
+            f"This request names {len(keys)} items. Ask again in batches of at most "
+            f"{MAX_QUESTIONS} so no question stem is dropped."
+        )
         return {
             "query": query,
             "answer": content,
@@ -406,7 +399,9 @@ def lookup_exercises(
     if not supported or (scoped and any(not matches for matches in candidates.values())):
         return None
     parts = [
-        "以下按题号定位现有解析原文；未定位到的题目不代表原书不存在，不能用图号、式号或相似题替代。"
+        "Answers below are located by question number from the parsed text. A number "
+        "that is not found does not mean the book lacks it, and a figure, equation or "
+        "similar question must never stand in for it."
     ]
     sources = []
     statuses = []
@@ -416,27 +411,31 @@ def lookup_exercises(
         statuses.append({"question": label, "status": status, "matches": len(matches)})
         if not matches:
             parts.append(
-                f"【{label}】未在当前解析的习题/思考题区域定位到；请核对书籍、章节、题型，必要时检查原页。"
+                f"[{label}] not located in the parsed exercise sections; check the book, "
+                "chapter and question type, or read the original page."
             )
             continue
         if len(matches) > 1:
             parts.append(
-                f"【{label}】存在 {len(matches)} 个候选，下面分别标明书名与题型，请勿混合题干。"
+                f"[{label}] has {len(matches)} candidates. Each is labelled with its book and "
+                "type; do not mix their question stems."
             )
         for source, exercise in matches[:4]:
             pages = sorted(exercise.pages)
-            page_label = ", ".join(map(str, pages)) or "未知"
+            page_label = ", ".join(map(str, pages)) or "unknown"
             text = "\n\n".join(exercise.parts)
-            title = f"{source.name}｜{exercise.kind} {label}｜PDF页 {page_label}"
+            title = f"{source.name} | {exercise.kind} {label} | PDF page {page_label}"
             note = (
-                "\n[本题涉及图示；文本不能代替图形条件，请核对上述原PDF页。]"
+                "\n[This item has a figure. Text cannot replace its graphical "
+                "conditions, so read the PDF pages above.]"
                 if exercise.images
                 else ""
             )
-            excerpt = f"【{title}】\n{text}{note}"
+            excerpt = f"[{title}]\n{text}{note}"
             if sum(map(len, parts)) + len(excerpt) > MAX_CONTENT:
                 parts.append(
-                    f"【{label}】内容超出本次返回长度，请缩小题号范围或检查原PDF页 {page_label}。"
+                    f"[{label}] is longer than one reply. Narrow the question-number "
+                    f"range or read PDF page {page_label}."
                 )
                 statuses[-1]["status"] = "needs_single_query"
                 continue

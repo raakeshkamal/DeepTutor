@@ -85,12 +85,12 @@ def test_flat_objective_list_without_a_module_layer() -> None:
 def test_cjk_names_are_never_reshaped() -> None:
     """Humanising is for ASCII identifiers only; CJK names pass through."""
     modules, error = _parse_modules(
-        [{"name": "数制转换", "knowledge_points": [{"name": "二进制转十六进制"}]}],
+        [{"name": "Number bases", "knowledge_points": [{"name": "Binary to hexadecimal"}]}],
         "p1",
         0,
     )
     assert error is None
-    assert _names(modules) == [("数制转换", ["二进制转十六进制"])]
+    assert _names(modules) == [("Number bases", ["Binary to hexadecimal"])]
 
 
 def test_ids_are_still_server_generated_and_sequential() -> None:

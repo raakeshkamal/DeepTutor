@@ -1,26 +1,6 @@
 """Supported reply languages used by core turn-request validation."""
 
-SUPPORTED_RESPONSE_LANGUAGES: tuple[str, ...] = (
-    "en",
-    "zh",
-    "zh-tw",
-    "ja",
-    "ko",
-    "es",
-    "fr",
-    "de",
-    "ru",
-    "pt",
-    "it",
-    "ar",
-    "pl",
-    "uk",
-    "ms",
-    "vi",
-    "tr",
-    "hi",
-    "hu",
-)
+SUPPORTED_RESPONSE_LANGUAGES: tuple[str, ...] = ("en",)
 
 
 def validate_reply_language_override(value: str | None) -> str | None:

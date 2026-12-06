@@ -2892,7 +2892,7 @@ class MasteryProfileTool(BaseTool):
     """Record what the learner said about themselves.
 
     Intake is not a form and not a moment. The first session asks; later
-    sessions correct — "I've done linear algebra since", "我时间变少了" — and
+    sessions correct — "I've done linear algebra since", "I have less time now" — and
     both go through here, merging rather than replacing so one correction
     never silently wipes the other three answers.
 
@@ -2944,8 +2944,8 @@ class MasteryProfileTool(BaseTool):
                     name="time_budget",
                     type="string",
                     description=(
-                        "How much time they have, as they said it ('两周，每晚一"
-                        "小时'). Sizes the outline."
+                        "How much time they have, as they said it ('two weeks, an "
+                        "hour each evening'). Sizes the outline."
                     ),
                     required=False,
                 ),

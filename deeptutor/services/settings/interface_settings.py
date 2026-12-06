@@ -15,11 +15,10 @@ import tempfile
 import threading
 from typing import Any, Literal
 
-from deeptutor.response_languages import SUPPORTED_RESPONSE_LANGUAGES
 from deeptutor.services.path_service import get_path_service
 from deeptutor.tools.builtin import USER_TOGGLEABLE_TOOL_NAMES
 
-UiLanguage = Literal["en", "zh", "fr", "de", "uk", "pl", "pt", "vi", "ja", "tr", "it", "hu"]
+UiLanguage = Literal["en"]
 
 DEFAULT_UI_SETTINGS: dict[str, Any] = {
     # "system" follows the OS. "snow" is the pure-white Default palette.
@@ -36,40 +35,6 @@ DEFAULT_UI_SETTINGS: dict[str, Any] = {
 
 _LOCKS_GUARD = threading.Lock()
 _LOCKS: dict[str, threading.Lock] = {}
-
-_RESPONSE_LANGUAGE_ALIASES: dict[str, str] = {
-    "english": "en",
-    "chinese": "zh",
-    "simplified chinese": "zh",
-    "traditional chinese": "zh-tw",
-    "japanese": "ja",
-    "korean": "ko",
-    "spanish": "es",
-    "french": "fr",
-    "français": "fr",
-    "francais": "fr",
-    "german": "de",
-    "russian": "ru",
-    "portuguese": "pt",
-    "português": "pt",
-    "turkish": "tr",
-    "türkçe": "tr",
-    "italian": "it",
-    "italiano": "it",
-    "arabic": "ar",
-    "polish": "pl",
-    "malay": "ms",
-    "bahasa melayu": "ms",
-    "vietnamese": "vi",
-    "tiếng việt": "vi",
-    "tieng viet": "vi",
-    "hindi": "hi",
-    "हिन्दी": "hi",
-    "हिंदी": "hi",
-    "hungarian": "hu",
-    "magyar": "hu",
-}
-
 
 def _settings_lock(path: Path) -> threading.Lock:
     """One lock per settings file, so a write only serialises its own file.
@@ -104,83 +69,24 @@ def _interface_settings_file():
 
 
 def _normalize_language(language: Any, default: str = "en") -> str:
+    """Return the one interface language this build ships.
+
+    An old ``interface.json`` may still carry another code. It reads as English
+    rather than raising, so an existing runtime home keeps working after the
+    upgrade.
     """
-    Normalize language codes:
-    - en/english -> en
-    - zh/chinese/cn -> zh
-    - fr/french/français -> fr
-    - de/german/deutsch -> de
-    - uk/ukrainian/ua -> uk
-    - pl/polish/polski -> pl
-    - vi/vietnamese/tiếng việt -> vi
-    - ja/jp/japanese -> ja
-    - hu/hungarian/magyar -> hu
-
-    An unknown code falls back to ``default`` rather than raising, so this is
-    also the gate that decides which languages exist at all: a locale shipped
-    in ``web/locales/`` but missing here is silently served as English.
-    """
-    if language is None or language == "":
-        language = default
-
-    if isinstance(language, str):
-        s = language.lower().strip().replace("_", "-")
-        base = s.split("-", 1)[0]
-        if s == "english" or base == "en":
-            return "en"
-        if s == "chinese" or base in {"zh", "cn"}:
-            return "zh"
-        if s in {"french", "français", "francais"} or base == "fr":
-            return "fr"
-        if s in {"german", "deutsch"} or base == "de":
-            return "de"
-        if s == "ukrainian" or base in {"uk", "ua"}:
-            return "uk"
-        if s in {"polish", "polski"} or base == "pl":
-            return "pl"
-        if s in {"portuguese", "português"} or base == "pt":
-            return "pt"
-        if s in {"vietnamese", "tiếng việt", "tieng viet"} or base == "vi":
-            return "vi"
-        if s in {"turkish", "türkçe"} or base == "tr":
-            return "tr"
-        if s in {"italian", "italiano"} or base == "it":
-            return "it"
-        if s == "japanese" or base in {"ja", "jp"}:
-            return "ja"
-        if s in {"hungarian", "magyar"} or base == "hu":
-            return "hu"
-
-    # Fall back to default
-    if isinstance(default, str):
-        return _normalize_language(default, "en")
+    del language, default
     return "en"
 
 
 def _normalize_response_language(language: Any, default: str = "en") -> str:
-    """Normalize only the wider model-output-language domain.
+    """Return the one model-output language this build ships.
 
-    Interface language remains en/zh. This function accepts the labels a user
-    may have copied from an issue or another deployment, then maps region
-    variants to their supported prompt-language base.
+    A saved value from another deployment reads as English. The signature is
+    unchanged because callers pass a value read from ``interface.json``.
     """
-    fallback = default if isinstance(default, str) and default.strip() else "en"
-    fallback = _normalize_response_language(fallback, "en") if fallback != "en" else "en"
-
-    if language is None or str(language).strip() == "":
-        language = fallback
-
-    if not isinstance(language, str):
-        return fallback
-
-    code = language.strip().lower().replace("_", "-")
-    code = _RESPONSE_LANGUAGE_ALIASES.get(code, code)
-    if code in SUPPORTED_RESPONSE_LANGUAGES:
-        return code
-    base = code.split("-", 1)[0]
-    if base in SUPPORTED_RESPONSE_LANGUAGES:
-        return base
-    return fallback
+    del language, default
+    return "en"
 
 
 def resolve_languages(saved: Mapping[str, Any]) -> dict[str, str]:

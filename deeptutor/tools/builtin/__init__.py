@@ -254,7 +254,7 @@ class RAGTool(_PromptHintsMixin, BaseTool):
                     type="string",
                     required=False,
                     nullable=True,
-                    description="Exact figure/table label, e.g. Figure 3.2 or 图3.2. Ambiguous references require source/page selection.",
+                    description="Exact figure/table label, e.g. Figure 3.2. Ambiguous references require source/page selection.",
                 ),
                 ToolParameter(
                     name="page",
@@ -1699,7 +1699,7 @@ class AskUserTool(_PromptHintsMixin, BaseTool):
                                 "type": "string",
                                 "description": (
                                     "Very short tab label (max 12 chars), "
-                                    "e.g. 'Scope', 'Depth', '受众'."
+                                    "e.g. 'Scope', 'Depth', 'Audience'."
                                 ),
                             },
                             "options": {

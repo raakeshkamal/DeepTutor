@@ -230,9 +230,8 @@ test("each card gets the rounds that followed it", () => {
 });
 
 test("ask_user card prompts decode dense non-ASCII unicode escapes (#973)", () => {
-  const escaped =
-    "\\u300c\\u6570\\u5236\\u8f6c\\u6362\\u300d\\u8fd8\\u6ca1\\u8fc7\\u5173";
-  assert.equal(decodeEscapedUnicodeForDisplay(escaped), "「数制转换」还没过关");
+  const escaped = "caf\\u00e9\\u00e8\\u00ea";
+  assert.equal(decodeEscapedUnicodeForDisplay(escaped), "caféèê");
 
   const card = extractAskUserPayload([
     event("tool_result", {
@@ -244,11 +243,11 @@ test("ask_user card prompts decode dense non-ASCII unicode escapes (#973)", () =
             {
               id: "q1",
               prompt: escaped,
-              header: "\\u6570\\u5236\\u8f6c\\u6362",
+              header: "caf\\u00e9\\u00e8\\u00ea",
               options: [
                 {
                   label: "A",
-                  description: "\\u7ee7\\u7eed\\u7b54\\u9898",
+                  description: "caf\\u00e9\\u00e8\\u00ea",
                 },
               ],
             },
@@ -259,10 +258,10 @@ test("ask_user card prompts decode dense non-ASCII unicode escapes (#973)", () =
   ]);
 
   assert.ok(card);
-  assert.equal(card.payload.intro, "「数制转换」还没过关");
-  assert.equal(card.payload.questions[0].prompt, "「数制转换」还没过关");
-  assert.equal(card.payload.questions[0].header, "数制转换");
-  assert.equal(card.payload.questions[0].options[0].description, "继续答题");
+  assert.equal(card.payload.intro, "caféèê");
+  assert.equal(card.payload.questions[0].prompt, "caféèê");
+  assert.equal(card.payload.questions[0].header, "caféèê");
+  assert.equal(card.payload.questions[0].options[0].description, "caféèê");
 });
 
 // A settled message keeps only a semantic preview of its trace (and the
@@ -415,11 +414,11 @@ test("a resolved card splits the settled answer at its stamped offset", () => {
   assert.equal(segments[2].kind === "text" && segments[2].text, reply);
 });
 
-test("an offset measured before the CJK repair still cuts at the paragraph", () => {
+test("an offset measured before the emphasis repair still cuts at the paragraph", () => {
   // The stored text gained two spaces from the emphasis repair, so the
   // stamped offset now points two characters into the intro's last line.
-  const intro = "这里有 **「两」** 种读法。\n\n";
-  const reply = "你选了 B，原因如下。";
+  const intro = "There are **two** readings here.\n\n";
+  const reply = "You picked B; here is why.";
   const segments = extractMessageSegments(
     [
       previewCard("call-1"),

@@ -403,7 +403,7 @@ const EXISTING_RESEARCH_CITATION_LINK_REGEX = new RegExp(
   "gi",
 );
 const REFERENCE_LIST_START_REGEX =
-  /^##\s+(References|参考文献|参考资料)|<details\b[^>]*\bid=["']references["'][^>]*>/im;
+  /^##\s+(References|Bibliography)|<details\b[^>]*\bid=["']references["'][^>]*>/im;
 const REFERENCE_LIST_DATA_ID_REGEX =
   /data-citation-id=["'](CIT-\d+-\d+|PLAN-\d+)["']/gi;
 const RESEARCH_CITATION_ID_TEXT_REGEX = /\b(CIT-\d+-\d+|PLAN-\d+)\b/gi;
@@ -762,8 +762,8 @@ function repairChineseEmphasisLine(line: string): string {
 }
 
 // Japanese and Korean set punctuation flush against the next word just as
-// Chinese does — 「…」**です, 「…」**는 — so a closing marker after a bracket
-// fails CommonMark's flanking rule in all three, not only in Chinese.
+// CJK text does — a bracket directly before the closing marker — so it fails
+// CommonMark's flanking rule in those scripts.
 const CJK_EMPHASIS_LANGUAGES = ["zh", "ja", "ko"];
 
 function needsCjkEmphasisRepair(language: string | undefined): boolean {

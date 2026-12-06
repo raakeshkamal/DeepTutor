@@ -66,7 +66,7 @@ def classify_label(
     protocol labels are all-uppercase tokens. The wrapped form may be
     followed immediately by body text because Markdown inline-code styling
     visually separates the label even when the raw stream has no whitespace
-    (for example ``\`\`FINISH\`\`你好``).
+    (for example ``\`\`FINISH\`\`done``).
 
     ``final=True`` means the caller knows no more chunks are coming, so an
     exact bare label such as ``FINISH`` can be accepted even without a

@@ -4,8 +4,7 @@
   "name": "Learning Echo Example",
   "version": "1.0.0",
   "description_i18n": {
-    "en": "Minimal approved Tool and Capability worker example",
-    "zh": "最小化的已审批 Tool 与 Capability worker 示例"
+    "en": "Minimal approved Tool and Capability worker example"
   },
   "author": "DeepTutor",
   "license": "Apache-2.0",
@@ -26,7 +25,9 @@
     "network": [],
     "models": [],
     "storage": [],
-    "ui": ["sandboxed-iframe"]
+    "ui": [
+      "sandboxed-iframe"
+    ]
   },
   "dependencies": [],
   "extensions": [
@@ -45,7 +46,9 @@
       "id": "learning_echo_http",
       "entry_point": "learning_echo.worker",
       "path": "/echo",
-      "methods": ["POST"],
+      "methods": [
+        "POST"
+      ],
       "auth": "public"
     },
     {

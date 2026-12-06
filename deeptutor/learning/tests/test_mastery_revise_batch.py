@@ -39,27 +39,27 @@ async def _build_three_modules(path_id):
     build = MasteryBuildTool()
     result = await build.execute(
         _mastery_path_id=path_id,
-        path_name="命题逻辑入门",
+        path_name="Propositional logic",
         modules=[
             {
-                "name": "布尔基础",
-                "objective": "读懂一个真值表并判断两个命题是否等价",
+                "name": "Boolean basics",
+                "objective": "Read a truth table and decide whether two statements are equivalent",
                 "knowledge_points": [
-                    {"name": "真值表", "type": "memory"},
-                    {"name": "XOR 的意义", "type": "concept"},
+                    {"name": "Truth tables", "type": "memory"},
+                    {"name": "What XOR means", "type": "concept"},
                 ],
             },
             {
-                "name": "联结词",
-                "objective": "用与或非改写日常语句",
-                "knowledge_points": [{"name": "合取与析取", "type": "concept"}],
+                "name": "Connectives",
+                "objective": "Rewrite an everyday sentence with and, or and not",
+                "knowledge_points": [{"name": "Conjunction and disjunction", "type": "concept"}],
             },
             {
-                "name": "论证形式",
-                "objective": "识别常见的有效论证形式",
+                "name": "Argument forms",
+                "objective": "Recognise the common valid argument forms",
                 "knowledge_points": [
-                    {"name": "肯定前件", "type": "memory"},
-                    {"name": "否定后件", "type": "memory"},
+                    {"name": "Modus ponens", "type": "memory"},
+                    {"name": "Modus tollens", "type": "memory"},
                 ],
             },
         ],
@@ -93,7 +93,7 @@ async def test_batch_revises_modules_in_one_revision_and_one_event(path_id):
                 "rewrite": [
                     {
                         "knowledge_point_id": "test_path_m0_kp1",
-                        "name": "用 XOR 判断两个命题何时等价",
+                        "name": "Decide with XOR when two statements are equivalent",
                         "type": "procedure",
                     }
                 ],
@@ -101,7 +101,7 @@ async def test_batch_revises_modules_in_one_revision_and_one_event(path_id):
             {
                 "module_id": "test_path_m2",
                 "remove": ["test_path_m2_kp1"],
-                "add": [{"name": "假言三段论", "type": "memory"}],
+                "add": [{"name": "Hypothetical syllogism", "type": "memory"}],
             },
         ],
     )
@@ -116,16 +116,16 @@ async def test_batch_revises_modules_in_one_revision_and_one_event(path_id):
     # One report per touched module, each against its own stated promise.
     reports = {entry["module_id"]: entry for entry in payload["modules"]}
     assert set(reports) == {"test_path_m0", "test_path_m2"}
-    assert reports["test_path_m0"]["module_objective"] == "读懂一个真值表并判断两个命题是否等价"
-    assert reports["test_path_m0"]["progress_reset"] == ["XOR 的意义"]
+    assert reports["test_path_m0"]["module_objective"] == "Read a truth table and decide whether two statements are equivalent"
+    assert reports["test_path_m0"]["progress_reset"] == ["What XOR means"]
     assert reports["test_path_m2"]["progress_reset"] == []
     assert [kp["name"] for kp in reports["test_path_m0"]["knowledge_points"]] == [
-        "真值表",
-        "用 XOR 判断两个命题何时等价",
+        "Truth tables",
+        "Decide with XOR when two statements are equivalent",
     ]
     assert [kp["name"] for kp in reports["test_path_m2"]["knowledge_points"]] == [
-        "肯定前件",
-        "假言三段论",
+        "Modus ponens",
+        "Hypothetical syllogism",
     ]
 
     # The payload carries ONE full-outline map for the whole batch.
@@ -141,13 +141,13 @@ async def test_batch_revises_modules_in_one_revision_and_one_event(path_id):
 
     # The stored outline reflects both modules' changes and nothing else.
     assert [kp.name for kp in _module(progress, "test_path_m0").knowledge_points] == [
-        "真值表",
-        "用 XOR 判断两个命题何时等价",
+        "Truth tables",
+        "Decide with XOR when two statements are equivalent",
     ]
-    assert [kp.name for kp in _module(progress, "test_path_m1").knowledge_points] == ["合取与析取"]
+    assert [kp.name for kp in _module(progress, "test_path_m1").knowledge_points] == ["Conjunction and disjunction"]
     assert [kp.name for kp in _module(progress, "test_path_m2").knowledge_points] == [
-        "肯定前件",
-        "假言三段论",
+        "Modus ponens",
+        "Hypothetical syllogism",
     ]
 
 
@@ -162,11 +162,11 @@ async def test_batch_unknown_module_refuses_the_whole_request(path_id):
         modules=[
             {
                 "module_id": "test_path_m0",
-                "rewrite": [{"knowledge_point_id": "test_path_m0_kp0", "name": "真值表基础"}],
+                "rewrite": [{"knowledge_point_id": "test_path_m0_kp0", "name": "Truth table basics"}],
             },
             {
                 "module_id": "test_path_m9",
-                "add": [{"name": "不存在的模块"}],
+                "add": [{"name": "a module that does not exist"}],
             },
         ],
     )
@@ -176,8 +176,8 @@ async def test_batch_unknown_module_refuses_the_whole_request(path_id):
     progress, store = _stored_state(path_id)
     # The valid entry was not applied either: the request is all-or-nothing.
     assert [kp.name for kp in _module(progress, "test_path_m0").knowledge_points] == [
-        "真值表",
-        "XOR 的意义",
+        "Truth tables",
+        "What XOR means",
     ]
     assert progress.version == base_revision
     assert store.list_events(path_id, after_revision=base_revision) == []
@@ -335,7 +335,7 @@ async def test_batch_refuses_when_any_module_touches_mastered_work(path_id, monk
         _mastery_path_id=path_id,
         knowledge_point_id="test_path_m1_kp0",
         _learner_message=learner_answer,
-        feedback="学习者用自己的话说清了合取与析取的区别。",
+        feedback="The learner explained conjunction versus disjunction in their own words.",
         _assessment_judge=judge,
     )
     assert assessed.success, assessed.content
@@ -349,11 +349,11 @@ async def test_batch_refuses_when_any_module_touches_mastered_work(path_id, monk
         modules=[
             {
                 "module_id": "test_path_m0",
-                "add": [{"name": "德摩根定律", "type": "memory"}],
+                "add": [{"name": "De Morgan's laws", "type": "memory"}],
             },
             {
                 "module_id": "test_path_m1",
-                "rewrite": [{"knowledge_point_id": "test_path_m1_kp0", "name": "与或非的日常说法"}],
+                "rewrite": [{"knowledge_point_id": "test_path_m1_kp0", "name": "Everyday phrasing of and, or and not"}],
             },
         ],
     )
@@ -363,10 +363,10 @@ async def test_batch_refuses_when_any_module_touches_mastered_work(path_id, monk
     progress, store = _stored_state(path_id)
     # The other module's addition was refused with it: one request, one verdict.
     assert [kp.name for kp in _module(progress, "test_path_m0").knowledge_points] == [
-        "真值表",
-        "XOR 的意义",
+        "Truth tables",
+        "What XOR means",
     ]
-    assert [kp.name for kp in _module(progress, "test_path_m1").knowledge_points] == ["合取与析取"]
+    assert [kp.name for kp in _module(progress, "test_path_m1").knowledge_points] == ["Conjunction and disjunction"]
     assert progress.version == post_assess_revision
     assert all(
         event.event_type != "path.module_revised"
@@ -383,7 +383,7 @@ async def test_single_module_form_keeps_its_contract(path_id):
     revised = await MasteryReviseTool().execute(
         _mastery_path_id=path_id,
         module_id="test_path_m1",
-        rewrite=[{"knowledge_point_id": "test_path_m1_kp0", "name": "合取、析取与否定"}],
+        rewrite=[{"knowledge_point_id": "test_path_m1_kp0", "name": "Conjunction, disjunction and negation"}],
     )
 
     assert revised.success, revised.content
@@ -399,8 +399,8 @@ async def test_single_module_form_keeps_its_contract(path_id):
         "map",
     }
     assert payload["module_id"] == "test_path_m1"
-    assert payload["progress_reset"] == ["合取与析取"]
-    assert [kp["name"] for kp in payload["knowledge_points"]] == ["合取、析取与否定"]
+    assert payload["progress_reset"] == ["Conjunction and disjunction"]
+    assert [kp["name"] for kp in payload["knowledge_points"]] == ["Conjunction, disjunction and negation"]
 
     progress, store = _stored_state(path_id)
     assert progress.version == base_revision + 1
@@ -420,7 +420,7 @@ async def test_batch_rejects_malformed_requests(path_id):
         (
             {
                 "module_id": "test_path_m0",
-                "modules": [{"module_id": "test_path_m1", "add": [{"name": "冗余"}]}],
+                "modules": [{"module_id": "test_path_m1", "add": [{"name": "redundant"}]}],
             },
             "not both",
         ),
@@ -428,7 +428,7 @@ async def test_batch_rejects_malformed_requests(path_id):
         (
             {
                 "modules": [
-                    {"module_id": "test_path_m0", "add": [{"name": "甲"}]},
+                    {"module_id": "test_path_m0", "add": [{"name": "extra"}]},
                     {"module_id": "test_path_m0", "remove": ["test_path_m0_kp0"]},
                 ]
             },
@@ -440,7 +440,7 @@ async def test_batch_rejects_malformed_requests(path_id):
             "at least one of rewrite, add or remove",
         ),
         # Without a module_id there is nothing to revise.
-        ({"modules": [{"add": [{"name": "无名模块"}]}]}, "module_id"),
+        ({"modules": [{"add": [{"name": "unnamed module"}]}]}, "module_id"),
         # And with neither form named at all.
         ({"rewrite": []}, "mastery_revise needs"),
     ]

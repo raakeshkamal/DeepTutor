@@ -446,7 +446,7 @@ def _extract_pdf(data: bytes, filename: str) -> str:
 
 
 def _extract_docx(data: bytes, filename: str) -> str:
-    """Body text with inline ``[图片 N: name]`` markers where images sit.
+    """Body text with inline ``[Image N: name]`` markers where images sit.
 
     The rich OOXML walk is primary: it sees table text that ``doc.paragraphs``
     misses, and it is the only variant that knows where the pictures are. The
@@ -1445,18 +1445,18 @@ def extract_documents_from_records(
                     "type": "image",
                     "url": "",
                     "base64": base64.b64encode(image.data).decode("ascii"),
-                    "filename": f"{stem}-图{image_index_from_name(image.name)}{ext}",
+                    "filename": f"{stem}-image{image_index_from_name(image.name)}{ext}",
                     "mime_type": image.mime_type,
                     "id": f"{doc_id}-e{image_index_from_name(image.name):02d}" if doc_id else "",
                     "embedded": True,
                 }
             )
         if images and len(emitted) < len(images):
-            text += f"\n[本文件还有 {len(images) - len(emitted)} 张图片因数量/大小上限未随消息提供]"
+            text += f"\n[This file has {len(images) - len(emitted)} more image(s) withheld from the message by the count/size limit]"
         if emitted:
             text += (
-                f"\n[本文件内嵌 {len(emitted)} 张图片，已作为图片附件随本条消息提供，"
-                "编号与本文件文本中的 [图片 N] 标记对应]"
+                f"\n[This file embeds {len(emitted)} image(s), sent as attachments with this message; "
+                "their numbers match the [Image N] markers in this file's text]"
             )
 
         total_chars += len(text)

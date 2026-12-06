@@ -268,20 +268,12 @@ class WorkspaceExportTool(BaseTool):
 
         from deeptutor.tools.ask_user import build_ask_user_payload
 
-        language = str(kwargs.get("_language") or "en").lower()
-        chinese = language.startswith("zh")
-        allow_label = "仅此次允许" if chinese else "Allow once"
-        deny_label = "拒绝" if chinese else "Deny"
-        action = "覆盖" if request["overwrite"] else "复制"
+        allow_label = "Allow once"
+        deny_label = "Deny"
         prompt = (
-            f"DeepTutor 请求将 `{request['source_path']}` {action}到 "
-            f"`{request['destination_path']}`。是否仅允许这一次写入？"
-            if chinese
-            else (
-                f"DeepTutor requests one {'overwrite' if request['overwrite'] else 'copy'} from "
-                f"`{request['source_path']}` to `{request['destination_path']}`. Allow this "
-                "single write?"
-            )
+            f"DeepTutor requests one {'overwrite' if request['overwrite'] else 'copy'} from "
+            f"`{request['source_path']}` to `{request['destination_path']}`. Allow this "
+            "single write?"
         )
         reason = str(kwargs.get("reason") or "").strip()[:400]
         payload, error = build_ask_user_payload(
@@ -289,24 +281,16 @@ class WorkspaceExportTool(BaseTool):
             questions=[
                 {
                     "id": "workspace_export_authorization",
-                    "header": "写入授权" if chinese else "Write access",
+                    "header": "Write access",
                     "prompt": prompt,
                     "options": [
                         {
                             "label": allow_label,
-                            "description": (
-                                "只执行卡片中列出的这一次操作。"
-                                if chinese
-                                else "Perform only the exact operation shown above."
-                            ),
+                            "description": "Perform only the exact operation shown above.",
                         },
                         {
                             "label": deny_label,
-                            "description": (
-                                "不写入目标路径。"
-                                if chinese
-                                else "Do not write to the destination."
-                            ),
+                            "description": "Do not write to the destination.",
                         },
                     ],
                     "allow_free_text": False,

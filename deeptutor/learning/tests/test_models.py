@@ -1,5 +1,7 @@
 import time
 
+import pytest
+
 from deeptutor.learning.models import (
     DiagnosticResult,
     ErrorRecord,
@@ -30,11 +32,11 @@ class TestKnowledgeType:
     def test_str_subclass(self):
         assert isinstance(KnowledgeType.MEMORY, str)
 
-    def test_legacy_values(self):
-        assert KnowledgeType("记忆型") is KnowledgeType.MEMORY
-        assert KnowledgeType("概念型") is KnowledgeType.CONCEPT
-        assert KnowledgeType("程序型") is KnowledgeType.PROCEDURE
-        assert KnowledgeType("设计型") is KnowledgeType.DESIGN
+    def test_retired_labels_are_rejected(self):
+        # This build is English-only, so a label the old engine wrote is no
+        # longer accepted anywhere it is validated.
+        with pytest.raises(ValueError):
+            KnowledgeType("memory-type")
 
 
 class TestErrorType:
@@ -44,11 +46,9 @@ class TestErrorType:
         assert ErrorType.APPLICATION_ERROR.value == "application"
         assert ErrorType.METACOGNITIVE.value == "metacognitive"
 
-    def test_legacy_values(self):
-        assert ErrorType("知识结构性") is ErrorType.KNOWLEDGE_STRUCTURAL
-        assert ErrorType("理解偏差型") is ErrorType.UNDERSTANDING_DEVIATION
-        assert ErrorType("应用错误") is ErrorType.APPLICATION_ERROR
-        assert ErrorType("元认知型") is ErrorType.METACOGNITIVE
+    def test_retired_labels_are_rejected(self):
+        with pytest.raises(ValueError):
+            ErrorType("structural-type")
 
 
 class TestLearningStage:

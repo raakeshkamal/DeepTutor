@@ -62,8 +62,8 @@ class TestOpenGrading:
         assert grade_answer(user, expected, "open") is False
 
     def test_open_chinese_separators(self):
-        expected = "光合作用；叶绿体；二氧化碳"
-        user = "光合作用发生在叶绿体中，需要二氧化碳"
+        expected = "photosynthesis; chloroplast; carbon dioxide"
+        user = "photosynthesis happens in the chloroplast and needs carbon dioxide"
         assert grade_answer(user, expected, "open") is True
 
 

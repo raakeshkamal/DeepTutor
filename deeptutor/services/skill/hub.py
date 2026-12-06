@@ -890,7 +890,8 @@ def preflight_skill_dir(directory: str | Path) -> SkillPreflight:
 
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
-# frontmatter 字段直通到发布表单（track/name/description 另行处理）。
+# Frontmatter fields pass straight through to the publish form; track, name
+# and description are handled separately.
 _PUBLISH_PASSTHROUGH = (
     "language",
     "domains",

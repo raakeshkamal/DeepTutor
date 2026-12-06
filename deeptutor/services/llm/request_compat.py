@@ -202,7 +202,7 @@ def is_image_input_unsupported(exc: Exception) -> bool:
     # when the message content type explicitly permits text and nothing else.
     text_only_content = re.search(
         r"messages(?:\[\d+\])?\.content(?:\[\d+\])?\.type"
-        r"[^\n]*取值范围\s*[:：]?\s*\[\s*['\"]text['\"]\s*\]",
+        r"[^\n]*(?:allowed|permitted|range|options)\s*[:：]?\s*\[\s*['\"]text['\"]\s*\]",
         text,
     )
     return bool(text_only_content) or any(

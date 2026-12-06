@@ -4,15 +4,15 @@ import assert from "node:assert/strict";
 import { topicDisplayName } from "../components/space/learning/format";
 
 /** Stands in for i18next's `t`: resolves a key, does not pick a language. */
-const t = (key: string) => ({ "Exploration trail": "探索路线" })[key] ?? key;
+const t = (key: string) => key;
 
 test("mastery topic display names preserve authored titles", () => {
   assert.equal(
     topicDisplayName(
-      { name: "Agentic RAG 核心架构设计", path_id: "unified_1_abcd" },
+      { name: "Agentic RAG architecture", path_id: "unified_1_abcd" },
       t,
     ),
-    "Agentic RAG 核心架构设计",
+    "Agentic RAG architecture",
   );
 });
 
@@ -25,6 +25,6 @@ test("legacy generated topic ids become friendly traceable labels", () => {
       },
       t,
     ),
-    "探索路线 · 00dc",
+    "Exploration trail · 00dc",
   );
 });

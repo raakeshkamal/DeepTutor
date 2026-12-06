@@ -227,9 +227,9 @@ class RegisterRequest(BaseModel):
         # usernames (used by the built-in SQLite/JSON auth mode).
         #
         # Usernames may be written in Chinese: deployments that create
-        # accounts from a staff roster use real names like "于冬阳", and the
+        # accounts from a staff roster use real names, and the
         # ASCII-only charset rejected every one of them. CJK-only names allow
-        # two characters (张伟) where Latin usernames require three (abc).
+        # two characters where Latin usernames require three (abc).
         email_re = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
         plain_re = re.compile(r"^[A-Za-z0-9_\-.]{3,64}$")
         cjk_re = re.compile(r"^[\u4e00-\u9fff]{2,64}$")

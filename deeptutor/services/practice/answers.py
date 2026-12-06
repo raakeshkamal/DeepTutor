@@ -8,9 +8,9 @@ import re
 
 def _true_false(value: object) -> bool | None:
     text = str(value).strip().casefold()
-    if text in {"true", "t", "对", "正确", "yes", "y", "1"}:
+    if text in {"true", "t", "yes", "y", "1"}:
         return True
-    if text in {"false", "f", "错", "错误", "no", "n", "0"}:
+    if text in {"false", "f", "no", "n", "0"}:
         return False
     return None
 

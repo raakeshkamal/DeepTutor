@@ -46,7 +46,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /**
- * "3 分钟前" / "in 2 days" — engine timestamps are epoch seconds and can point
+ * "3 minutes ago" / "in 2 days" — engine timestamps are epoch seconds and can point
  * either way (an attempt happened, a review is due).
  */
 export function formatRelative(epochSeconds: number, zh: boolean): string {
@@ -68,9 +68,10 @@ export function formatRelative(epochSeconds: number, zh: boolean): string {
   }).format(past ? -value : value, unit);
 }
 
-// Callers pass `zh` down through props; every other language follows the active interface language.
-function dateLanguage(zh: boolean) {
-  return zh ? "zh" : normalizeLanguage(i18n.language);
+// Callers still pass `zh` down through props; this build has one locale.
+function dateLanguage(zh: boolean): "en" {
+  void zh;
+  return normalizeLanguage(i18n.language) as "en";
 }
 
 /** Calendar form, for when "in 3 days" is not precise enough. */

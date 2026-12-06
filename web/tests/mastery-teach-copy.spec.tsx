@@ -31,10 +31,8 @@ const emptyProfile: LearnerProfile = {
   updated_at: 1,
 };
 
-it("gives the teach action explicit Chinese and English next steps", () => {
-  expect(NEXT_LABELS.teach.zh).toContain("先讲解");
+it("gives the teach action an explicit next step and button label", () => {
   expect(NEXT_LABELS.teach.en).toContain("Learn this knowledge point");
-  expect(NEXT_CTA_LABELS.teach.zh).toContain("开始学习");
   expect(NEXT_CTA_LABELS.teach.en).toContain("Learn this knowledge point");
 });
 
@@ -45,7 +43,7 @@ it("shows a profile whose only preference is teach first", () => {
     />,
   );
 
-  expect(screen.getByText(TEACH_FIRST_PROFILE_LABEL.zh)).toBeInTheDocument();
+  expect(screen.getByText(TEACH_FIRST_PROFILE_LABEL.en)).toBeInTheDocument();
   expect(screen.queryByText(/has not asked about you yet/)).not.toBeInTheDocument();
 });
 

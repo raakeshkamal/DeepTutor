@@ -581,7 +581,7 @@ function providerLabel(slug: string): string {
  * Only the ones the user picks a provider for. Which engine answered is the
  * whole difference between two calls that otherwise render identically, and
  * it is the part of the pipeline the reader configured themselves — so
- * "Perplexity 联网搜索" says more than "联网搜索" at no extra width.
+ * "Perplexity web search" says more than "web search" at no extra width.
  */
 const ENGINE_NAMED_TOOLS = new Set([
   "web_search",
@@ -1106,7 +1106,7 @@ function TraceRowItem({
     headline = header;
   }
   // What the dot has to say. Deliberately about state, not category: the
-  // row's own text already names the category ("联网搜索 …", "检索", or the
+  // row's own text already names the category ("web search …", "retrieval", or the
   // model's own sentence), so a glyph repeating it spent the one pre-text
   // position in the row on something the reader can already see. Where the
   // step stands is the part the text never says.
@@ -1421,13 +1421,13 @@ function getDeepResearchStatusLabel(
 
     if (event.stage === "reporting") {
       const label = String(meta.label || "").toLowerCase();
-      if (label.includes("intro") || label.includes("引言")) {
+      if (label.includes("intro")) {
         return t("Reporting Intro");
       }
-      if (label.includes("conclusion") || label.includes("结论")) {
+      if (label.includes("conclusion")) {
         return t("Reporting Conclusion");
       }
-      if (label.includes("section") || label.includes("章节")) {
+      if (label.includes("section")) {
         const sectionIndex = parsePositiveInt(meta.section_index);
         return sectionIndex
           ? t("Reporting Section #{{n}}", { n: sectionIndex })

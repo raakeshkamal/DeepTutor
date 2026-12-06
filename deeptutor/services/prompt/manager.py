@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
 Unified Prompt Manager - Single source of truth for all prompt loading.
-Supports multi-language, caching, and language fallbacks.
+One prompt pack ships: English, cached per module and agent.
 """
 
 from pathlib import Path
@@ -19,8 +19,7 @@ class PromptManager:
     _instance: "PromptManager | None" = None
     _cache: dict[str, dict[str, Any]] = {}
 
-    # Language fallback chain: if primary language not found, try alternatives
-    # One language remains: English. There is no Chinese fallback.
+    # One prompt pack ships. The chain exists so the loader keeps one shape.
     LANGUAGE_FALLBACKS = {"en": ["en"]}
 
     # Supported modules
@@ -54,7 +53,7 @@ class PromptManager:
         Args:
             module_name: Module name (research, solve, question, co_writer)
             agent_name: Agent name (filename without .yaml)
-            language: Language code ('zh' or 'en')
+            language: Accepted for call-site compatibility; ignored.
             subdirectory: Optional subdirectory (e.g., 'solve_loop' for solve module)
 
         Returns:
@@ -113,12 +112,10 @@ class PromptManager:
     def _fallback_chain(self, lang_code: str) -> list[str]:
         """Prompt-file lookup order for *lang_code*.
 
-        A regional code reuses its base locale's files ("zh-tw" -> "zh"), and a
-        language that ships none of its own lands on English rather than on
-        Chinese (#712) — the language directive, not the prompt file, is what
-        makes the model answer in the requested language.
+        One pack ships. A code with no files of its own lands on English; the
+        language directive, not the prompt file, is what fixes the answer shape.
         """
-        # Only English prompt packs ship on this branch.
+        del lang_code
         return ["en"]
 
     def _candidate_prompt_dirs(self, module_name: str) -> list[Path]:

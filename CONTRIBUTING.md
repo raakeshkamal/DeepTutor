@@ -1,7 +1,5 @@
 # Contributing to DeepTutor
 
-**English** | [简体中文](CONTRIBUTING_CN.md)
-
 Thanks for helping build DeepTutor! Code, docs, translations, bug reports and
 answering other people's questions all count as contributions.
 

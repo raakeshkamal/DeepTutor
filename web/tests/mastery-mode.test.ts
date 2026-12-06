@@ -28,7 +28,7 @@ test("an outline conversation always knows what it was opened to say", () => {
 
 test("review opens by naming what is due, or generically when nothing is", () => {
   const withDue = masteryOpeningMessage("review", t, {
-    dueTitles: ["加噪调度", "重参数化"],
+    dueTitles: ["noise schedule", "reparameterisation"],
   });
   assert.match(withDue, /items/);
   assert.ok(masteryOpeningMessage("review", t).length > 0);

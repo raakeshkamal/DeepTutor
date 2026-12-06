@@ -32,10 +32,10 @@ from deeptutor.services.skill.taxonomy import (
 from .common import console
 
 
-def _render_options(options: Sequence[Option], selected: set[str], locale: str) -> None:
+def _render_options(options: Sequence[Option], selected: set[str]) -> None:
     for i, opt in enumerate(options, 1):
         mark = "[green]●[/]" if opt.value in selected else "[dim]○[/]"
-        console.print(f"  {mark} [bold]{i}[/]. {opt.label(locale)}  [dim]{opt.value}[/]")
+        console.print(f"  {mark} [bold]{i}[/]. {opt.label()}  [dim]{opt.value}[/]")
 
 
 def _parse_indices(raw: str, count: int) -> list[int] | None:
@@ -58,37 +58,35 @@ def select_one(
     *,
     hint: str = "",
     default: str | None = None,
-    locale: str = "zh",
 ) -> str:
     """Prompt for exactly one value. Enter accepts ``default`` when given."""
     console.print(f"\n[bold]{title}[/]" + (f"  [dim]{hint}[/]" if hint else ""))
-    _render_options(options, {default} if default else set(), locale)
+    _render_options(options, {default} if default else set())
     default_idx = next((i + 1 for i, o in enumerate(options) if o.value == default), None)
-    suffix = f"（回车=默认 {default_idx}）" if default_idx else ""
+    suffix = f" (Enter = default {default_idx})" if default_idx else ""
     while True:
-        raw = typer.prompt(f"  输入编号{suffix}", default="", show_default=False).strip()
+        raw = typer.prompt(f"  Number{suffix}", default="", show_default=False).strip()
         if not raw and default_idx:
             return options[default_idx - 1].value
         idx = _parse_indices(raw, len(options))
         if idx and len(idx) == 1:
             return options[idx[0]].value
-        console.print("  [red]请输入一个有效编号。[/]")
+        console.print("  [red]Enter one valid number.[/]")
 
 
 def select_many(
     options: Sequence[Option],
     title: str,
     *,
-    hint: str = "可多选，逗号分隔；回车=保留当前；输入 - 清空",
+    hint: str = "Multi-select, comma separated; Enter keeps the current set; - clears",
     preselected: Sequence[str] = (),
-    locale: str = "zh",
 ) -> list[str]:
     """Prompt for zero or more values. Enter keeps ``preselected``; ``-`` clears."""
     current = [v for v in preselected if any(o.value == v for o in options)]
     console.print(f"\n[bold]{title}[/]  [dim]{hint}[/]")
-    _render_options(options, set(current), locale)
+    _render_options(options, set(current))
     while True:
-        raw = typer.prompt("  输入编号", default="", show_default=False).strip()
+        raw = typer.prompt("  Number", default="", show_default=False).strip()
         if not raw:
             return list(current)
         if raw == "-":
@@ -96,13 +94,12 @@ def select_many(
         idx = _parse_indices(raw, len(options))
         if idx is not None:
             return [options[i].value for i in idx]
-        console.print("  [red]请输入有效编号（逗号分隔），或回车/-。[/]")
+        console.print("  [red]Enter valid numbers (comma separated), or Enter / -.[/]")
 
 
 def select_domains(
     *,
     preselected: Sequence[str] = (),
-    locale: str = "zh",
 ) -> list[str]:
     """Two-level domain picker: pick top-level groups, then optional children.
 
@@ -110,12 +107,11 @@ def select_domains(
     contributes the group itself — matching the web form's ``resolveDomains``.
     """
     pre_roots = {v.split(".")[0] for v in preselected}
-    root_options = [Option(n.value, n.zh, n.en) for n in DOMAIN_TREE]
+    root_options = [Option(n.value, n.en) for n in DOMAIN_TREE]
     roots = select_many(
         root_options,
-        "领域 (domains) — 可多选；选中后可再挑细分",
+        "Domains (domains) — multi-select; a group can then be narrowed to children",
         preselected=[r for r in pre_roots if any(o.value == r for o in root_options)],
-        locale=locale,
     )
 
     result: list[str] = []
@@ -127,10 +123,9 @@ def select_domains(
         pre_children = [v for v in preselected if v.startswith(f"{root}.")]
         children = select_many(
             list(node.children),
-            f"  「{node.label(locale)}」的细分 — 可多选；回车=用「{node.label(locale)}」整体",
-            hint="可多选，逗号分隔；回车=保留当前/整体；输入 - 清空",
+            f"  Children of {node.label()} — multi-select; Enter uses the whole group",
+            hint="Multi-select, comma separated; Enter keeps the current set or the whole group; - clears",
             preselected=pre_children,
-            locale=locale,
         )
         result.extend(children if children else [root])
     return result
@@ -145,7 +140,7 @@ def _as_list(defaults: dict[str, Any], key: str) -> list[str]:
     return []
 
 
-def collect_classification(defaults: dict[str, Any], *, locale: str = "zh") -> dict[str, str]:
+def collect_classification(defaults: dict[str, Any]) -> dict[str, str]:
     """Walk the full tagging flow (track + facets), pre-filled from ``defaults``.
 
     Shared by ``skill publish`` (defaults = SKILL.md frontmatter) and
@@ -155,41 +150,36 @@ def collect_classification(defaults: dict[str, Any], *, locale: str = "zh") -> d
     track_default = str(defaults.get("track") or "")
     track = select_one(
         TRACK_OPTIONS,
-        "主类目 track — 必选",
-        hint="这个技能服务什么场景？",
+        "Track track — required",
+        hint="Which situation does this skill serve?",
         default=track_default if is_valid_track(track_default) else None,
-        locale=locale,
     )
-    lang_default = str(defaults.get("language") or "zh")
+    lang_default = str(defaults.get("language") or "en")
     language = select_one(
         LANGUAGE_OPTIONS,
-        "语言 language — 必选",
-        hint="技能与用户交流所用的语言",
-        default=lang_default if any(o.value == lang_default for o in LANGUAGE_OPTIONS) else "zh",
-        locale=locale,
+        "Language language — required",
+        hint="The language the skill talks to its user in",
+        default=lang_default if any(o.value == lang_default for o in LANGUAGE_OPTIONS) else "en",
     )
-    domains = select_domains(preselected=_as_list(defaults, "domains"), locale=locale)
+    domains = select_domains(preselected=_as_list(defaults, "domains"))
     stages = select_many(
         STAGE_OPTIONS,
-        "学段 stages — 可选；空=全学段通用",
+        "Stages stages — optional; empty means every stage",
         preselected=_as_list(defaults, "stages"),
-        locale=locale,
     )
     forms = select_many(
         FORM_OPTIONS,
-        "形式 forms — 可选；技能如何与用户交互",
+        "Forms forms — optional; how the skill interacts",
         preselected=_as_list(defaults, "forms"),
-        locale=locale,
     )
     audiences = select_many(
         AUDIENCE_OPTIONS,
-        "受众 audiences — 可选；空=面向学习者",
+        "Audiences audiences — optional; empty means learners",
         preselected=_as_list(defaults, "audiences"),
-        locale=locale,
     )
     tags_default = ",".join(_as_list(defaults, "tags"))
     tags = typer.prompt(
-        "\n标签 tags — 比领域更细，逗号分隔，可空",
+        "\nTags tags — finer than a domain, comma separated, may be empty",
         default=tags_default,
         show_default=bool(tags_default),
     ).strip()

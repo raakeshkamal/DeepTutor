@@ -374,7 +374,7 @@ def _partner_archived_sessions(sessions_dir: Path) -> set[str]:
 def read_partner_entities() -> list[Entity]:
     """One Entity per partner conversation *session* (archived + active),
     tagged with the originating partner. Surfaced under the ``partner``
-    surface (UI label "伙伴").
+    surface (UI label "partner").
 
     Partner runtimes persist conversations as JSONL under
     ``data/partners/<id>/sessions/*.jsonl`` — a store entirely separate from

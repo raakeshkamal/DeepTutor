@@ -143,23 +143,22 @@ const SOURCE_FIELDS: SourceField[] = [
 //: Every field starts out loading; each clears as its own request settles.
 const INITIAL_LIBRARY: SourceLibrary = { ...EMPTY_LIBRARY, loadingKinds: [...SOURCE_FIELDS] }
 
-type Translate = (cn: string, en: string, vars?: Record<string, string | number>) => string
+type Translate = (text: string, vars?: Record<string, string | number>) => string
 
 /**
- * Chinese keeps its inline text; every other language looks the English text up
- * in its catalog. Callers used to pass i18next's `t` here, which read the
- * Chinese text as the key and showed English even in Chinese.
+ * One language ships, so the text is looked up in the catalog as written.
+ * The `zh` argument stays because callers pass the flag they already hold.
  */
 export function catalogTranslate(
   t: (key: string, vars?: Record<string, string | number>) => string,
   zh: boolean
 ): Translate {
-  return (cn, en, vars) =>
-    zh ? cn.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? '')) : t(en, vars)
+  void zh;
+  return (text, vars) => t(text, vars)
 }
 
 function questionCandidate(row: Record<string, unknown>, tr: Translate): SourceCandidate {
-  return { key: JSON.stringify([row.content_workspace_id ?? '', 'question_bank', row.id]), kind: 'question_bank', sourceId: String(row.id), label: String(row.question || tr('未命名', 'Untitled')), detail: '', excerpt: String(row.question || ''), content_workspace_id: String(row.content_workspace_id ?? ''), content_workspace_name: String(row.content_workspace_name ?? ''), available: row.available !== false && !row.unreadable }
+  return { key: JSON.stringify([row.content_workspace_id ?? '', 'question_bank', row.id]), kind: 'question_bank', sourceId: String(row.id), label: String(row.question || tr('Untitled')), detail: '', excerpt: String(row.question || ''), content_workspace_id: String(row.content_workspace_id ?? ''), content_workspace_name: String(row.content_workspace_name ?? ''), available: row.available !== false && !row.unreadable }
 }
 
 export function useTopicSourceLibrary(tr: Translate) {
@@ -205,7 +204,7 @@ export function useTopicSourceLibrary(tr: Translate) {
       key: JSON.stringify([row.content_workspace_id ?? '', kind, id]),
       kind,
       sourceId: String(id),
-      label: String(label || tr('未命名', 'Untitled')),
+      label: String(label || tr('Untitled')),
       detail: String(detail || ''),
       content_workspace_id: String(row.content_workspace_id ?? ''),
       content_workspace_name: String(row.content_workspace_name || ''),
@@ -351,7 +350,7 @@ export function useTopicSourceLibrary(tr: Translate) {
             error:
               reason instanceof Error
                 ? reason.message
-                : tr('无法读取列表', 'Could not load the list'),
+                : tr('Could not load the list'),
           },
         }))
       }
@@ -402,7 +401,7 @@ async function fetchChildren(
           kind: 'file' as const,
           sourceId: entry.name,
           label: entry.name,
-          detail: tr('{{name}} 中的文件', 'File in {{name}}', { name: kbName }),
+          detail: tr('File in {{name}}', { name: kbName }),
           available: true,
           kbName,
           path: entry.name,
@@ -421,10 +420,10 @@ async function fetchChildren(
       key: `question_bank:${entry.id}`,
       kind: 'question_bank' as const,
       sourceId: String(entry.id),
-      label: entry.question.slice(0, 80) || tr('未命名题目', 'Untitled question'),
+      label: entry.question.slice(0, 80) || tr('Untitled question'),
       detail: entry.is_correct
-        ? tr('已答对', 'Answered correctly')
-        : tr('答错过', 'Answered wrong'),
+        ? tr('Answered correctly')
+        : tr('Answered wrong'),
       available: true,
       excerpt: entry.question,
       parentKey,
@@ -437,8 +436,8 @@ async function fetchChildren(
       kind: 'chat' as const,
       // The reference form chat's own transcript reader understands.
       sourceId: `partner:${candidate.sourceId}:${session.session_key}`,
-      label: session.title || tr('未命名对话', 'Untitled conversation'),
-      detail: tr('{{count}} 条消息', '{{count}} messages', { count: session.message_count }),
+      label: session.title || tr('Untitled conversation'),
+      detail: tr('{{count}} messages', { count: session.message_count }),
       available: true,
       excerpt: session.last_message || '',
       parentKey,
@@ -450,8 +449,8 @@ async function fetchChildren(
       key: `partner_group:${candidate.sourceId}:${session.session_key}`,
       kind: 'partner_group' as const,
       sourceId: `${candidate.sourceId}:${session.session_key}`,
-      label: session.title || tr('未命名讨论', 'Untitled discussion'),
-      detail: tr('{{count}} 条消息', '{{count}} messages', { count: session.message_count }),
+      label: session.title || tr('Untitled discussion'),
+      detail: tr('{{count}} messages', { count: session.message_count }),
       available: true,
       parentKey,
     }))

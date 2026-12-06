@@ -252,8 +252,8 @@ def test_resolve_choice_submission_accepts_label_or_exact_body_only():
 def test_resolve_choice_submission_reads_a_typed_answer():
     """A learner who types instead of tapping the card still picks an option."""
     options = {"A": "3x² - 3x = 2x + 8", "B": "3x² - x - 8 = 0", "C": "3x² - 5x - 8 = 0"}
-    assert resolve_choice_submission("选C", options) == "C"
-    assert resolve_choice_submission("答案是 C", options) == "C"
+    assert resolve_choice_submission("I choose C", options) == "C"
+    assert resolve_choice_submission("the answer is C", options) == "C"
     assert resolve_choice_submission("C。", options) == "C"
     # Spacing differences between the card and the stored body are not a
     # different answer.
@@ -269,11 +269,11 @@ def test_resolve_choice_submission_refuses_an_ambiguous_answer():
 def test_readable_choice_answer_requires_selection_intent_not_a_label_mention():
     options = {"A": "first", "B": "second", "C": "third"}
     assert is_readable_choice_answer("B", options)
-    assert is_readable_choice_answer("选B", options)
-    assert is_readable_choice_answer("答案是 C", options)
+    assert is_readable_choice_answer("I choose B", options)
+    assert is_readable_choice_answer("the answer is C", options)
     assert is_readable_choice_answer("I think it's A", options)
     assert is_readable_choice_answer("second", options)
-    assert not is_readable_choice_answer("为什么 B 不对？", options)
+    assert not is_readable_choice_answer("Why is B wrong?", options)
     assert not is_readable_choice_answer("Can you explain B", options)
     assert not is_readable_choice_answer("B or C", options)
 
@@ -348,7 +348,7 @@ def test_public_pending_question_decodes_unicode_escapes() -> None:
     from deeptutor.learning.models import PendingQuestion
     from deeptutor.learning.pending import public_pending_question
 
-    escaped = "\\u300c\\u6570\\u5236\\u8f6c\\u6362\\u300d"
+    escaped = "\\u00c9\\u00e9\\u00fc"
     pending = PendingQuestion(
         question_id="q1",
         knowledge_point_id="kp1",
@@ -359,5 +359,5 @@ def test_public_pending_question_decodes_unicode_escapes() -> None:
         options=["A: first", "B: second"],
     )
     public = public_pending_question(pending)
-    assert public.prompt == "「数制转换」"
-    assert public.to_dict()["prompt"] == "「数制转换」"
+    assert public.prompt == "Ééü"
+    assert public.to_dict()["prompt"] == "Ééü"

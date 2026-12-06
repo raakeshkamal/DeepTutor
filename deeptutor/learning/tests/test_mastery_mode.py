@@ -50,14 +50,14 @@ async def _build(path_id, mode=OUTLINE):
     return await MasteryBuildTool().execute(
         _mastery_path_id=path_id,
         _mastery_session_mode=mode,
-        path_name="扩散模型",
+        path_name="Diffusion models",
         modules=[
             {
-                "name": "前向过程",
-                "objective": "说清楚噪声是怎么一步步加上去的",
+                "name": "the forward process",
+                "objective": "Explain how noise is added step by step",
                 "knowledge_points": [
-                    {"name": "加噪调度", "type": "concept"},
-                    {"name": "重参数化技巧", "type": "concept"},
+                    {"name": "the noise schedule", "type": "concept"},
+                    {"name": "the reparameterisation trick", "type": "concept"},
                 ],
             }
         ],
@@ -126,7 +126,7 @@ async def test_an_outline_mode_conversation_cannot_examine_the_learner(path_id):
         _mastery_path_id=path_id,
         _mastery_session_mode=OUTLINE,
         knowledge_point_id=f"{path_id}_m0_kp0",
-        question="加噪调度是什么？",
+        question="What is the noise schedule?",
         expected_answer="A",
         question_type="short",
     )
@@ -140,7 +140,7 @@ async def test_a_study_mode_conversation_cannot_replace_the_agreed_outline(path_
     refused = await MasteryBuildTool().execute(
         _mastery_path_id=path_id,
         _mastery_session_mode=STUDY,
-        modules=[{"name": "别的课", "knowledge_points": [{"name": "别的知识点"}]}],
+        modules=[{"name": "another course", "knowledge_points": [{"name": "another knowledge point"}]}],
     )
     assert refused.success is False
     assert "'outline'" in refused.content
@@ -150,7 +150,7 @@ async def test_a_study_mode_conversation_cannot_replace_the_agreed_outline(path_
             await MasteryStatusTool().execute(_mastery_path_id=path_id, _mastery_session_mode=STUDY, full_map=True)
         ).content
     )
-    assert [m["name"] for m in status["map"]["modules"]] == ["前向过程"]
+    assert [m["name"] for m in status["map"]["modules"]] == ["the forward process"]
     assert status["mode"] == STUDY
 
 
@@ -163,7 +163,7 @@ async def test_review_refuses_a_knowledge_point_that_is_not_mastered_yet(path_id
         _mastery_path_id=path_id,
         _mastery_session_mode=REVIEW,
         knowledge_point_id=f"{path_id}_m0_kp0",
-        question="加噪调度是什么？",
+        question="What is the noise schedule?",
         expected_answer="A",
         question_type="short",
     )
@@ -197,7 +197,7 @@ async def test_review_may_re_examine_something_already_mastered_even_when_not_du
         _mastery_session_mode=STUDY,
         knowledge_point_id=kp,
         _learner_message=learner_answer,
-        explanation="解释得很清楚。",
+        explanation="That explanation was clear.",
         _assessment_judge=judge,
     )
     assert passed.success, passed.content
@@ -208,7 +208,7 @@ async def test_review_may_re_examine_something_already_mastered_even_when_not_du
         _mastery_session_mode=REVIEW,
         knowledge_point_id=kp,
         _learner_message=learner_answer,
-        explanation="复习时又讲了一遍。",
+        explanation="Went through it again during review.",
         _assessment_judge=judge,
     )
     assert again.success is True
@@ -226,7 +226,7 @@ async def test_switching_mode_rebinds_the_live_turn_and_returns_the_new_framing(
         _mastery_session_mode=OUTLINE,
         _bind_active_mode=bound.append,
         mode=STUDY,
-        reason="大纲定好了，开始学",
+        reason="The outline is set; start learning",
     )
     payload = json.loads(result.content)
     assert payload["status"] == "switched"
@@ -246,7 +246,7 @@ async def test_a_tool_refused_for_the_wrong_mode_works_after_switching(path_id):
     args = dict(
         _mastery_path_id=path_id,
         knowledge_point_id=kp,
-        question="加噪调度是什么？",
+        question="What is the noise schedule?",
         expected_answer="A",
         question_type="short",
     )
@@ -311,13 +311,13 @@ async def test_revising_is_reachable_from_a_lesson_by_switching(path_id):
         remove=[f"{path_id}_m0_kp1"],
     )
     assert revised.success is True
-    assert [kp["name"] for kp in json.loads(revised.content)["knowledge_points"]] == ["加噪调度"]
+    assert [kp["name"] for kp in json.loads(revised.content)["knowledge_points"]] == ["the noise schedule"]
 
 
 # ── standing inside a goal the learner just created ────────────────────────
 
 
-async def _create_goal(path_id, *, goal: str, name: str = "中国近代史"):
+async def _create_goal(path_id, *, goal: str, name: str = "modern Chinese history"):
     """A goal made the way the wizard makes one: named, with a stated goal,
     and deliberately without an outline."""
     from deeptutor.learning.models import TopicMetadata
@@ -339,7 +339,7 @@ async def test_status_names_the_goal_it_is_standing_in(path_id):
     the goal — the map carries a name, and the goal lived only in the
     dashboard. A conversation inside a brand-new goal therefore read as a
     conversation standing nowhere."""
-    await _create_goal(path_id, goal="我想学习中国近代史")
+    await _create_goal(path_id, goal="I want to study modern Chinese history")
 
     status = json.loads(
         (
@@ -351,8 +351,8 @@ async def test_status_names_the_goal_it_is_standing_in(path_id):
     )
     assert status["status"] == "empty"
     assert status["path_id"] == path_id
-    assert status["path_name"] == "中国近代史"
-    assert status["goal"] == "我想学习中国近代史"
+    assert status["path_name"] == "modern Chinese history"
+    assert status["goal"] == "I want to study modern Chinese history"
 
 
 @pytest.mark.asyncio
@@ -364,7 +364,7 @@ async def test_a_freshly_created_goal_is_never_reported_as_belonging_nowhere(pat
     # Two other goals exist, which is what used to trigger the "pick one" path.
     await _build("other_a")
     await _build("other_b")
-    await _create_goal(path_id, goal="我想学习中国近代史")
+    await _create_goal(path_id, goal="I want to study modern Chinese history")
 
     message = json.loads(
         (
@@ -374,8 +374,8 @@ async def test_a_freshly_created_goal_is_never_reported_as_belonging_nowhere(pat
             )
         ).content
     )["message"]
-    assert "中国近代史" in message
-    assert "我想学习中国近代史" in message
+    assert "modern Chinese history" in message
+    assert "I want to study modern Chinese history" in message
     assert "mastery_build" in message
     # …and none of the invitations that sent it wandering.
     assert "mastery_switch" not in message
@@ -400,7 +400,7 @@ async def test_a_scratch_conversation_still_offers_the_goals_built_elsewhere(pat
 async def test_a_built_goal_reports_its_identity_too(path_id):
     """Not only the empty case: the tutor should know which goal it is teaching
     on every round, not just before there is an outline."""
-    await _create_goal(path_id, goal="我想学习中国近代史")
+    await _create_goal(path_id, goal="I want to study modern Chinese history")
     await _build(path_id)
 
     status = json.loads(
@@ -409,14 +409,14 @@ async def test_a_built_goal_reports_its_identity_too(path_id):
         ).content
     )
     assert status["status"] == "active"
-    assert status["goal"] == "我想学习中国近代史"
+    assert status["goal"] == "I want to study modern Chinese history"
     assert status["path_id"] == path_id
 
 
 # ── what the prompt has to keep saying ─────────────────────────────────────
 
 
-def _pack(language: str) -> dict:
+def _pack(language: str = "en") -> dict:
     import yaml
 
     prompts = Path(__file__).resolve().parents[2] / "capabilities" / "mastery" / "prompts"
@@ -428,23 +428,18 @@ def test_study_never_injects_due_review_work(
 ) -> None:
     """Study keeps one job; due review delivery lives outside the chat turn."""
     monkeypatch.chdir(tmp_path)
-    for language in ("zh", "en"):
-        study = _pack(language)["session"]["study"]
-        assert "Due reviews show up in `mastery_status`" not in study
-        assert "到期复习项会出现在 `mastery_status`" not in study
-        assert "surfaces due reviews itself" not in study
-        assert "到期复习项它会自己告诉你" not in study
+    study = _pack()["session"]["study"]
+    assert "Due reviews show up in `mastery_status`" not in study
+    assert "surfaces due reviews itself" not in study
 
 
 def test_naming_an_activity_is_documented_as_a_mode_request(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    for language in ("zh", "en"):
-        playbook = _pack(language)["playbook"]
-        assert "mastery_mode" in playbook
-        marker = "那就是一次模式请求" if language == "zh" else "that is a mode request"
-        assert marker in playbook, language
+    playbook = _pack()["playbook"]
+    assert "mastery_mode" in playbook
+    assert "that is a mode request" in playbook
 
 
 def test_the_outline_metaphor_is_gone_from_learner_facing_copy(
@@ -453,15 +448,13 @@ def test_the_outline_metaphor_is_gone_from_learner_facing_copy(
     """'Map' was a metaphor the product does not use anywhere the learner can
     see; the word is 'outline'."""
     monkeypatch.chdir(tmp_path)
-    for language in ("zh", "en"):
-        pack = _pack(language)
-        blob = "\n".join(
-            [
-                pack["general"],
-                pack["playbook"],
-                *pack["session"].values(),
-                pack["loop"]["system"],
-            ]
-        )
-        assert "地图" not in blob, language
-        assert " map" not in blob, language
+    pack = _pack()
+    blob = "\n".join(
+        [
+            pack["general"],
+            pack["playbook"],
+            *pack["session"].values(),
+            pack["loop"]["system"],
+        ]
+    )
+    assert " map" not in blob

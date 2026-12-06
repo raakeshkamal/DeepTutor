@@ -39,9 +39,10 @@ def _resolve_adapter_class(binding: str) -> type[BaseEmbeddingAdapter]:
 class EmbeddingClient:
     """Unified embedding client for RAG and retrieval services."""
 
-    # 全局发帖节流：KB reindex 时 LlamaIndex 用线程池并发调 embedding，
-    # 每个线程经 _run_in_new_loop 跑独立 event loop——asyncio.Lock 绑定
-    # 创建时的 loop，跨 loop 既不互斥还会挂死。必须用线程级锁。
+    # Global post throttle: a KB reindex has LlamaIndex calling embedding from a
+    # thread pool, and each thread runs its own event loop through
+    # _run_in_new_loop. An asyncio.Lock binds to the loop that created it, so
+    # across loops it neither excludes nor survives. The lock must be per thread.
     _spacing_lock: Any = None
     _last_request_monotonic: float = 0.0
     _thread_guard = threading.Lock()

@@ -23,14 +23,14 @@ import urllib.parse
 import webbrowser
 
 _SUCCESS_HTML = (
-    "<!doctype html><meta charset=utf-8><title>登录成功</title>"
+    "<!doctype html><meta charset=utf-8><title>Signed in</title>"
     "<body style='font:16px system-ui;text-align:center;padding:3rem'>"
-    "<h2>✓ 已登录 EduHub</h2><p>令牌已交给命令行，可以关闭此页面返回终端。</p></body>"
+    "<h2>✓ Signed in to EduHub</h2><p>The token is in the terminal; you can close this page.</p></body>"
 )
 _ERROR_HTML = (
-    "<!doctype html><meta charset=utf-8><title>登录失败</title>"
+    "<!doctype html><meta charset=utf-8><title>Sign-in failed</title>"
     "<body style='font:16px system-ui;text-align:center;padding:3rem'>"
-    "<h2>登录失败</h2><p>请回到终端查看错误信息并重试。</p></body>"
+    "<h2>Sign-in failed</h2><p>Check the error in the terminal and try again.</p></body>"
 )
 
 
@@ -123,7 +123,7 @@ def run_login(
             except Exception:
                 pass  # headless / no browser — user opens the printed URL
         if not done.wait(timeout):
-            return LoginResult(None, None, "登录超时（未在浏览器完成授权）")
+            return LoginResult(None, None, "Sign-in timed out (the browser flow was not completed)")
     finally:
         server.shutdown()
         server.server_close()

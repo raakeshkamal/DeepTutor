@@ -171,9 +171,9 @@ line-length = 100
 [tool.ruff.lint]
 # Enable only foundational lint rules (intentionally relaxed)
 select = [
-    "E",   # pycodestyle errors (语法错误)
-    "F",   # pyflakes (未使用的导入、变量等)
-    "I",   # isort (import 排序)
+    "E",   # pycodestyle errors
+    "F",   # pyflakes (unused imports, variables, ...)
+    "I",   # isort (import order)
     # Keep only essential checks; other rules stay relaxed
 ]
 

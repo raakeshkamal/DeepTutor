@@ -199,18 +199,12 @@ class KnowledgeCapability:
         if not mounted:
             return None
         listed = ", ".join(f"`{name}`" for name in mounted)
-        if str(language or "en").lower().startswith("zh"):
-            content = (
-                f"除本能力自己的工具外，本轮还保留了这些聊天工具：{listed}。"
-                "当回答需要它们各自的用途时（例如一般主题搜索、读取用户给出的具体链接），照常使用。"
-            )
-        else:
-            content = (
-                f"Alongside this capability's own tools, these chat tools are "
-                f"also mounted this turn: {listed}. Use them as usual when the "
-                "answer calls for what they each do (e.g. a general topic "
-                "search, or reading a specific URL the user shared)."
-            )
+        content = (
+            f"Alongside this capability's own tools, these chat tools are "
+            f"also mounted this turn: {listed}. Use them as usual when the "
+            "answer calls for what they each do (e.g. a general topic "
+            "search, or reading a specific URL the user shared)."
+        )
         return PromptBlock(f"{self.name}_coexisting_tools", content)
 
 

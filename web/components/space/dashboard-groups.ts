@@ -28,7 +28,7 @@ import { listKnowledgeBases } from "@/features/knowledge/api/catalog";
 import { listSkills } from "@/lib/skills-api";
 import { listSubagentConnections } from "@/lib/subagents-api";
 
-export type Lang = { zh: string; en: string };
+export type Lang = { en: string };
 
 export type DashKey =
   | "agents"
@@ -81,18 +81,17 @@ export interface DashboardGroup {
 
 export const DASHBOARD_GROUPS: DashboardGroup[] = [
   {
-    label: { zh: "对话与资料", en: "Conversations & Materials" },
+    label: { en: "Conversations & Materials" },
     items: [
       {
         key: "chat_history",
         href: "/space/chat-history",
         icon: History,
-        title: { zh: "聊天历史", en: "Chat History" },
+        title: { en: "Chat History" },
         blurb: {
-          zh: "回顾并继续此前的对话。",
           en: "Review and reopen previous conversations.",
         },
-        unit: { zh: "段对话", en: "conversations" },
+        unit: { en: "conversations" },
         tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
         load: async () => (await listSessions(200, 0, { force: true })).length,
       },
@@ -100,12 +99,11 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
         key: "notebooks",
         href: "/notebooks",
         icon: Bookmark,
-        title: { zh: "收藏夹", en: "Favorites" },
+        title: { en: "Favorites" },
         blurb: {
-          zh: "收藏对话和资料的原文，随时引用到笔记本。",
           en: "Keep original conversations and sources, ready to use in your notes.",
         },
-        unit: { zh: "个收藏夹", en: "collections" },
+        unit: { en: "collections" },
         tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
         load: async () => (await listNotebooks()).length,
       },
@@ -113,9 +111,8 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
         key: "journal",
         href: "/space/journal",
         icon: NotebookPen,
-        title: { zh: "学习日志", en: "Learning journal" },
+        title: { en: "Learning journal" },
         blurb: {
-          zh: "查看当前目标、上次会话交接和已确认的学习记录。",
           en: "Inspect your mission, session handoff and confirmed records.",
         },
         tile: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
@@ -124,12 +121,11 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
         key: "question_bank",
         href: "/space/questions",
         icon: ClipboardList,
-        title: { zh: "题库", en: "Question Bank" },
+        title: { en: "Question Bank" },
         blurb: {
-          zh: "跨会话回顾和整理测验题目。",
           en: "Review and organize quiz questions across sessions.",
         },
-        unit: { zh: "道题", en: "questions" },
+        unit: { en: "questions" },
         tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
         load: async () => (await listNotebookEntries({ limit: 1 })).total,
       },
@@ -137,27 +133,25 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
         key: "knowledge",
         href: "/knowledge-bases",
         icon: BookOpen,
-        title: { zh: "知识中心", en: "Knowledge Center" },
+        title: { en: "Knowledge Center" },
         blurb: {
-          zh: "管理知识库与检索引擎。",
           en: "Manage knowledge bases and retrieval engines.",
         },
-        unit: { zh: "个知识库", en: "knowledge bases" },
+        unit: { en: "knowledge bases" },
         tile: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
         load: async () => (await listKnowledgeBases({ library: true })).length,
       },
     ],
   },
   {
-    label: { zh: "更多项目", en: "More Projects" },
+    label: { en: "More Projects" },
     items: [
       {
         key: "whisper",
         href: "/whisper",
         icon: Ear,
-        title: { zh: "密语", en: "Whisper" },
+        title: { en: "Whisper" },
         blurb: {
-          zh: "双席位咨询练习房间：督导只对受训者耳语。",
           en: "Dual-seat practice room — the supervisor whispers to the trainee only.",
         },
         tile: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400",
@@ -176,18 +170,17 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
  */
 export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
   {
-    label: { zh: "个性化", en: "Personalization" },
+    label: { en: "Personalization" },
     items: [
       {
         key: "agents",
         href: "/agents",
         icon: Bot,
-        title: { zh: "子智能体", en: "My Agents" },
+        title: { en: "My Agents" },
         blurb: {
-          zh: "连接本机或远程的智能体，在对话中随时请教。",
           en: "Connect local or remote agents and consult them from any chat.",
         },
-        unit: { zh: "个智能体", en: "agents" },
+        unit: { en: "agents" },
         tile: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
         load: async () => (await listSubagentConnections()).length,
       },
@@ -195,12 +188,11 @@ export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
         key: "personas",
         href: "/space/personas",
         icon: UserRound,
-        title: { zh: "Personas", en: "Personas" },
+        title: { en: "Personas" },
         blurb: {
-          zh: "可在每轮对话中套用的行为预设。",
           en: "Behavior presets you can apply per chat turn.",
         },
-        unit: { zh: "个预设", en: "personas" },
+        unit: { en: "personas" },
         tile: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
         load: async () => (await listPersonas()).length,
       },
@@ -208,12 +200,11 @@ export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
         key: "skills",
         href: "/space/skills",
         icon: Wand2,
-        title: { zh: "技能", en: "Skills" },
+        title: { en: "Skills" },
         blurb: {
-          zh: "模型按需读取的能力手册。",
           en: "Capability playbooks the model reads on demand.",
         },
-        unit: { zh: "个技能", en: "skills" },
+        unit: { en: "skills" },
         tile: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
         load: async () => (await listSkills()).length,
       },
@@ -221,12 +212,11 @@ export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
         key: "mcp",
         href: "/space/mcp",
         icon: Plug,
-        title: { zh: "MCP 服务", en: "MCP Services" },
+        title: { en: "MCP Services" },
         blurb: {
-          zh: "连接托管 MCP 服务，把它们的工具带进对话。",
           en: "Connect hosted MCP services and bring their tools into chat.",
         },
-        unit: { zh: "个服务", en: "services" },
+        unit: { en: "services" },
         tile: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
         // The account's own servers only: the deployment's are shown on the page
         // but are not this reader's to count.
@@ -237,12 +227,11 @@ export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
         key: "cli_apps",
         href: "/space/cli-apps",
         icon: Terminal,
-        title: { zh: "CLI 应用", en: "CLI Apps" },
+        title: { en: "CLI Apps" },
         blurb: {
-          zh: "来自 CLI-Anything 目录的命令行工具，启用后对话可直接调用。",
           en: "Command-line tools from the CLI-Anything catalog, callable from chat.",
         },
-        unit: { zh: "个应用", en: "apps" },
+        unit: { en: "apps" },
         tile: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
         // What this reader can actually use, not what the deployment installed:
         // an app they were not granted is visible on the page but is not theirs.
@@ -254,9 +243,8 @@ export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
         key: "memory",
         href: "/memory",
         icon: Brain,
-        title: { zh: "记忆", en: "Memory" },
+        title: { en: "Memory" },
         blurb: {
-          zh: "查看与整理导师记住的偏好和学习经历。",
           en: "Review what your tutor remembers about you.",
         },
         tile: "bg-rose-500/10 text-rose-600 dark:text-rose-400",

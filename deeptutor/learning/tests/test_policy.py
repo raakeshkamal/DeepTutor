@@ -426,8 +426,8 @@ def test_objective_report_is_none_for_an_unknown_objective():
 
 def test_path_display_name_prefers_the_paths_own_name():
     progress = _progress(_kp("kp1", KnowledgeType.MEMORY))
-    progress.name = "一元二次方程基础"
-    assert policy.path_display_name(progress) == "一元二次方程基础"
+    progress.name = "Quadratic equations"
+    assert policy.path_display_name(progress) == "Quadratic equations"
 
 
 def test_path_display_name_falls_back_to_the_first_module():

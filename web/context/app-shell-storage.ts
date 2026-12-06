@@ -13,27 +13,7 @@ export type { AppLanguage } from "@/i18n/languages";
 
 export type { ResponseLanguage } from "@/i18n/languages";
 
-const SUPPORTED_RESPONSE_LANGUAGE_CODES: readonly ResponseLanguage[] = [
-  "en",
-  "zh",
-  "zh-tw",
-  "ja",
-  "ko",
-  "es",
-  "fr",
-  "de",
-  "ru",
-  "pt",
-  "it",
-  "ar",
-  "pl",
-  "uk",
-  "ms",
-  "vi",
-  "tr",
-  "hi",
-  "hu",
-];
+const SUPPORTED_RESPONSE_LANGUAGE_CODES: readonly ResponseLanguage[] = ["en"];
 
 export function isResponseLanguage(value: unknown): value is ResponseLanguage {
   return typeof value === "string" &&
@@ -41,34 +21,7 @@ export function isResponseLanguage(value: unknown): value is ResponseLanguage {
 }
 
 const RESPONSE_LANGUAGE_ALIASES: Record<string, ResponseLanguage> = {
-  "simplified chinese": "zh",
-  "traditional chinese": "zh-tw",
-  chinese: "zh",
-  japanese: "ja",
-  korean: "ko",
-  spanish: "es",
-  french: "fr",
-  german: "de",
-  russian: "ru",
-  portuguese: "pt",
-  "português": "pt",
-  turkish: "tr",
-  "türkçe": "tr",
-  italian: "it",
-  italiano: "it",
-  arabic: "ar",
-  polish: "pl",
-  ukrainian: "uk",
-  malay: "ms",
-  "bahasa melayu": "ms",
-  vietnamese: "vi",
-  "tiếng việt": "vi",
-  hindi: "hi",
-  "हिन्दी": "hi",
-  "हिंदी": "hi",
-  "zh-cn": "zh",
-  hungarian: "hu",
-  magyar: "hu",
+  english: "en",
 };
 
 export const ACTIVE_SESSION_STORAGE_KEY = "deeptutor.activeSessionId.tab";

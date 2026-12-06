@@ -152,8 +152,6 @@ def test_a_traversal_shaped_id_is_a_miss_not_a_crash(store):
         # The model relays the learner's phrasing, not a bare integer.
         ("lesson 1", "m1"),
         ("Module 2", "m2"),
-        ("第一课", "m1"),
-        ("第二讲", "m2"),
     ],
 )
 def test_a_lesson_resolves_by_id_name_fragment_or_number(store, reference, expected):
@@ -182,7 +180,6 @@ def test_a_lesson_number_resolves_against_zero_based_order() -> None:
 
     assert navigation.resolve_module(topic, "lesson 1")["module_id"] == "m1"
     assert navigation.resolve_module(topic, "1")["module_id"] == "m1"
-    assert navigation.resolve_module(topic, "第一课")["module_id"] == "m1"
     assert navigation.resolve_module(topic, "lesson 3")["module_id"] == "m3"
 
 

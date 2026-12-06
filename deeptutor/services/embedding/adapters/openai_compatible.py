@@ -252,9 +252,11 @@ class OpenAICompatibleEmbeddingAdapter(BaseEmbeddingAdapter):
         )
         last_exc: Exception | None = None
         rate_limit_retries = 0
-        # 槽位必须 > 限流重试上限：429 的 continue 也消耗 attempt，若循环
-        # 先耗尽而 last_exc 仍为 None，会静默落到循环外的 data 引用上
-        # （UnboundLocalError）。多给 4 个槽位兜住 8 轮限流 + 网络重试。
+        # The slot count must exceed the rate-limit retry cap: a 429 that
+        # continues also consumes an attempt, and if the loop runs out while
+        # last_exc is still None the code falls through to an unbound `data`
+        # (UnboundLocalError). Four spare slots cover 8 rate-limit rounds plus
+        # network retries.
         for attempt in range(1 + max(self._MAX_RETRIES, 10)):
             try:
                 async with httpx.AsyncClient(
@@ -266,10 +268,11 @@ class OpenAICompatibleEmbeddingAdapter(BaseEmbeddingAdapter):
                     if response.status_code == 429:
                         if self._key_pool:
                             self._key_pool.mark_429(api_key)
-                        # 滑动窗口 429 是瞬态的：长跑（全库 reindex 数小时）里
-                        # 单次 429 不该报废整跑。最多 8 轮，每轮等窗口滑过
-                        # （Retry-After 优先，无头保守 60s）。月度额度耗尽的
-                        # 429 会连挂 8 轮后仍然 raise，不会无限空转。
+                        # A sliding-window 429 is transient: one of them must not
+                        # scrap a reindex that runs for hours. At most 8 rounds, each
+                        # waiting out the window (Retry-After first, 60s otherwise).
+                        # A 429 from an exhausted monthly quota still raises after 8.
+
                         if rate_limit_retries < 8:
                             rate_limit_retries += 1
                             retry_after = parse_retry_after_seconds(
@@ -279,8 +282,9 @@ class OpenAICompatibleEmbeddingAdapter(BaseEmbeddingAdapter):
                             try:
                                 api_key = self._auth_api_key()
                             except RuntimeError:
-                                # 池内 key 全在冷却（KeyPool 冷却 60s）。
-                                # 等冷却期过后再取一次；仍取不到才认输。
+                                # Every pooled key is cooling down (60s).
+                                # Wait the cooldown out, take one more key, then give up.
+
                                 await asyncio.sleep(65)
                                 api_key = self._auth_api_key()
                             self._set_auth_header(headers, api_key)
