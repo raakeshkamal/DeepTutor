@@ -111,8 +111,3 @@ export function forwardReaderAction(event: {
     );
   }
 }
-
-/** Test seam: forget which turns have moved the reader. */
-export function resetReaderActionTracking(): void {
-  movedTurns.clear();
-}

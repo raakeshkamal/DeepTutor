@@ -8,8 +8,6 @@ export const BOOKS_HOME = `${LEARNING_HUB}/books`
 export const PRACTICE_HOME = `${LEARNING_HUB}/practice`
 export const MASTERY_HOME = `${LEARNING_HUB}/mastery`
 export const READING_HOME = `${LEARNING_HUB}/reading`
-export const READING_MATERIALS = `${READING_HOME}/materials`
-export const WATCHING_HOME = `${LEARNING_HUB}/watching`
 
 const segment = (value: string) => encodeURIComponent(value.trim())
 
@@ -35,31 +33,8 @@ export function readingCollectionRoute(workspaceId: string, contentWorkspaceId =
 export function readingFolderRoute(workspaceId: string, contentWorkspaceId = activeWorkspaceId()): string {
   return inWorkspace(`${READING_HOME}/folders/${segment(workspaceId)}`, contentWorkspaceId)
 }
-export function readingSessionRoute(workspaceId: string, sessionId: string, contentWorkspaceId = activeWorkspaceId()): string {
-  return inWorkspace(`${readingCollectionRoute(workspaceId, "")}/sessions/${segment(sessionId)}`, contentWorkspaceId)
-}
-export function watchingRoute(sessionId?: string | null, workspaceId = activeWorkspaceId()): string {
-  return inWorkspace(sessionId?.trim() ? `${WATCHING_HOME}/${segment(sessionId)}` : WATCHING_HOME, workspaceId)
-}
-/** Follows native history binding as well as router navigation; rejects malformed URLs. */
-export function readingSessionIdFromPath(pathname: string): string | null {
-  const path = pathname.split(/[?#]/, 1)[0]
-  if (!path.startsWith(`${READING_HOME}/`)) return null
-  const parts = path.slice(READING_HOME.length + 1).split('/')
-  if (!parts[0] || parts[1] !== 'sessions' || !parts[2] || parts.slice(3).some(Boolean)) return null
-  try {
-    return decodeURIComponent(parts[2]).trim() || null
-  } catch {
-    return null
-  }
-}
 
 export function practiceRoute(query?: URLSearchParams, workspaceId = activeWorkspaceId()): string {
   const suffix = query?.toString();
   return inWorkspace(`${PRACTICE_HOME}${suffix ? `?${suffix}` : ""}`, workspaceId);
-}
-
-export function questionBankRoute(query?: URLSearchParams, workspaceId = activeWorkspaceId()): string {
-  const suffix = query?.toString();
-  return inWorkspace(`/space/questions${suffix ? `?${suffix}` : ""}`, workspaceId);
 }

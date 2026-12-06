@@ -7,7 +7,6 @@ export function getLocale(lang: Language): string {
   return "en-US";
 }
 
-
 export function formatDate(
   date: Date,
   lang: Language,
@@ -16,14 +15,6 @@ export function formatDate(
     month: "short",
     day: "numeric",
   },
-): string {
-  return new Intl.DateTimeFormat(getLocale(lang), options).format(date);
-}
-
-export function formatTime(
-  date: Date,
-  lang: Language,
-  options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" },
 ): string {
   return new Intl.DateTimeFormat(getLocale(lang), options).format(date);
 }

@@ -35,15 +35,6 @@ export function extractTexAnnotation(root: ParentNode): string | null {
   return text || null;
 }
 
-/** Test helper for the annotation emitted by KaTeX renderToString. */
-export function extractTexAnnotationFromHtml(html: string): string | null {
-  const match = html.match(
-    /<annotation\b[^>]*\bencoding\s*=\s*["']application\/x-tex["'][^>]*>([\s\S]*?)<\/annotation>/i,
-  );
-  if (!match) return null;
-  return decodeXmlText(match[1]).trim() || null;
-}
-
 /** Prefer original LaTeX over rendered KaTeX glyphs in a DOM selection. */
 export function textFromDomSelection(selection: Selection | null): string {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) {

@@ -22,19 +22,6 @@ function useShelves() {
 }
 
 /**
- * The shelf and feature entry for a feature page, for views that draw the
- * crumbs in a toolbar of their own (see `OWN_HEADER`).
- */
-export function useShelfFeature(href: string) {
-  const sections = useShelves()
-  for (const section of sections) {
-    const page = section.pages.find(entry => entry.href === href)
-    if (page) return { section, page }
-  }
-  return null
-}
-
-/**
  * The top of every page: 「feature / the one use of it that is open」 on the
  * left and the page's own actions on the right. The feature opens onto the
  * other features of its sidebar shelf; the page hands up the rest — its

@@ -37,11 +37,6 @@ export function bookPageOf(
   return null;
 }
 
-/** Deprecated: notes are gone. Always empty on this branch. */
-export function notePageIdOf(_session: SessionSummary): string {
-  return "";
-}
-
 /** Deprecated: notes are gone. Always false on this branch. */
 export function isNoteSession(_session: SessionSummary): boolean {
   return false;

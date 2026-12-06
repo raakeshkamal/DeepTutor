@@ -195,29 +195,6 @@ export function fileLearningSessions(records: readonly LearningActivity[], sessi
 export function recentLearningActivity(sources: LearningSources): LearningActivity[] {
   return allLearningActivity(sources).slice(0, 6)
 }
-/**
- * What each surface holds right now: how much, and the one piece of it the
- * learner touched last. The hub's surface cards lead with that title, so a
- * surface they already use names their own work rather than a bare count.
- */
-export function learningSurfaceStats(
-  sources: LearningSources
-): Record<LearningKind, { count: number; latest?: LearningActivity }> {
-  const stats: Record<LearningKind, { count: number; latest?: LearningActivity }> = {
-    books: { count: 0 },
-    mastery: { count: 0 },
-    reading: { count: 0 },
-    watching: { count: 0 },
-    practice: { count: 0 },
-  }
-  // Sorted newest first, so the first activity seen for a kind is its latest.
-  for (const activity of allLearningActivity(sources)) {
-    const stat = stats[activity.kind]
-    stat.count += 1
-    stat.latest ??= activity
-  }
-  return stats
-}
 export function learningTodos(sources: LearningSources) {
   return {
     reviews: sources.mastery.filter(

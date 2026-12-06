@@ -35,25 +35,6 @@ export function hasMarkdownMath(content: string): boolean {
   return hasBareLatexTrigger(value);
 }
 
-/**
- * Normalise a model's maths into the `$...$` / `$$...$$` remark-math parses.
- *
- * Kept as the historical name because it is the published entry point, but the
- * work now lives in `latex-normalize`: as well as `\(...\)` and `\[...\]` it
- * unwraps backticked formulas, wraps bare LaTeX, and escapes the dollar signs
- * that are not delimiters — all of it skipping fenced code and code spans.
- *
- * @param content - Raw model output
- * @returns Content whose maths remark-math will read as the writer meant
- */
-export function convertLatexDelimiters(content: string): string {
-  if (!content) return content;
-
-  // Rewrites insert blank lines around promoted display math; collapse the
-  // runs so a formula does not tear its paragraph in half.
-  return normalizeMathMarkup(String(content)).replace(/\n{3,}/g, "\n\n");
-}
-
 const LIKELY_LATEX_BLOCK_RE = /\\[A-Za-z]+|\\\\|[_^&]/;
 
 function looksLikeLatexBlock(lines: string[]): boolean {

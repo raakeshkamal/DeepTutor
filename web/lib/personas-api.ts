@@ -13,22 +13,6 @@ export interface PersonaInfo {
   read_only: boolean;
 }
 
-export interface PersonaDetail extends PersonaInfo {
-  content: string;
-}
-
-export interface CreatePersonaPayload {
-  name: string;
-  description: string;
-  content: string;
-}
-
-export interface UpdatePersonaPayload {
-  description?: string;
-  content?: string;
-  rename_to?: string;
-}
-
 function normalizeSource(raw: unknown): PersonaSource {
   return raw === "admin" ? "admin" : "user";
 }
@@ -62,65 +46,6 @@ export async function listPersonas(options?: {
     },
     { force: options?.force },
   );
-}
-
-export async function getPersona(name: string): Promise<PersonaDetail> {
-  const response = await apiFetch(
-    apiUrl(`/api/personas/${encodeURIComponent(name)}`),
-    {
-      cache: "no-store",
-    },
-  );
-  const data = await asJson(response);
-  return {
-    ...normalizeInfo({ ...data, name: data?.name ?? name }),
-    content: String(data?.content ?? ""),
-  };
-}
-
-export async function createPersona(
-  payload: CreatePersonaPayload,
-): Promise<PersonaInfo> {
-  const response = await apiFetch(apiUrl("/api/personas"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: payload.name,
-      description: payload.description,
-      content: payload.content,
-    }),
-  });
-  const data = await asJson(response);
-  invalidatePersonasCache();
-  return normalizeInfo({ ...data, name: data?.name ?? payload.name });
-}
-
-export async function updatePersona(
-  name: string,
-  payload: UpdatePersonaPayload,
-): Promise<PersonaInfo> {
-  const response = await apiFetch(
-    apiUrl(`/api/personas/${encodeURIComponent(name)}`),
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-  );
-  const data = await asJson(response);
-  invalidatePersonasCache();
-  return normalizeInfo({ ...data, name: data?.name ?? name });
-}
-
-export async function deletePersona(name: string): Promise<void> {
-  const response = await apiFetch(
-    apiUrl(`/api/personas/${encodeURIComponent(name)}`),
-    {
-      method: "DELETE",
-    },
-  );
-  await asJson(response);
-  invalidatePersonasCache();
 }
 
 export function invalidatePersonasCache() {

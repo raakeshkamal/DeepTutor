@@ -7,7 +7,3 @@ const LABEL_KEYS: Record<AccountRole, "Admin" | "Teacher" | "Student" | "User"> 
   student: "Student",
   user: "User",
 };
-
-export function accountRoleLabelKey(role: AccountRole): string {
-  return LABEL_KEYS[role];
-}

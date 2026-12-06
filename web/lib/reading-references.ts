@@ -24,27 +24,6 @@ export interface ReadingReferencePayload {
   locators: number[];
 }
 
-export function selectedReadingsToPayload(
-  references: SelectedReadingReference[],
-): ReadingReferencePayload[] {
-  return normalizeReadingReferences(
-    references.map((reference) => ({
-      material_id: reference.materialId,
-      revision: reference.revision,
-      locators: reference.units.map((unit) => unit.locator),
-    })),
-  );
-}
-
-export function countSelectedReadingUnits(
-  references: SelectedReadingReference[],
-): number {
-  return references.reduce(
-    (total, reference) => total + reference.units.length,
-    0,
-  );
-}
-
 export function normalizeReadingReferences(
   value: unknown,
 ): ReadingReferencePayload[] {

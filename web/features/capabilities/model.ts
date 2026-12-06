@@ -78,10 +78,6 @@ export function parseCapabilityCatalogPayload(
   return result;
 }
 
-export type CapabilityConfigResult =
-  | { ok: true; value: Record<string, string | number | boolean> }
-  | { ok: false; errors: string[] };
-
 function validatePrimitive(
   name: string,
   schema: CapabilityFieldSchema,
@@ -115,38 +111,4 @@ function validatePrimitive(
     return null;
   }
   return `${name} uses an unsupported schema type`;
-}
-
-export function sanitizeCapabilityConfig(
-  schema: CapabilityConfigSchema | null,
-  input: unknown,
-): CapabilityConfigResult {
-  if (
-    !schema ||
-    schema.type !== "object" ||
-    !schema.properties ||
-    !isRecord(input)
-  ) {
-    return {
-      ok: false,
-      errors: ["Capability configuration schema is unsupported"],
-    };
-  }
-  const errors: string[] = [];
-  const output: Record<string, string | number | boolean> = {};
-  const required = new Set(schema.required ?? []);
-  for (const name of required) {
-    if (!(name in input)) errors.push(`${name} is required`);
-  }
-  for (const [name, value] of Object.entries(input)) {
-    const field = schema.properties[name];
-    if (!field) {
-      errors.push(`${name} is not a recognized field`);
-      continue;
-    }
-    const error = validatePrimitive(name, field, value);
-    if (error) errors.push(error);
-    else output[name] = value as string | number | boolean;
-  }
-  return errors.length ? { ok: false, errors } : { ok: true, value: output };
 }

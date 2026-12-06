@@ -179,9 +179,6 @@ export const CODE_BLOCK_THEME_OPTIONS: readonly CodeBlockThemeOption[] = [
   { id: "zTouch", label: "Z Touch", style: zTouch },
 ] as const;
 
-/** The default theme ID when no user preference is set. */
-export const DEFAULT_CODE_BLOCK_THEME_ID: CodeBlockThemeId = "oneDark";
-
 /** Get a Prism theme style by ID, falling back to oneDark for invalid IDs. */
 export function getCodeBlockTheme(id: string): PrismTheme {
   const option = CODE_BLOCK_THEME_OPTIONS.find((opt) => opt.id === id);

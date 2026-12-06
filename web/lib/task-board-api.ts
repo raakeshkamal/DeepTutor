@@ -72,18 +72,6 @@ async function request(
 export function getTaskBoard(signal?: AbortSignal, workspaceId = activeWorkspaceId()): Promise<TaskBoard> {
   return request('', { signal, cache: 'no-store' }, workspaceId)
 }
-export function createTaskCard(
-  title: string,
-  options: { due_date?: string | null } = {}
-): Promise<TaskBoard> {
-  return request('/cards', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(
-      options.due_date !== undefined ? { title, due_date: options.due_date } : { title }
-    ),
-  })
-}
 export function updateTaskCard(
   id: string,
   changes: Partial<
@@ -94,13 +82,6 @@ export function updateTaskCard(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
-  })
-}
-export function updateTaskColors(colors: TaskColors): Promise<TaskBoard> {
-  return request('/colors', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(colors),
   })
 }
 export function linkSessionTasks(

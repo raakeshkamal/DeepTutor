@@ -35,13 +35,3 @@ export function normalizeLearningDisplay(
       : "normal",
   };
 }
-export function publishLearningDisplay(
-  value: LearningDisplay,
-  principal = recoveryPrincipal(),
-): void {
-  window.dispatchEvent(
-    new CustomEvent(LEARNING_DISPLAY_APPLIED, {
-      detail: { preferences: normalizeLearningDisplay(value), principal },
-    }),
-  );
-}

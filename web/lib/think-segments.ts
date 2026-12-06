@@ -152,9 +152,3 @@ export function parseModelThinkingSegments(input: string): ContentSegment[] {
 
   return segments;
 }
-
-/** True when `input` contains at least one model-thinking block. */
-export function hasModelThinking(input: string): boolean {
-  if (!input) return false;
-  return /<\s*think(?:ing)?\b/i.test(input);
-}

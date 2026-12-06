@@ -3,15 +3,6 @@ import { invalidateClientCache, withClientCache } from "@/lib/client-cache";
 
 const SUBAGENT_SETTINGS_CACHE_KEY = "subagents:settings";
 
-/** One agent CLI backend's installability on this machine. */
-export interface SubagentBackendInfo {
-  kind: string;
-  display_name: string;
-  available: boolean;
-  version: string;
-  detail: string;
-}
-
 /** A connected subagent the user can consult in chat. */
 export interface SubagentConnection {
   name: string;
@@ -22,15 +13,6 @@ export interface SubagentConnection {
   updated_at?: string | null;
 }
 
-export async function detectSubagents(): Promise<SubagentBackendInfo[]> {
-  const res = await apiFetch(apiUrl("/api/subagents/detect"), {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Detect failed: ${res.status}`);
-  const data = (await res.json()) as { backends: SubagentBackendInfo[] };
-  return data.backends ?? [];
-}
-
 export async function listSubagentConnections(): Promise<SubagentConnection[]> {
   const res = await apiFetch(apiUrl("/api/subagents/connections"), {
     cache: "no-store",
@@ -38,79 +20,6 @@ export async function listSubagentConnections(): Promise<SubagentConnection[]> {
   if (!res.ok) throw new Error(`Request failed: ${res.status}`);
   const data = (await res.json()) as { connections: SubagentConnection[] };
   return data.connections ?? [];
-}
-
-export async function connectSubagent(payload: {
-  name: string;
-  agent_kind: string;
-  cwd?: string;
-}): Promise<SubagentConnection> {
-  const res = await apiFetch(apiUrl("/api/subagents/connections"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const detail = await res
-      .json()
-      .then((d) => (d as { detail?: string }).detail)
-      .catch(() => "");
-    throw new Error(detail || `Connect failed: ${res.status}`);
-  }
-  return (await res.json()) as SubagentConnection;
-}
-
-export async function disconnectSubagent(name: string): Promise<void> {
-  const res = await apiFetch(
-    apiUrl(`/api/subagents/connections/${encodeURIComponent(name)}`),
-    { method: "DELETE" },
-  );
-  if (!res.ok) throw new Error(`Disconnect failed: ${res.status}`);
-}
-
-export interface SubagentModelOption {
-  slug: string;
-  display_name: string;
-  default_effort: string;
-  efforts: string[];
-}
-
-export interface SubagentBackendOptions {
-  kind: string;
-  display_name: string;
-  available: boolean;
-  version: string;
-  default_model: string;
-  models: SubagentModelOption[];
-  efforts: string[];
-  allow_custom_model: boolean;
-  synced_at: string;
-  detail: string;
-}
-
-export async function getBackendOptions(): Promise<SubagentBackendOptions[]> {
-  const res = await apiFetch(apiUrl("/api/subagents/backends/options"), {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-  const data = (await res.json()) as { backends: SubagentBackendOptions[] };
-  return data.backends ?? [];
-}
-
-/**
- * Re-pull one backend's model catalog (the settings "sync" button). For Claude
- * Code this scrapes its `/model` TUI live (can take a few seconds); for Codex it
- * re-reads the CLI's cache.
- */
-export async function syncBackendOptions(
-  kind: string,
-): Promise<SubagentBackendOptions> {
-  const res = await apiFetch(
-    apiUrl(`/api/subagents/backends/${encodeURIComponent(kind)}/sync`),
-    { method: "POST" },
-  );
-  if (!res.ok) throw new Error(`Sync failed: ${res.status}`);
-  return (await res.json()) as SubagentBackendOptions;
 }
 
 export interface SubagentBackendConfig {
@@ -214,17 +123,4 @@ export async function getSubagentSettings(options?: {
     },
     { force: options?.force },
   );
-}
-
-export async function updateSubagentSettings(
-  payload: Partial<SubagentSettings>,
-): Promise<SubagentSettings> {
-  const res = await apiFetch(apiUrl("/api/subagents/settings"), {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw new Error(`Update failed: ${res.status}`);
-  invalidateClientCache(SUBAGENT_SETTINGS_CACHE_KEY);
-  return (await res.json()) as SubagentSettings;
 }

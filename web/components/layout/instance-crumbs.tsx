@@ -38,30 +38,6 @@ function inBar(bare: boolean | undefined, crumb: ReactNode) {
   return bare ? crumb : <PageBarSlot name="instance">{crumb}</PageBarSlot>
 }
 
-export function ReadingFolderCrumb({ id, label, onRename, bare }: CrumbProps) {
-  const { t } = useTranslation()
-  const load = useCallback(
-    async (): Promise<CrumbItem[]> =>
-      (await fetchReadingCollectionIndex()).map(collection => ({
-        id: collection.workspace_id,
-        label: collection.title || t('Untitled collection'),
-        href: readingFolderRoute(collection.workspace_id),
-      })),
-    [t]
-  )
-  return inBar(
-    bare,
-    <InstanceCrumb
-      label={label}
-      menuLabel={t('Collections')}
-      currentId={id}
-      load={load}
-      onRename={onRename}
-      all={{ label: t('All collections'), href: READING_HOME }}
-    />
-  )
-}
-
 export function MasteryPathCrumb({ id, label, onRename, bare }: CrumbProps) {
   const { t } = useTranslation()
   const load = useCallback(
@@ -82,87 +58,6 @@ export function MasteryPathCrumb({ id, label, onRename, bare }: CrumbProps) {
       load={load}
       onRename={onRename}
       all={{ label: t('All paths'), href: MASTERY_HOME }}
-    />
-  )
-}
-
-export function BookCrumb({ id, label, onRename, bare }: CrumbProps) {
-  const { t } = useTranslation()
-  const load = useCallback(
-    async (): Promise<CrumbItem[]> =>
-      (await learningLibrary<Book>('books')).items
-        .slice()
-        .sort((a, b) => b.updated_at - a.updated_at)
-        .map(book => ({
-          id: book.id,
-          label: book.title || t('Untitled book'),
-          href: bookRoute(book.id, null, book.content_workspace_id),
-          updatedAt: book.updated_at,
-        })),
-    [t]
-  )
-  return inBar(
-    bare,
-    <InstanceCrumb
-      label={label}
-      menuLabel={t('Books')}
-      currentId={id}
-      load={load}
-      onRename={onRename}
-      all={{ label: t('All books'), href: BOOKS_HOME }}
-    />
-  )
-}
-
-export function KnowledgeBaseCrumb({ id, label, bare }: CrumbProps) {
-  const { t } = useTranslation()
-  const load = useCallback(
-    async (): Promise<CrumbItem[]> =>
-      (await listKnowledgeBases())
-        .filter(kb => kb.metadata?.type !== 'subagent')
-        .map(kb => ({ id: kb.name, label: kb.name, href: knowledgeBaseRoute(kb.name) })),
-    []
-  )
-  return inBar(
-    bare,
-    <InstanceCrumb
-      label={label}
-      menuLabel={t('Knowledge bases')}
-      currentId={id}
-      load={load}
-      all={{ label: t('Knowledge Center'), href: knowledgeBaseRoute() }}
-    />
-  )
-}
-
-export function PartnerCrumb({
-  id,
-  label,
-  bare,
-  lead,
-  trail,
-}: CrumbProps & { lead?: ReactNode; trail?: ReactNode }) {
-  const { t } = useTranslation()
-  const load = useCallback(
-    async (): Promise<CrumbItem[]> =>
-      (await listPartners()).map(partner => ({
-        id: partner.partner_id,
-        label: partner.name,
-        href: `/partners/${encodeURIComponent(partner.partner_id)}`,
-      })),
-    []
-  )
-  return inBar(
-    bare,
-    <InstanceCrumb
-      label={label}
-      lead={lead}
-      trail={trail}
-      menuLabel={t('Partners')}
-      currentId={id}
-      load={load}
-      create={{ label: t('New partner'), href: '/partners/new' }}
-      all={{ label: t('All partners'), href: '/partners' }}
     />
   )
 }

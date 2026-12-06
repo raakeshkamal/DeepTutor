@@ -69,10 +69,3 @@ export function authoritativeResearchReport(
   }
   return normalizeDeepResearchReportFormatting(fallback);
 }
-
-export function shouldReturnToChatAfterResearch(
-  events: StreamEvent[] | undefined,
-): boolean {
-  if (!isConfirmedResearchFollowup(events)) return false;
-  return Boolean(events?.some((event) => event.type === "done"));
-}

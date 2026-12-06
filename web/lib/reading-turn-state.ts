@@ -14,9 +14,6 @@ import {
   READING_WORKSPACE_MODE,
   type WorkspaceMode,
 } from "@/lib/workspace-mode";
-
-/** Backward-compatible name for callers that still label the old capability. */
-export const READING_CAPABILITY = READING_WORKSPACE_MODE;
 export { READING_WORKSPACE_MODE };
 
 export interface ReadingTurnState {
@@ -59,17 +56,6 @@ export function normalizeReadingMaterialRevision(
   return Number.isSafeInteger(revision) && revision >= 1 ? revision : null;
 }
 
-export function setReadingWorkspace(workspaceId: string | null): void {
-  state.workspaceId = workspaceId;
-  if (!workspaceId) {
-    state.materialId = null;
-    state.materialRevision = null;
-    state.locator = 0;
-    state.selection = "";
-    state.timeSeconds = null;
-  }
-}
-
 export function setReadingMaterial(
   materialId: string | null,
   materialRevision: number | null = null,
@@ -106,10 +92,6 @@ export function setReadingViewport(next: {
   ) {
     state.timeSeconds = Math.max(0, next.timeSeconds);
   }
-}
-
-export function getReadingTurnState(): ReadingTurnState {
-  return { ...state };
 }
 
 /**

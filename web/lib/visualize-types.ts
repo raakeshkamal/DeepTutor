@@ -1,14 +1,6 @@
 import type { MathAnimatorResult } from "@/lib/math-animator-types";
 import { extractMathAnimatorResult } from "@/lib/math-animator-types";
-
-export type VisualizeTextRenderType =
-  | "svg"
-  | "chartjs"
-  | "mermaid"
-  | "mindmap"
-  | "html";
 export type VisualizeManimRenderType = "manim_video" | "manim_image";
-export type VisualizeRenderType = string;
 export type VisualizeRenderMode = "auto" | (string & {});
 
 export interface VisualizeFormConfig {

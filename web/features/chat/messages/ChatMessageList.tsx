@@ -119,9 +119,7 @@ import {
 import { hasSettledFinalRound } from "@/features/chat/trace/selectors";
 import type { MessageTraceMetadata } from "@/features/chat/trace/memory";
 import { supportsSubmissionReplacement, type OrphanedFailedTurn } from "@/lib/session-api";
-import { agentGlyph } from "@/components/agents/agent-icons";
 import { useConsultationReference } from "@/hooks/useConsultationReference";
-import { useConnectedAgentKinds } from "@/hooks/useConnectedAgentKinds";
 import { usePartner } from "@/hooks/usePartnerRoster";
 import { AnswererMark } from "@/features/chat/trace/AnswererMark";
 import { answererOf, parseAnswerBy } from "@/features/chat/trace/answerer";
@@ -1571,7 +1569,6 @@ export const UserMessage = memo(function UserMessage({
   // Connected subagents ride in knowledge_bases (same selection path) but are
   // agents, not KBs — this maps a selected name to its backend kind so the
   // reference chip can badge it with the agent's brand icon.
-  const agentKinds = useConnectedAgentKinds();
   const consultation = useConsultationReference(msg.requestSnapshot?.config);
   // ``msg.id`` can be a negative client-side sentinel for optimistic
   // (just-sent, not yet reconciled with the server) rows. We still allow
@@ -1659,30 +1656,13 @@ export const UserMessage = memo(function UserMessage({
       };
     }),
     ...(snap?.knowledgeBases ?? [])
-      .filter(
-        (name) =>
-          !availableKbNames || availableKbNames.has(name) || agentKinds[name],
-      )
-      .map((name): ContextTreeItem => {
-        const agentKind = agentKinds[name];
-        if (agentKind) {
-          return {
-            key: `agent-${name}`,
-            // Brand SVG marks share the lucide call signature (size/strokeWidth/
-            // className); cast bridges the structural-variance gap.
-            icon: (agentGlyph(agentKind) ?? Bot) as unknown as LucideIcon,
-            kind: t("Ask subagent"),
-            label: name,
-            onClick: onOpenConsultation,
-          };
-        }
-        return {
-          key: `kb-${name}`,
-          icon: Database,
-          kind: t("Knowledge"),
-          label: kbDisplayNames?.[name] ?? name,
-        };
-      }),
+      .filter((name) => !availableKbNames || availableKbNames.has(name))
+      .map((name): ContextTreeItem => ({
+        key: `kb-${name}`,
+        icon: Database,
+        kind: t("Knowledge"),
+        label: kbDisplayNames?.[name] ?? name,
+      })),
     ...(snap?.bookReferences ?? []).map((ref): ContextTreeItem => ({
       key: `book-${ref.book_id}`,
       icon: BookOpen,
@@ -1759,7 +1739,7 @@ export const UserMessage = memo(function UserMessage({
         className="flex max-w-[75%] flex-col items-end gap-1.5"
       >
         {handedTo ? (
-          <HandedToBadge kind={handedTo.kind} id={handedTo.id} agentKind={agentKinds[handedTo.id]} />
+          <HandedToBadge kind={handedTo.kind} id={handedTo.id} />
         ) : showModeBadge ? (
           <div className="flex justify-end pr-1">
             <span className="text-[10px] tracking-wide text-[var(--muted-foreground)]">

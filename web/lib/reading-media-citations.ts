@@ -23,11 +23,3 @@ export function linkifyMediaTimestamps(text: string): string {
     },
   );
 }
-
-export function mediaTimeFromHref(
-  href: string | null | undefined,
-): number | null {
-  if (!href?.startsWith(MEDIA_TIME_HREF_PREFIX)) return null;
-  const value = Number(href.slice(MEDIA_TIME_HREF_PREFIX.length));
-  return Number.isFinite(value) && value >= 0 ? value : null;
-}

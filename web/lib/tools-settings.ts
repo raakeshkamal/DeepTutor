@@ -29,7 +29,3 @@ export async function getEnabledOptionalTools(options?: {
   }
   return cached.then((list) => list.slice());
 }
-
-export function invalidateEnabledOptionalToolsCache(): void {
-  cached = null;
-}

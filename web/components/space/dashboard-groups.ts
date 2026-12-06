@@ -253,11 +253,6 @@ export const PERSONALIZATION_GROUPS: DashboardGroup[] = [
   },
 ];
 
-export const ALL_ITEMS = [
-  ...DASHBOARD_GROUPS,
-  ...PERSONALIZATION_GROUPS,
-].flatMap((g) => g.items);
-
 /**
  * The groups to render, given what the backend can actually serve.
  *

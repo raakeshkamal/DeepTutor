@@ -59,12 +59,6 @@ export function scopedUrl(path: string, workspaceId = activeWorkspaceId()): stri
 let navigate: ((path: string) => void) | undefined
 let navigationVersion = 0
 
-/** Installed by the root navigation bridge; callers need no router singleton. */
-export function registerWorkspaceNavigator(push: (path: string) => void): () => void {
-  navigate = push
-  return () => { if (navigate === push) navigate = undefined }
-}
-
 export async function selectWorkspace(
   workspaceId: string,
   destination = '/learning',

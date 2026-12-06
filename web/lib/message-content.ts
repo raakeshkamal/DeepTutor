@@ -1,11 +1,4 @@
-export type MessageContentItem = {
-  type: string;
-  text?: string;
-  content?: string;
-  message?: string;
-  url?: string;
-  alt?: string;
-};
+
 
 export type RawMessageContent = unknown;
 

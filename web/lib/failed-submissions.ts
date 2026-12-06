@@ -316,11 +316,6 @@ export function readFailedSubmissions(sessionId: string, includeSuperseded = fal
     .sort((left, right) => left.savedAt - right.savedAt);
 }
 
-/** Kept for callers interested in the most recent pending submission. */
-export function readFailedSubmission(sessionId: string): FailedSubmissionRecord | null {
-  return readFailedSubmissions(sessionId).at(-1) ?? null;
-}
-
 /** A same-tab binding keeps the old durable draft visible in its server
  * session when a second full localStorage copy cannot fit. */
 export function moveFailedSubmissions(

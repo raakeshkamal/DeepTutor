@@ -111,17 +111,3 @@ export function providerIconSpec(provider?: string | null): ProviderIconSpec | u
   const key = canonicalProviderBrand(provider);
   return Object.hasOwn(PROVIDER_ICONS, key) ? PROVIDER_ICONS[key] : undefined;
 }
-
-/** One language ships, so the label the caller passed is the label shown. */
-export function formatProviderLabel(provider: string, label: string, language: string): string {
-  void provider;
-  void language;
-  return label;
-}
-
-/** Keep a name the user chose themselves; otherwise use the label as given. */
-export function formatConfiguredProviderName(provider: string, name: string, language: string): string {
-  void provider;
-  void language;
-  return name;
-}

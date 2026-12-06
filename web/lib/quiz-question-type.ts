@@ -64,11 +64,6 @@ export function isFillInBlankQuizQuestion(value: unknown): boolean {
   return normalizeQuizQuestionType(value) === "fill_in_blank";
 }
 
-export function isFreeTextQuizQuestion(value: unknown): boolean {
-  const t = normalizeQuizQuestionType(value);
-  return t === "short_answer" || t === "written" || t === "coding";
-}
-
 export function resolveChoiceAnswerKey(
   correctAnswer: unknown,
   options: Record<string, string> | null | undefined,

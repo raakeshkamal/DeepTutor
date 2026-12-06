@@ -22,11 +22,3 @@ export function shouldAppendEventContent(event: StreamEvent): boolean {
   // included. Completion markers cannot retract published prose.
   return meta.call_kind === 'llm_final_response' || meta.call_kind === 'agent_loop_round'
 }
-
-/** Replay every published answer chunk in order. */
-export function recomputeAnswerContent(events: StreamEvent[]): string {
-  return events
-    .filter(shouldAppendEventContent)
-    .map(event => event.content)
-    .join('')
-}

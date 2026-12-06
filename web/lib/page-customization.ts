@@ -36,19 +36,3 @@ export const DEFAULT_PAGE_CUSTOMIZATION: PageCustomization = {
   },
   learning: { hidden_features: [] },
 }
-export function starterPrompts(
-  chat: ChatPageCustomization,
-  group: StarterGroup,
-  t: TFunction
-): StarterPrompt[] {
-  return (
-    chat.starters[group] ??
-    [1, 2, 3, 4].map(n => ({
-      label: t(`starters.${group}.${n}`),
-      prompt: t(`starters.${group}.${n}.prompt`),
-    }))
-  )
-}
-export function toggleHidden(values: string[], value: string): string[] {
-  return values.includes(value) ? values.filter(item => item !== value) : [...values, value]
-}

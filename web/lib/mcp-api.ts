@@ -128,14 +128,6 @@ export const MCP_REMOTE_TRANSPORTS: readonly McpTransport[] = [
   "streamableHttp",
 ];
 
-// Mirrors `_SERVER_NAME_RE` in deeptutor/services/mcp/config.py: an invalid name
-// is rejected there with a 400, so the form checks it first and reports inline.
-export const MCP_SERVER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
-
-export function isValidMcpServerName(name: string): boolean {
-  return MCP_SERVER_NAME_RE.test(name);
-}
-
 export function emptyMcpServerConfig(): McpServerConfig {
   return {
     type: null,
@@ -154,58 +146,6 @@ export function emptyMcpServerConfig(): McpServerConfig {
   };
 }
 
-// ── helpers: array <-> textarea (one item per line) ───────────────────────
-
-export function linesToArray(value: string): string[] {
-  return value
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-}
-
-export function arrayToLines(value: string[]): string {
-  return value.join("\n");
-}
-
-// ── helpers: dict <-> editable key/value rows ────────────────────────────
-
-export type McpKvPair = { key: string; value: string };
-
-export function dictToPairs(dict: Record<string, string>): McpKvPair[] {
-  return Object.entries(dict).map(([key, value]) => ({ key, value }));
-}
-
-export function pairsToDict(pairs: McpKvPair[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const { key, value } of pairs) {
-    const k = key.trim();
-    if (k) out[k] = value;
-  }
-  return out;
-}
-
-// ── helpers: transport ───────────────────────────────────────────────────
-
-/**
- * Resolve the effective transport the same way the backend does
- * (`MCPServerConfig.resolved_type`), so the UI can preview the auto-detected
- * type before saving.
- */
-export function resolveMcpTransport(cfg: McpServerConfig): McpTransport | null {
-  if (cfg.type) return cfg.type;
-  if (cfg.command.trim()) return "stdio";
-  if (cfg.url.trim()) {
-    return cfg.url.replace(/\/+$/, "").endsWith("/sse")
-      ? "sse"
-      : "streamableHttp";
-  }
-  return null;
-}
-
-export function isRemoteMcpTransport(transport: McpTransport | null): boolean {
-  return transport === "sse" || transport === "streamableHttp";
-}
-
 /**
  * The status to render for one server row.
  *
@@ -222,56 +162,6 @@ export function mcpRowStatus(
 ): McpServerStatus {
   if (!cfg.enabled) return "disabled";
   return row?.status ?? "connecting";
-}
-
-// ── helpers: form draft -> config ────────────────────────────────────────
-
-/** The fields the add/edit form owns, in their raw editor shape. */
-export interface McpServerFormDraft {
-  type: McpTransport | null;
-  command: string;
-  argsText: string;
-  envPairs: McpKvPair[];
-  cwd: string;
-  url: string;
-  headerPairs: McpKvPair[];
-  toolTimeout: number;
-  enabledToolsText: string;
-  allowPrivateNetwork?: boolean;
-  /** OAuth opt-in for remote servers; left undefined to keep the stored value. */
-  auth?: "" | "oauth";
-}
-
-/**
- * Build the config to persist from a form draft.
- *
- * `base` is the entry being edited (or `emptyMcpServerConfig()` for a new one).
- * Fields the form does not expose — `enabled`, `disabled_tools`,
- * `catalog_entry` — are carried over from it rather than defaulted away, so a UI
- * save never clobbers state it cannot show. `auth` follows the same rule when
- * the draft leaves it unset.
- */
-export function buildMcpServerConfig(
-  draft: McpServerFormDraft,
-  base: McpServerConfig,
-): McpServerConfig {
-  const enabledTools = linesToArray(draft.enabledToolsText);
-  return {
-    type: draft.type,
-    command: draft.command.trim(),
-    args: linesToArray(draft.argsText),
-    env: pairsToDict(draft.envPairs),
-    cwd: draft.cwd.trim(),
-    url: draft.url.trim(),
-    headers: pairsToDict(draft.headerPairs),
-    tool_timeout: draft.toolTimeout,
-    enabled_tools: enabledTools.length > 0 ? enabledTools : ["*"],
-    disabled_tools: [...base.disabled_tools],
-    enabled: base.enabled,
-    auth: draft.auth !== undefined ? draft.auth : base.auth,
-    catalog_entry: base.catalog_entry,
-    ...(draft.allowPrivateNetwork !== undefined ? { allow_private_network: draft.allowPrivateNetwork } : base.allow_private_network !== undefined ? { allow_private_network: base.allow_private_network } : {}),
-  };
 }
 
 // ── transport ────────────────────────────────────────────────────────────
@@ -573,24 +463,6 @@ export async function deleteSpaceMcpServer(
   return normalizeStoreState(await asJson(response));
 }
 
-/**
- * Begin an OAuth consent for one of the caller's servers.
- *
- * Answers with the URL to send the person to; the browser comes back to the
- * app's own callback route, which completes the exchange server-side.
- */
-export async function authorizeSpaceMcpServer(
-  basePath: string,
-  name: string,
-): Promise<string> {
-  const response = await apiFetch(
-    apiUrl(`${basePath}/servers/${encodeURIComponent(name)}/authorize`),
-    { method: "POST", headers: JSON_HEADERS },
-  );
-  const data = await asJson(response);
-  return String(data?.authorize_url ?? "");
-}
-
 export async function testSpaceMcpServer(
   basePath: string,
   name: string,
@@ -648,24 +520,6 @@ export interface McpCatalogEntry {
   fields: McpCatalogField[];
 }
 
-export interface McpCatalogPage {
-  entries: McpCatalogEntry[];
-  /** Empty once the last page has been served. */
-  next_cursor: string;
-  /** Matches before pagination. */
-  total: number;
-  /** Category → match count, for a filter row that hides its empty chips. */
-  categories: Record<string, number>;
-}
-
-export interface McpCatalogQuery {
-  q?: string;
-  category?: string;
-  tier?: string;
-  cursor?: string;
-  limit?: number;
-}
-
 function normalizeI18nMap(raw: unknown): Record<string, string> {
   if (!raw || typeof raw !== "object") return {};
   const out: Record<string, string> = {};
@@ -708,56 +562,4 @@ function normalizeCatalogEntry(raw: unknown): McpCatalogEntry {
       ? item.fields.map(normalizeCatalogField)
       : [],
   };
-}
-
-export async function getMcpCatalog(
-  basePath: string,
-  query: McpCatalogQuery = {},
-): Promise<McpCatalogPage> {
-  const params = new URLSearchParams();
-  if (query.q) params.set("q", query.q);
-  if (query.category) params.set("category", query.category);
-  if (query.tier) params.set("tier", query.tier);
-  if (query.cursor) params.set("cursor", query.cursor);
-  if (query.limit) params.set("limit", String(query.limit));
-  const search = params.toString();
-  const response = await apiFetch(
-    apiUrl(`${basePath}/catalog${search ? `?${search}` : ""}`),
-    { cache: "no-store" },
-  );
-  const data = await asJson(response);
-  const counts = (data?.categories ?? {}) as Record<string, unknown>;
-  return {
-    entries: Array.isArray(data?.entries)
-      ? data.entries.map(normalizeCatalogEntry)
-      : [],
-    next_cursor: String(data?.next_cursor ?? ""),
-    total: typeof data?.total === "number" ? data.total : 0,
-    categories: Object.fromEntries(
-      Object.entries(counts).map(([category, count]) => [
-        category,
-        typeof count === "number" ? count : 0,
-      ]),
-    ),
-  };
-}
-
-/** Install a catalog entry for the caller. `name` defaults to the entry id. */
-export async function installMcpCatalogEntry(
-  basePath: string,
-  entryId: string,
-  opts: { name?: string; secrets?: Record<string, string> } = {},
-): Promise<McpStoreState> {
-  const response = await apiFetch(
-    apiUrl(`${basePath}/catalog/${encodeURIComponent(entryId)}/install`),
-    {
-      method: "POST",
-      headers: JSON_HEADERS,
-      body: JSON.stringify({
-        name: opts.name ?? "",
-        secrets: opts.secrets ?? {},
-      }),
-    },
-  );
-  return normalizeStoreState(await asJson(response));
 }

@@ -28,14 +28,6 @@ export function categoryForPath(pathname: string): NavigationCategory {
 export function isLearningSession(session: SessionSummary): boolean {
   return categoryForPath(sessionRoute(session).split('?')[0]) === 'learning'
 }
-export function partnerSessionHref(session: {
-  kind: 'partner' | 'group'
-  owner_id: string
-  session_key: string
-}): string {
-  const root = session.kind === 'group' ? '/partners/groups' : '/partners'
-  return `${root}/${encodeURIComponent(session.owner_id)}?${new URLSearchParams({ session: session.session_key })}`
-}
 
 /** Query identities matter: practice items share a page but not a record. */
 export function isNavigationTargetActive(

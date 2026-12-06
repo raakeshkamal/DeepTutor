@@ -26,8 +26,3 @@ export function LayoutPageBar() {
   const { PageBar } = useSlots();
   return PageBar ? <PageBar /> : null;
 }
-
-export function LayoutLearningHome() {
-  const { LearningHome } = useSlots();
-  return <LearningHome />;
-}

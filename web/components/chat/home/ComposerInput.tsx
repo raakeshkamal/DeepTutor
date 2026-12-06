@@ -149,13 +149,6 @@ export function matchingSlashCommands(
   return enabled.filter((command) => command.startsWith(query));
 }
 
-export function shouldOpenSlashPopup(
-  value: string,
-  cursorPos: number,
-): boolean {
-  return matchingSlashCommands(value, cursorPos).length > 0;
-}
-
 export const ComposerInput = memo(
   forwardRef<ComposerInputHandle, ComposerInputProps>(function ComposerInput(
     {

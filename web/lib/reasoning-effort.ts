@@ -266,18 +266,6 @@ export function reasoningEffortOptionsFromSupportedLevels(
   return options(supported, "");
 }
 
-export function setModelReasoningEffort(
-  model: { reasoning_effort?: string },
-  value: string,
-): void {
-  const normalized = value.trim();
-  if (normalized) {
-    model.reasoning_effort = normalized;
-  } else {
-    delete model.reasoning_effort;
-  }
-}
-
 /**
  * The catalog fields reasoning-effort validation needs from a model option.
  * Structural so `LLMOption` satisfies it without lib → features imports.

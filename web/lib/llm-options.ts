@@ -89,7 +89,3 @@ export async function listLLMOptions(options?: {
     { force: options?.force },
   );
 }
-
-export function invalidateLLMOptionsCache(): void {
-  invalidateClientCache(LLM_OPTIONS_CACHE_KEY);
-}

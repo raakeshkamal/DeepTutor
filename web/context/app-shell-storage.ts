@@ -68,19 +68,6 @@ export function readStoredChatResponseTimeout(): number {
   }
 }
 
-export function writeStoredChatResponseTimeout(seconds: number): void {
-  if (typeof window === "undefined") return;
-  try {
-    browserStorage.writeRaw(
-      "local",
-      CHAT_RESPONSE_TIMEOUT_STORAGE_KEY,
-      String(clampChatResponseTimeout(seconds)),
-    );
-  } catch {
-    // localStorage may be unavailable
-  }
-}
-
 export const ACTIVE_SESSION_EVENT = "deeptutor:active-session";
 export const LANGUAGE_EVENT = "deeptutor:language";
 export const RESPONSE_LANGUAGE_EVENT = "deeptutor:response-language";

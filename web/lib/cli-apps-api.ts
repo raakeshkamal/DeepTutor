@@ -72,15 +72,6 @@ export interface CliCatalogEntry {
   installed: boolean;
 }
 
-export interface CliCatalogPage {
-  entries: CliCatalogEntry[];
-  /** Empty once the last page has been served. */
-  next_cursor: string;
-  total: number;
-  categories: Record<string, number>;
-  catalog_pin: string;
-}
-
 /**
  * A refused request, carrying the backend's reason and — for a failed install —
  * its output. The log is the only actionable thing about a failed install, so it
@@ -194,78 +185,5 @@ export async function getCliApps(): Promise<CliAppState> {
   const response = await apiFetch(apiUrl(`${CLI_APPS_BASE_PATH}/apps`), {
     cache: "no-store",
   });
-  return normalizeState(await asJson(response));
-}
-
-export async function setCliAppEnabled(
-  appId: string,
-  enabled: boolean,
-): Promise<CliAppState> {
-  const response = await apiFetch(
-    apiUrl(`${CLI_APPS_BASE_PATH}/apps/${encodeURIComponent(appId)}/enabled`),
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled }),
-    },
-  );
-  return normalizeState(await asJson(response));
-}
-
-export async function getCliCatalog(
-  query: {
-    q?: string;
-    category?: string;
-    installableOnly?: boolean;
-    cursor?: string;
-    limit?: number;
-  } = {},
-): Promise<CliCatalogPage> {
-  const params = new URLSearchParams();
-  if (query.q) params.set("q", query.q);
-  if (query.category) params.set("category", query.category);
-  if (query.installableOnly === false) params.set("installable_only", "false");
-  if (query.cursor) params.set("cursor", query.cursor);
-  if (query.limit) params.set("limit", String(query.limit));
-  const search = params.toString();
-  const response = await apiFetch(
-    apiUrl(`${CLI_APPS_BASE_PATH}/catalog${search ? `?${search}` : ""}`),
-    { cache: "no-store" },
-  );
-  const data = await asJson(response);
-  const counts = (data?.categories ?? {}) as Record<string, unknown>;
-  return {
-    entries: Array.isArray(data?.entries)
-      ? data.entries.map(normalizeEntry)
-      : [],
-    next_cursor: str(data?.next_cursor),
-    total: typeof data?.total === "number" ? data.total : 0,
-    categories: Object.fromEntries(
-      Object.entries(counts).map(([category, count]) => [
-        category,
-        typeof count === "number" ? count : 0,
-      ]),
-    ),
-    catalog_pin: str(data?.catalog_pin),
-  };
-}
-
-/** Administrator only; a non-admin caller gets a 403 from the route itself. */
-export async function installCliApp(appId: string): Promise<CliAppState> {
-  const response = await apiFetch(
-    apiUrl(
-      `${CLI_APPS_BASE_PATH}/catalog/${encodeURIComponent(appId)}/install`,
-    ),
-    { method: "POST" },
-  );
-  return normalizeState(await asJson(response));
-}
-
-/** Administrator only. */
-export async function uninstallCliApp(appId: string): Promise<CliAppState> {
-  const response = await apiFetch(
-    apiUrl(`${CLI_APPS_BASE_PATH}/apps/${encodeURIComponent(appId)}`),
-    { method: "DELETE" },
-  );
   return normalizeState(await asJson(response));
 }
