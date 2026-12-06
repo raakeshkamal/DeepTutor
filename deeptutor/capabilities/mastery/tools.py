@@ -26,6 +26,7 @@ import uuid
 
 from deeptutor.capabilities.mastery.choice_format import validate_choice_format
 from deeptutor.capabilities.mastery.choices import (
+    mentions_several_choice_labels,
     canonical_labels,
     has_option_bodies,
     labelled_options,
@@ -374,7 +375,12 @@ _PRIOR_EXPLANATION_LIMIT = 3
 
 
 def _prior_objective_explanations(
-    progress: Any, kp_id: str, current: str, *, session_id: str = ""
+    progress: Any,
+    kp_id: str,
+    current: str,
+    *,
+    session_id: str = "",
+    question: str = "",
 ) -> str:
     """Join this objective's last unfinished explanation with the current answer.
 
@@ -420,6 +426,7 @@ def _prior_objective_explanations(
         if evidence.knowledge_point_id == kp_id
         and evidence.result == "partial"
         and evidence.timestamp >= cutoff
+        and (not question or evidence.assessment_question == question)
         and (not session_id or not evidence.session_id or evidence.session_id == session_id)
         and evidence.learner_answer.strip()
         and evidence.learner_answer.strip() != current.strip()
@@ -504,6 +511,65 @@ async def _active_interaction_for_branch(
         ):
             return interaction
     return None
+
+
+async def _resolve_graded_answer(
+    *,
+    session_id: str,
+    leaf_message_id: int | str | None,
+    interaction: Any,
+    current_message: str,
+    model_answer: str,
+) -> tuple[str, int | str | None, bool]:
+    """Use the learner message that actually answered the open card.
+
+    A card can stay open across turns. The learner may answer it, ask a side
+    question, then send ``continue``. The current turn's message is then not
+    the answer. The model may name the earlier reply, but only text that really
+    exists in a learner message on this branch is accepted.
+    """
+    candidate = str(model_answer or "").strip()
+    current = str(current_message or "")
+    if (
+        not candidate
+        or not session_id
+        or leaf_message_id is None
+        or interaction is None
+        or interaction.question.questions
+    ):
+        return current, leaf_message_id, False
+    from deeptutor.services.session import get_session_store
+
+    anchor = getattr(interaction.question, "branch_leaf_message_id", None)
+    try:
+        store = get_session_store()
+        if anchor is None:
+            posed_turn_id = str(
+                interaction.question.assistance_context.get("turn_id") or ""
+            ).strip()
+            turn = await store.get_turn(posed_turn_id or interaction.turn_id)
+            if turn is not None:
+                anchor = turn.get("assistant_message_id")
+        if anchor is None:
+            return current, leaf_message_id, False
+        rows = await store.get_messages_for_context(
+            session_id, leaf_message_id=leaf_message_id
+        )
+    except Exception as exc:
+        logger.warning("Failed to resolve the graded answer (%s)", type(exc).__name__)
+        return current, leaf_message_id, False
+    start = next(
+        (i for i, row in enumerate(rows) if str(row.get("id")) == str(anchor)), None
+    )
+    if start is None:
+        return current, leaf_message_id, False
+    for row in reversed(rows[start + 1 :]):
+        content = row.get("content")
+        if row.get("role") != "user" or not isinstance(content, str):
+            continue
+        if candidate in content:
+            return candidate, row.get("id"), True
+    return current, leaf_message_id, False
 
 
 async def _sync_mastery_attempt_to_question_bank(
@@ -1963,11 +2029,13 @@ class MasteryGradeTool(BaseTool):
             return _no_path_result()
         from deeptutor.learning.review_strategy import scheduler_for_path
 
-        answer = str(
+        current_answer = str(
             kwargs.get("_learner_message")
             if "_learner_message" in kwargs
             else kwargs.get("answer") or ""
         )
+        model_answer = str(kwargs.get("answer") or "").strip()
+        answer = current_answer
         service = _new_service()
         # Scheduling follows the path's bound review strategy (#1908).
         scheduler = scheduler_for_path(service.store, path_id)
@@ -1977,6 +2045,28 @@ class MasteryGradeTool(BaseTool):
             if submitted_question_id
             else service.store.get_active_interaction(path_id)
         )
+        answer_leaf = kwargs.get("_learner_message_id")
+        if interaction is not None:
+            answer, resolved_leaf, matched_earlier = await _resolve_graded_answer(
+                session_id=_resolve_session_id(kwargs),
+                leaf_message_id=answer_leaf,
+                interaction=interaction,
+                current_message=current_answer,
+                model_answer=model_answer,
+            )
+            if resolved_leaf is not None and str(resolved_leaf) != str(answer_leaf):
+                # Persist the message that actually answered the card, so a
+                # replay and the trace name the same learner text.
+                revised = service.record_question_answer(
+                    path_id,
+                    answer,
+                    interaction_id=interaction.interaction_id,
+                    session_id=_resolve_session_id(kwargs),
+                    turn_id=_resolve_turn_id(kwargs),
+                )
+                if revised is not None:
+                    interaction = revised
+                answer_leaf = resolved_leaf
         if interaction is not None and interaction.status == InteractionStatus.ANSWERED:
             # The pause/resume boundary already committed the learner's exact
             # reply — unless that commit was unreadable clarifying prose on a
@@ -2026,6 +2116,22 @@ class MasteryGradeTool(BaseTool):
                 stored, question.choice_map
             ):
                 answer = stored
+        if interaction is not None and interaction.status in {
+            InteractionStatus.ANSWERED,
+            InteractionStatus.GRADED,
+        }:
+            stored_answer = str(interaction.user_answer or "").strip()
+            pending_question = interaction.question
+            if stored_answer and (
+                pending_question.question_type != "choice"
+                or is_readable_choice_answer(
+                    stored_answer, pending_question.choice_map
+                )
+            ):
+                # A committed card answer is the authoritative learner text.
+                # The model may reformat it for display; that copy is optional
+                # and must not replace or invalidate the saved answer.
+                answer = stored_answer
         progress_before = _load_path(service, path_id)
         if progress_before is None:
             return _no_built_path_result("mastery_grade")
@@ -2047,15 +2153,20 @@ class MasteryGradeTool(BaseTool):
             )
             answer_for_grading = resolve_choice_submission(answer, choice_options)
             if not answer_for_grading:
-                if has_option_bodies(choice_options):
-                    # Grading is a permanent, deterministic record. An answer
-                    # we cannot map onto exactly one option is not a wrong
-                    # answer — it is an unreadable one, and marking it wrong is
-                    # how a learner who typed their choice instead of tapping
-                    # the card lost mastery for being right.
+                if has_option_bodies(choice_options) and (
+                    not str(answer or "").strip()
+                    or mentions_several_choice_labels(answer, choice_options)
+                ):
+                    # Grading is a permanent, deterministic record. An empty
+                    # reply, or one naming several options, picks none of them:
+                    # it is unreadable, not wrong, and marking it wrong is how
+                    # a learner who typed their choice instead of tapping the
+                    # card lost mastery for being right.
                     return _unreadable_choice_result(answer, choice_options)
-                # Legacy question with no recoverable bodies: the raw reply is
-                # the only thing there is to compare.
+                # A reply in the learner's own words goes to the assessor. It
+                # sees the options and the key, so it can map the words onto
+                # one option or leave the attempt ungraded. A legacy question
+                # with no recoverable bodies has nothing else to compare.
                 answer_for_grading = answer
         from deeptutor.learning.service import MasteryInteractionError
 
@@ -2314,6 +2425,16 @@ class MasteryAssessTool(BaseTool):
                     description="Objective id from mastery_status (verbatim).",
                 ),
                 ToolParameter(
+                    name="question",
+                    type="string",
+                    required=False,
+                    description=(
+                        "The exact question you asked the learner, verbatim. Provide it so "
+                        "the assessor grades that question, not the whole objective. "
+                        "Omit only when the learner was asked to explain the whole objective."
+                    ),
+                ),
+                ToolParameter(
                     name="passed",
                     type="boolean",
                     description="Deprecated compatibility hint; ignored. The actual learner explanation is assessed by the server.",
@@ -2339,6 +2460,7 @@ class MasteryAssessTool(BaseTool):
         kp_id = str(kwargs.get("knowledge_point_id") or "").strip()
         if not kp_id:
             return ToolResult(content="mastery_assess needs a knowledge_point_id.", success=False)
+        question = str(kwargs.get("question") or "").strip()
         learner_answer = str(kwargs.get("_learner_message") or "").strip()
 
         service = _new_service()
@@ -2370,7 +2492,11 @@ class MasteryAssessTool(BaseTool):
 
         session_id = _resolve_session_id(kwargs)
         recent_answer = _prior_objective_explanations(
-            progress, kp_id, learner_answer, session_id=session_id
+            progress,
+            kp_id,
+            learner_answer,
+            session_id=session_id,
+            question=question,
         )
         # Source material is collected as context, never required for a grade.
         grounded = not _assessment_packet_blocked(service.store, progress, kp_id)
@@ -2380,6 +2506,7 @@ class MasteryAssessTool(BaseTool):
                 kp_id,
                 learner_answer=learner_answer,
                 recent_learner_answer=recent_answer,
+                question=question,
                 _assessment_judge=kwargs.get("_assessment_judge"),
                 scheduler=scheduler_for_path(service.store, path_id),
                 session_id=session_id,
@@ -4167,6 +4294,15 @@ class MasteryPrepareLessonTool(BaseTool):
         progress = _load_path(service, path_id)
         if progress is None:
             return _no_built_path_result("mastery_prepare_lesson")
+        if getattr(progress, "pending_question", None) is not None:
+            return ToolResult(
+                content=(
+                    "A study question is awaiting the learner's answer. Grade it "
+                    "first with mastery_grade; preparing a lesson now would spend "
+                    "a full lesson run before the answer is considered."
+                ),
+                success=False,
+            )
         kp_id = str(kwargs.get("knowledge_point_id") or "").strip()
         refusal = _path_id_objective_refusal(
             path_id, kp_id, progress, "mastery_prepare_lesson"

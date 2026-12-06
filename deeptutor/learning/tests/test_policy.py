@@ -162,6 +162,22 @@ def test_next_objective_pending_question_takes_precedence():
     assert step.pending_prompt == "?"
 
 
+def test_next_objective_pending_reason_names_the_gate_tool():
+    qualitative = _kp("kp1", KnowledgeType.DESIGN)
+    progress = _progress(qualitative)
+    progress.pending_question = PendingQuestion(
+        question_id="q1", knowledge_point_id="kp1", prompt="?", expected_answer="x"
+    )
+    assert "mastery_assess" in policy.next_objective(progress).reason
+
+    quantitative = _kp("kp1", KnowledgeType.MEMORY)
+    progress = _progress(quantitative)
+    progress.pending_question = PendingQuestion(
+        question_id="q1", knowledge_point_id="kp1", prompt="?", expected_answer="x"
+    )
+    assert "mastery_grade" in policy.next_objective(progress).reason
+
+
 def test_pending_choice_context_is_stable_and_does_not_expose_answer():
     kp = _kp("kp1", KnowledgeType.MEMORY)
     progress = _progress(kp)

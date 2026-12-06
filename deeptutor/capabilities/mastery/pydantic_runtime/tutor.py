@@ -43,6 +43,7 @@ Use current mastery state, not an older snapshot, for the objective and pending 
 Never switch to review mode or start a spaced review. Revisit a lesson only when asked.
 If a study question is open and the learner answered it, grade the saved answer.
 If they asked for help instead, leave the question open and answer their request.
+When an answer is saved, grade it before preparing a lesson for that objective.
 Use the available source tools to choose and inspect material. Do not claim to have read
 material that you did not inspect. Do not teach from a knowledge base with a stale index.
 When mastery_prepare_lesson returns a ready packet, teach from that packet now. Do not
@@ -171,6 +172,10 @@ async def run_mastery_tutor(context: UnifiedContext, stream: StreamBus) -> None:
 
 
 async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
+    import time
+
+    started = time.time()
+    first_event_at: float | None = None
     mastery = MasteryLoopCapability()
     brief = await mastery.pre_loop(context, stream)
     summary = _summary(context)
@@ -213,11 +218,15 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
             toolsets=[tools],
             output_type=[str, ToolOutput(_ToolFinish, name=FINISH_TOOL)],
             usage_limits=budget.usage_limits,
-            timeout=budget.timeout,
+            # No run-level clock: waiting for the learner inside ask_user is
+            # not model time. Each request keeps its own request_timeout, and
+            # the step budget still bounds a runaway loop.
             cancellation_token=token,
         ) as events:
             result = None
             async for event in events:
+                if first_event_at is None:
+                    first_event_at = time.time()
                 if final := await adapter.handle_event(event):
                     result = final
     except asyncio.CancelledError:
@@ -234,6 +243,19 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
     except (AgentRunError, ModelAPIError, OSError) as exc:
         logger.warning("Tutor run failed: %s: %s", type(exc).__name__, exc)
         raise TutorRunFailed("The tutor did not finish this turn.") from None
+    if result is not None:
+        from deeptutor.capabilities.mastery.pydantic_runtime.usage import record_agent_usage
+
+        record_agent_usage(
+            "tutor",
+            result.usage(),
+            session_id=context.session_id or "",
+            turn_id=str(getattr(context, "turn_id", "") or ""),
+            model=str(getattr(agent.model, "model_name", "") or ""),
+            started_at=started,
+            ttft_seconds=(first_event_at - started) if first_event_at is not None else None,
+            duration_seconds=time.time() - started,
+        )
     if result is None:
         if not stream.public_content_snapshot(source=SOURCE, stage=STAGE):
             raise TutorRunFailed("The tutor did not return a result.")

@@ -175,12 +175,13 @@ roles:
     thinking: false
     timeout_seconds: 300.0
     first_event_timeout_seconds: 60.0
-    max_output_tokens: 8192
 
 request:
   max_retries: 0
   parallel_tool_calls: false
-  retries: 0
+  # One correction round for a malformed tool call. Without it a single bad
+  # argument name ends the whole turn.
+  retries: 1
   effort_fallback: reject
 
 # Hosted reranking connection. Settings picks the model name; this block holds

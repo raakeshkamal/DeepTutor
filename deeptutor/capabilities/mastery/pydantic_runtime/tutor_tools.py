@@ -78,7 +78,9 @@ class MasteryTools(AbstractToolset[None]):
                     strict=False,
                 ),
                 args_validator=_ARGS,
-                max_retries=0,
+                # A malformed argument gets one correction round. The tools
+                # return their own failures, so this only covers validation.
+                max_retries=1,
             )
         return tools
 

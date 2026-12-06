@@ -182,6 +182,7 @@ class LearningEvidence(BaseModel):
     learner_answer: str = ""
     feedback: str = ""
     reference_answer: str = ""
+    assessment_question: str = ""
     response_time: float | None = None
     session_id: str = ""
     turn_id: str = ""

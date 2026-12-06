@@ -25,6 +25,8 @@ _CALL_FIELDS = frozenset(
         "cache_read_input_tokens",
         "cache_creation_input_tokens",
         "reasoning_tokens",
+        "requests",
+        "cost",
         "duration_seconds",
         "ttft_seconds",
         "generation_seconds",

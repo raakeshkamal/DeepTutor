@@ -45,8 +45,6 @@ _SECTIONS = ("learner_state", "preferences", "open_items", "teaching_history", "
 
 # The compaction agent uses no reasoning and returns the complete snapshot.
 # The model output ceiling is declared by the compactor role in inference.yaml.
-COMPACTOR_OUTPUT_TOKENS = 8_192
-
 MEMORY_NOTICE = (
     "\n\n[Tutoring memory and exact-history recall]\n"
     "A conversation summary is learner memory, NOT authoritative progress or source evidence. "
@@ -179,6 +177,14 @@ class MasteryContextBuilder(ContextBuilder):
         return max(256, int(effective * self.RAW_HISTORY_RATIO))
 
     def _schedule_summary(self, session_id, leaf_message_id, kwargs):
+        if leaf_message_id is None:
+            # A summary without a branch anchor would read every sibling branch
+            # and fold a backlog the learner never saw on this branch.
+            logger.warning(
+                "Tutoring memory skipped: reason=missing_branch_leaf session_id=%s",
+                session_id,
+            )
+            return
         key = (store_scope(self.store), session_id)
         if key in self._background:
             return  # A later turn picks up anything this update missed.
@@ -203,13 +209,22 @@ class MasteryContextBuilder(ContextBuilder):
     def _fold_budget(self, llm_config):
         """Use the summarizer model's context window for compaction input."""
         effective = self._effective_context_window(llm_config)
-        output_limit = (
-            get_inference_port().resolve("context_compactor").max_output_tokens or 8192
-        )
+        output_limit = self._memory_output_tokens(llm_config)
         return max(128, effective - output_limit - 8_192)
 
+    def _memory_output_tokens(self, llm_config) -> int:
+        """The summary is tutor context, so its ceiling is the history share.
+
+        The 20 percent history budget is what the tutor can carry. A compactor
+        reply larger than that cannot be stored as bounded memory anyway, so it
+        is the natural output allowance for the compactor model.
+        """
+        return self._history_budget(llm_config)
+
     def _summary_budget(self, budget, llm_config=None):
-        return min(super()._summary_budget(budget, llm_config), 4096)
+        if llm_config is None:
+            return budget
+        return min(budget, self._memory_output_tokens(llm_config))
 
     def _finalize_summary(self, summary: str, summary_budget: int, outcome: StreamOutcome) -> str:
         # JSON is atomic: prose-tail trimming destroys a complete object.
@@ -283,6 +298,11 @@ class MasteryContextBuilder(ContextBuilder):
 
     async def build(self, *, session_id, leaf_message_id=None, **kwargs):
         self._summary_deferred = False
+        if leaf_message_id is None:
+            # Memory is a branch projection. Without a leaf there is no branch
+            # to project, and summarising the whole session would mix sibling
+            # conversations that the learner never saw on this path.
+            self._defer_summary = True
         # Switching models invalidates any truncation backoff for the old one.
         self._backoff_model = str(getattr(kwargs.get("llm_config"), "model", "") or "")
         self._fold_budget = self._history_budget(kwargs.get("llm_config"))
@@ -408,18 +428,22 @@ class MasteryContextBuilder(ContextBuilder):
             )
             logger.warning(
                 "Tutoring memory failed: reason=%s model=%s elapsed_ms=%.1f "
+                "session_id=%s leaf_message_id=%s branch_rows=%d "
                 "estimated_input_tokens=%d estimated_reply_tokens=%s "
                 "provider_prompt_tokens=%s provider_completion_tokens=%s reasoning_tokens=%s "
                 "output_limit=%d",
                 reason,
                 model,
                 elapsed_ms,
+                kwargs.get("session_id") or "",
+                kwargs.get("leaf_message_id"),
+                len(rows),
                 estimated_input,
                 reply_tokens,
                 usage_count("prompt_tokens"),
                 usage_count("completion_tokens"),
                 usage_count("reasoning_tokens"),
-                COMPACTOR_OUTPUT_TOKENS,
+                summary_budget,
             )
 
         try:
@@ -427,6 +451,7 @@ class MasteryContextBuilder(ContextBuilder):
                 material=material,
                 session_id=str(kwargs.get("session_id") or "memory"),
                 language=kwargs.get("language", "en"),
+                max_output_tokens=summary_budget,
             )
             self._summary_usage = {
                 key if key != "reasoning_tokens" else "reasoning_tokens": value
@@ -473,12 +498,6 @@ class MasteryContextBuilder(ContextBuilder):
                 failure_code = "missing_archive_reference"
                 raise ValueError("Archived exchanges lack retained learning notes")
             result = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-            # The retained summary budget is 4k. Allow up to 6k of complete
-            # validated notes so a brief legal note does not force a truncation
-            # failure during portable storage.
-            if count_tokens(result) > min(int(summary_budget * 1.5), 6144):
-                failure_code = "retained_budget_exceeded"
-                raise ValueError("Complete tutoring memory exceeded its retained budget")
             return result, events
         except (ValueError, TypeError) as exc:
             # ContextBuilder retries on a later turn; its watermark stays put.

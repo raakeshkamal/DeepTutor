@@ -3,7 +3,7 @@
 import { masterySessionRoute as existingMasterySessionRoute } from "@/lib/learning-routes";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,6 +11,7 @@ import {
   type SessionConfiguration,
 } from "@/features/chat/ChatStateAdapter";
 import { MASTERY_CAPABILITY_VALUE } from "@/features/capabilities/presentation";
+import { useLiveMasteryMap } from "@/hooks/useLiveMasteryMap";
 import { useMasteryPathActivity } from "@/hooks/useMasteryPathActivity";
 import {
   fetchMasteryTopic,
@@ -121,6 +122,17 @@ export function useMasteryStudySession(
     if (wasStreamingRef.current && !streaming) refreshActivity();
     wasStreamingRef.current = streaming;
   }, [refreshActivity, state.isStreaming]);
+
+  // The rail beside the conversation shows a score per point, so it needs the
+  // same live map as the topic page: the socket says when something moved, and
+  // this timer covers the case where it says nothing.
+  const applyLiveMap = useCallback(
+    (merge: (previous: MasteryTopic | null) => MasteryTopic | null) => {
+      setTopic((previous) => merge(previous));
+    },
+    [],
+  );
+  useLiveMasteryMap({ pathId, apply: applyLiveMap });
 
   const knowledgeBases = useMemo(
     () =>

@@ -44,6 +44,26 @@ async def test_empty_query_returns_a_failed_result(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_unexpected_retrieval_error_returns_a_failed_result(
+    monkeypatch, caplog
+) -> None:
+    tool = RAGTool()
+
+    async def broken(**_kwargs):
+        raise RuntimeError("embedding endpoint returned 502")
+
+    monkeypatch.setattr(tool, "_retrieve", broken)
+    with caplog.at_level("ERROR"):
+        result = await tool.execute(kb_name="zephyr", query="dtc")
+
+    assert isinstance(result, ToolResult)
+    assert result.success is False
+    assert "RAG failed: RuntimeError" in result.content
+    assert "embedding endpoint returned 502" in result.content
+    assert "RAG tool failed" in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_a_successful_retrieval_is_passed_through(monkeypatch) -> None:
     tool = RAGTool()
 

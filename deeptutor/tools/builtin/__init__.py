@@ -312,6 +312,19 @@ class RAGTool(_PromptHintsMixin, BaseTool):
             )
         except ValueError as exc:
             return ToolResult(content=str(exc), success=False)
+        except Exception as exc:
+            # Never let an unexpected retrieval, index, or embedding error
+            # escape this boundary: `retries=0` turns it into a dead turn and
+            # the caller can no longer tell what actually failed.
+            logger.exception(
+                "RAG tool failed (%s) for kb=%r",
+                type(exc).__name__,
+                kwargs.get("kb_name"),
+            )
+            return ToolResult(
+                content=f"RAG failed: {type(exc).__name__}: {exc}",
+                success=False,
+            )
         if kwargs.get("_mastery_source_context"):
             result.public_result = {"content": "Source evidence inspected privately."}
             presentation = kwargs.get("presentation") or "inspect"

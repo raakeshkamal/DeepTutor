@@ -43,7 +43,7 @@ async def _write_cards(job: ReviewCardJob) -> list[CardDraft]:
         ),
     )
     if knowledge_bases:
-        @agent.tool_plain(retries=0)
+        @agent.tool_plain(retries=1)
         async def rag(kb_name: str, query: str) -> str:
             """Read an approved knowledge base privately for the card draft."""
             if kb_name not in knowledge_bases or not query.strip():
@@ -65,6 +65,16 @@ async def _write_cards(job: ReviewCardJob) -> list[CardDraft]:
         ) as events:
             async for event in events:
                 if isinstance(event, AgentRunResultEvent):
+                    from deeptutor.capabilities.mastery.pydantic_runtime.usage import (
+                        record_agent_usage,
+                    )
+
+                    record_agent_usage(
+                        "card_writer",
+                        event.result.usage(),
+                        session_id="review-card-writer",
+                        model=str(getattr(agent.model, "model_name", "") or ""),
+                    )
                     return event.result.output.cards
     return []
 

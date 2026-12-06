@@ -117,6 +117,7 @@ class AgentFactory:
         workspace_id: str = "",
         model: Model | None = None,
         extra_capabilities: Sequence[Any] = (),
+        max_output_tokens: int | None = None,
     ) -> Agent[Any, Any]:
         """Build one agent. Tests inject ``TestModel`` or ``FunctionModel``."""
 
@@ -163,8 +164,13 @@ class AgentFactory:
             "max_retries": request.max_retries,
             "parallel_tool_calls": request.parallel_tool_calls,
         }
-        if resolved.max_output_tokens is not None:
-            model_settings["max_tokens"] = resolved.max_output_tokens
+        output_limit = (
+            max_output_tokens
+            if max_output_tokens is not None
+            else resolved.max_output_tokens
+        )
+        if output_limit is not None:
+            model_settings["max_tokens"] = output_limit
         kwargs: dict[str, Any] = {
             "model": model,
             "name": f"mastery_{role}",

@@ -64,6 +64,7 @@ import {
   type ReviewStrategyInput,
   type TopicSession,
 } from "@/lib/learning-api";
+import { useLiveMasteryMap } from "@/hooks/useLiveMasteryMap";
 import { setPendingPrompt } from "@/lib/pending-prompt";
 import { NEXT_CTA_LABELS, NEXT_LABELS } from "@/components/space/learning/next-step-copy";
 
@@ -210,6 +211,15 @@ export default function MasteryTopicPage() {
     await Promise.all([loadTopic(), loadSessions()]);
     activity.refresh();
   };
+
+  // A live mastery score without a reload; see the hook for why a timer.
+  const applyLiveMap = useCallback(
+    (merge: (previous: MasteryTopic | null) => MasteryTopic | null) => {
+      setTopic((previous) => merge(previous));
+    },
+    [],
+  );
+  useLiveMasteryMap({ pathId, apply: applyLiveMap });
 
   const handleOverride = async (
     objectiveId: string,

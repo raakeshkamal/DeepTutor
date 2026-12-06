@@ -5,10 +5,10 @@
  *
  * Same information as ``ModuleOutline`` on the topic page, at a tenth of the
  * weight: this one sits beside a conversation, so it has to read as
- * peripheral. It borrows that page's state language — fill → ring → outline,
- * never hue alone — and drops everything else: no card, no tinted number
- * chips, no dashed rules. What structure remains is one hairline rail per
- * module, which is enough to say "these belong together" without drawing a
+ * peripheral. It shows the same mastery ring as that page, smaller, so a score
+ * looks the same in both places, and drops everything else: no card, no tinted
+ * number chips, no dashed rules. What structure remains is one hairline rail
+ * per module, which is enough to say "these belong together" without drawing a
  * second box inside a column that is already bounded.
  */
 
@@ -16,43 +16,9 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Tooltip from "@/shared/ui/Tooltip";
 
-import type { MapKnowledgePoint, MasteryTopic } from "@/lib/learning-api";
-
-/** 6px dot on the rail: filled = mastered, ring = current, hollow = ahead. */
-function PointMark({
-  point,
-  current,
-  justMastered,
-}: {
-  point: MapKnowledgePoint;
-  current: boolean;
-  /** Crossed into mastered moments ago — replay the transition. */
-  justMastered: boolean;
-}) {
-  if (point.status === "mastered") {
-    return (
-      <span
-        className={`h-[7px] w-[7px] rounded-full bg-[var(--primary)] ${
-          justMastered ? "mastery-just-mastered-dot" : ""
-        }`}
-      />
-    );
-  }
-  if (current) {
-    return (
-      <span className="h-[7px] w-[7px] rounded-full bg-[var(--background)] ring-2 ring-[var(--primary)]" />
-    );
-  }
-  return (
-    <span
-      className={`h-[7px] w-[7px] rounded-full border ${
-        point.status === "learning"
-          ? "border-[var(--primary)]/60"
-          : "border-[var(--muted-foreground)]/35"
-      }`}
-    />
-  );
-}
+import { masteryLabel } from "@/lib/mastery-score";
+import type { MasteryTopic } from "@/lib/learning-api";
+import { MasteryRing } from "./MasteryRing";
 
 export function StudyOutline({
   topic,
@@ -150,14 +116,14 @@ export function StudyOutline({
                       }`}
                     >
                       <span
-                        className={`relative z-[1] flex h-[18px] w-[7px] shrink-0 items-center justify-center ${
+                        className={`relative z-[1] flex shrink-0 items-center justify-center ${
                           justMastered ? "mastery-just-mastered-halo" : ""
                         }`}
                       >
-                        <PointMark
-                          point={point}
-                          current={current}
-                          justMastered={justMastered}
+                        <MasteryRing
+                          mastery={point.mastery}
+                          title={`${t("Mastery")}: ${masteryLabel(point.mastery)}`}
+                          size={18}
                         />
                       </span>
                       <span

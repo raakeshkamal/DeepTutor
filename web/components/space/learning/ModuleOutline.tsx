@@ -3,16 +3,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Check,
   ChevronRight,
-  Circle,
-  CircleDot,
   Loader2,
   LockKeyhole,
   Sparkles,
   Undo2,
 } from "lucide-react";
 
+import { masteryLabel } from "@/lib/mastery-score";
 import {
   fetchObjectiveReport,
   type MapKnowledgePoint,
@@ -21,6 +19,7 @@ import {
 } from "@/lib/learning-api";
 
 import { knowledgeTypeLabel, topicDisplayName, type Translate } from "./format";
+import { MasteryRing } from "./MasteryRing";
 import { ObjectiveDetail } from "./ObjectiveDetail";
 
 function statusLabel(point: MapKnowledgePoint, t: Translate) {
@@ -28,43 +27,6 @@ function statusLabel(point: MapKnowledgePoint, t: Translate) {
   if (point.status === "mastered") return t("Mastered");
   if (point.status === "learning") return t("In progress");
   return t("Not started");
-}
-
-function StatusMark({ point }: { point: MapKnowledgePoint }) {
-  // Fill -> ring -> outline. Progression stays legible without inventing a
-  // success colour the product does not have, and without relying on hue
-  // alone to carry the state.
-  const base =
-    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border";
-  if (point.status === "mastered") {
-    return (
-      <span
-        className={`${base} border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]`}
-      >
-        {point.mastery_source === "learner" ? (
-          <Sparkles className="h-3 w-3" />
-        ) : (
-          <Check className="h-3.5 w-3.5" />
-        )}
-      </span>
-    );
-  }
-  if (point.status === "learning") {
-    return (
-      <span
-        className={`${base} border-[var(--primary)] bg-[var(--card)] text-[var(--primary)]`}
-      >
-        <CircleDot className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-  return (
-    <span
-      className={`${base} border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]`}
-    >
-      <Circle className="h-3 w-3" />
-    </span>
-  );
 }
 
 /**
@@ -145,7 +107,10 @@ export function ModuleOutline({
                       aria-pressed={selected}
                       className="dt-panel-row"
                     >
-                      <StatusMark point={point} />
+                      <MasteryRing
+                        mastery={point.mastery}
+                        title={`${t("Mastery")}: ${masteryLabel(point.mastery)}`}
+                      />
                       <span
                         className={`min-w-0 flex-1 truncate text-[13px] ${
                           point.status === "new"

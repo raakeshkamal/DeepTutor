@@ -158,6 +158,11 @@ def _repair_candidates(
     return _balanced_candidates([original, fresh])
 
 
+def _normalize_focus(value: Any) -> str:
+    """Compare focus text by its words, not its spacing or case."""
+    return " ".join(str(value or "").split()).casefold()
+
+
 def cached_lesson(
     store: Any, progress: Any, kp_id: str, config: Any, *, focus: str | None = None
 ) -> dict[str, Any] | None:
@@ -176,7 +181,9 @@ def cached_lesson(
     topic = store.get_topic(progress.book_id, progress=progress)
     if cached.get("course_intent_fingerprint") != _fingerprint(_course_intent(topic, progress)):
         return None
-    if focus is not None and cached.get("coverage", {}).get("focus", "") != focus:
+    if focus is not None and _normalize_focus(
+        cached.get("coverage", {}).get("focus", "")
+    ) != _normalize_focus(focus):
         return None
     # Keep concrete access/source failures visible to the automatic delivery
     # hook; unavailable evidence is not an unprepared objective (#1902).

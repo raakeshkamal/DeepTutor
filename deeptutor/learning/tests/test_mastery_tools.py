@@ -80,6 +80,13 @@ def path_id(tmp_path, monkeypatch):
                 from deeptutor.learning.pending import resolve_choice_submission
 
                 label = resolve_choice_submission(item["answer"], item["options"])
+                if not label:
+                    # Prose that names no option: the real assessor maps it or
+                    # declines to rule. Never turn it into a wrong answer.
+                    verdicts[item["question_id"]] = semantic_assessment.Verdict(
+                        result="ungraded", confidence=0.1, feedback="No option named."
+                    )
+                    continue
                 result = "correct" if label == item.get("expected_answer") else "incorrect"
             elif item["answer"].strip().casefold() == str(
                 item.get("expected_answer") or ""
@@ -901,6 +908,48 @@ async def test_choice_grade_refuses_an_unreadable_answer_instead_of_failing_it(p
 
 
 @pytest.mark.asyncio
+async def test_choice_grade_sends_free_text_to_the_assessor(path_id):
+    """An answer in the learner's own words is graded, not refused."""
+    from deeptutor.learning import semantic_assessment
+
+    await _build_basic(path_id)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
+    kp_id = status["next"]["knowledge_point_id"]
+
+    await MasteryQuizTool().execute(
+        _mastery_path_id=path_id,
+        knowledge_point_id=kp_id,
+        question="Which is the general form?",
+        expected_answer="A",
+        question_type="choice",
+        options=["A: 3x² - 5x - 8 = 0", "B: 3x² - 5x + 8 = 0"],
+    )
+
+    seen = []
+
+    async def judge(_config, items):
+        seen.extend(items)
+        return {
+            item["question_id"]: semantic_assessment.Verdict(
+                result="correct", confidence=0.99, feedback="Your words pick A."
+            )
+            for item in items
+        }
+
+    grade = await MasteryGradeTool().execute(
+        _mastery_path_id=path_id,
+        answer="The constant is negative, so it must be the first one.",
+        _assessment_judge=judge,
+    )
+    assert grade.success is True
+    assert seen and seen[0]["answer"].startswith("The constant is negative")
+    payload = json.loads(grade.content)
+    assert payload["is_correct"] is True
+
+
+@pytest.mark.asyncio
 async def test_choice_quiz_preserves_bodies_and_normalizes_answer(path_id, session_store):
     session = await session_store.create_session(title="Choice Mastery")
     await _build_basic(path_id)
@@ -1318,13 +1367,21 @@ async def test_grade_recovers_unreadable_choice_answer(path_id):
     assert stuck is not None
     assert stuck.status == InteractionStatus.ANSWERED
 
-    blocked = await MasteryGradeTool().execute(
-        _mastery_path_id=path_id,
-        question_id=quiz["question_id"],
-        answer="Please explain what trigonometric identity means",
+    blocked = json.loads(
+        (
+            await MasteryGradeTool().execute(
+                _mastery_path_id=path_id,
+                question_id=quiz["question_id"],
+                answer="Please explain what trigonometric identity means",
+            )
+        ).content
     )
-    assert blocked.success is False
-    assert "NOT graded" in blocked.content
+    # The assessor declines to rule on a help request, so nothing is recorded
+    # and the question stays open for a real answer (#1004).
+    assert blocked["result"]["result"] == "ungraded"
+    still_open = LearningStore().get_interaction(path_id, quiz["question_id"])
+    assert still_open is not None
+    assert still_open.status == InteractionStatus.ANSWERED
 
     # The shuffle re-labels options, so the recovery answers with whatever
     # label the correct body ("-8") carries after registration.
@@ -1407,13 +1464,11 @@ async def test_grade_recovers_a_free_text_clarification_answer(path_id):
 
 
 @pytest.mark.asyncio
-async def test_a_repeated_clarification_is_not_treated_as_a_revision(path_id):
+async def test_a_repeated_clarification_is_not_regraded(path_id):
     """Re-sending the same help request must not rewrite the committed reply.
 
-    Only a *different* reply supersedes an ungraded one. A tutor that retries
-    ``mastery_grade`` with the same words — or with nothing at all — has to
-    land on the stored answer, or an ungraded attempt would silently discard
-    what the learner actually typed.
+    The first ungraded verdict is kept. A second call with the same words is
+    refused instead of judging the help request again; the card stays open.
     """
     await _build_basic(path_id)
     initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
@@ -2714,6 +2769,141 @@ async def test_code_choice_without_code_task_is_retryable(path_id):
     assert result.success is False
     assert result.content.startswith("Retryable error:")
     assert "code_task is required" in result.content
+
+
+@pytest.mark.asyncio
+async def test_assess_grades_the_exact_question_that_was_asked(path_id):
+    from deeptutor.learning import semantic_assessment
+
+    await _build_basic(path_id)
+    progress = LearningStore().load(path_id)
+    kp_id = progress.modules[0].knowledge_points[1].id
+    question = "Which file registers logger.c, and at which stage does the build fail?"
+    captured: dict = {}
+
+    async def judge(_config, items):
+        captured.update(items[0])
+        return {
+            item["question_id"]: semantic_assessment.Verdict(
+                result="correct", confidence=0.99, feedback="Correct."
+            )
+            for item in items
+        }
+
+    result = await MasteryAssessTool().execute(
+        _mastery_path_id=path_id,
+        knowledge_point_id=kp_id,
+        question=question,
+        _learner_message="CMakeLists.txt; it fails at link time.",
+        _assessment_judge=judge,
+    )
+
+    assert result.success, result.content
+    assert captured["prompt"] == question
+    assert "whole objective" not in captured["expected_answer"].lower()
+    evidence = LearningStore().load(path_id).learning_evidence[-1]
+    assert evidence.assessment_question == question
+
+
+@pytest.mark.asyncio
+async def test_grade_uses_the_earlier_reply_that_answered_the_open_card(
+    path_id, session_store
+):
+    await _build_basic(path_id)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
+    )
+    kp_id = initial["next"]["knowledge_point_id"]
+    session = await session_store.create_session(title="An open card")
+    session_id = session["id"]
+    root = await session_store.add_message(session_id, "user", "ask me something")
+    turn = await session_store.create_turn(session_id, "mastery_path")
+    card = await session_store.add_message(
+        session_id, "assistant", "Answer the card", parent_message_id=root
+    )
+    await session_store.link_turn_message(turn["id"], card)
+    answer_message = await session_store.add_message(
+        session_id, "user", "command -v dtc", parent_message_id=card
+    )
+    aside = await session_store.add_message(
+        session_id, "assistant", "Unrelated explanation", parent_message_id=answer_message
+    )
+    current = await session_store.add_message(
+        session_id, "user", "alright bro continue", parent_message_id=aside
+    )
+
+    quiz = tool_payload(
+        (
+            await MasteryQuizTool().execute(
+                _mastery_path_id=path_id,
+                _session_id=session_id,
+                _turn_id=turn["id"],
+                _learner_message_id=root,
+                knowledge_point_id=kp_id,
+                question="Which command checks dtc?",
+                expected_answer="command -v dtc",
+                question_type="short",
+            )
+        )
+    )
+
+    graded = await MasteryGradeTool().execute(
+        _mastery_path_id=path_id,
+        _session_id=session_id,
+        _turn_id="turn-after-card",
+        _learner_message_id=current,
+        question_id=quiz["question_id"],
+        answer="command -v dtc",
+    )
+
+    assert graded.success, graded.content
+    result = json.loads(graded.content)
+    assert result["is_correct"] is True
+    interaction = LearningStore().get_interaction(path_id, quiz["question_id"])
+    assert interaction is not None
+    assert interaction.user_answer == "command -v dtc"
+
+
+@pytest.mark.asyncio
+async def test_grade_uses_committed_card_text_when_the_model_reformats_it(path_id):
+    from deeptutor.learning.service import LearningService
+
+    await _build_basic(path_id)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
+    )
+    quiz = tool_payload(
+        (
+            await MasteryQuizTool().execute(
+                _mastery_path_id=path_id,
+                knowledge_point_id=initial["next"]["knowledge_point_id"],
+                question="Which command checks dtc?",
+                expected_answer="command -v dtc",
+                question_type="short",
+            )
+        )
+    )
+    LearningService().record_question_answer(
+        path_id,
+        "command -v dtc",
+        interaction_id=quiz["question_id"],
+    )
+
+    graded = await MasteryGradeTool().execute(
+        _mastery_path_id=path_id,
+        question_id=quiz["question_id"],
+        _learner_message="command -v dtc",
+        answer="Run this:\n\n$ command -v dtc",
+    )
+
+    assert graded.success, graded.content
+    assert json.loads(graded.content)["is_correct"] is True
+    interaction = LearningStore().get_interaction(path_id, quiz["question_id"])
+    assert interaction is not None
+    assert interaction.user_answer == "command -v dtc"
+
+
+
 
 
 @pytest.mark.asyncio

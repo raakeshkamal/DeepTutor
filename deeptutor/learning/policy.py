@@ -280,6 +280,7 @@ def next_objective(
     pending = progress.pending_question
     if pending is not None:
         kp, module_id, module_name = find_knowledge_point(progress, pending.knowledge_point_id)
+        gate = gate_kind(kp) if kp else ""
         return NextStep(
             action="answer_pending",
             module_id=module_id or pending.module_id,
@@ -288,10 +289,13 @@ def next_objective(
             knowledge_point_name=kp.name if kp else "",
             knowledge_point_type=kp.type.value if kp else "",
             status=objective_status(progress, kp) if kp else "learning",
-            gate=gate_kind(kp) if kp else "",
+            gate=gate,
             mastery=display_mastery(progress, kp) if kp else 0.0,
             threshold=gate_threshold(kp.type) if kp else 0.0,
-            reason="A posed question is awaiting the learner's answer; grade it with mastery_grade.",
+            reason=(
+                "A posed question is awaiting the learner's answer; grade it with "
+                + ("mastery_assess." if gate == "qualitative" else "mastery_grade.")
+            ),
             pending_prompt=pending.prompt,
             pending_question=public_pending_question(pending),
             session_id=str(pending_session_id or ""),

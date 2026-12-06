@@ -14,12 +14,12 @@ from deeptutor.capabilities.mastery.pydantic_runtime.context_compactor import (
 from deeptutor.inference_contract import get_inference_port
 
 
-def test_compactor_role_is_non_reasoning_with_an_output_ceiling() -> None:
+def test_compactor_role_is_non_reasoning_with_no_yaml_output_override() -> None:
     role = get_inference_port().resolve("context_compactor")
 
     assert role.thinking is False
     assert role.alias == "dt-fast"
-    assert role.max_output_tokens == 8_192
+    assert role.max_output_tokens is None
     assert role.timeout_seconds >= role.first_event_timeout_seconds
 
 
@@ -102,7 +102,28 @@ def test_mastery_history_budget_is_20_percent_of_the_tutor_window() -> None:
     config = _tutor_window_config()
 
     assert builder._history_budget(config) == 209_715
-    assert builder._fold_budget(config) >= 900_000
+    assert builder._memory_output_tokens(config) == 209_715
+    assert builder._fold_budget(config) == 830_669
+
+
+def test_retained_summary_budget_uses_the_history_share() -> None:
+    builder = MasteryContextBuilder.__new__(MasteryContextBuilder)
+    config = _tutor_window_config()
+
+    assert builder._summary_budget(4_096, config) == 4_096
+    assert builder._summary_budget(300_000, config) == 209_715
+
+
+def test_a_summary_without_a_branch_leaf_is_not_scheduled(caplog) -> None:
+    builder = MasteryContextBuilder.__new__(MasteryContextBuilder)
+    builder.store = object()
+
+    with caplog.at_level("WARNING"):
+        builder._schedule_summary("session-1", None, {})
+
+    assert MasteryContextBuilder._background == {}
+    assert "reason=missing_branch_leaf" in caplog.text
+    assert "session-1" in caplog.text
 
 
 def _planner(limit: int) -> MasteryContextBuilder:

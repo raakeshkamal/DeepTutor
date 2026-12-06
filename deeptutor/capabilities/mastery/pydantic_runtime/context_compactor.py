@@ -56,6 +56,7 @@ async def run_memory_compactor(
     material: str,
     session_id: str,
     language: str,
+    max_output_tokens: int | None = None,
 ) -> tuple[MemorySnapshot, dict[str, Any]]:
     """Run the no-thinking compactor and return its structured snapshot."""
 
@@ -66,6 +67,7 @@ async def run_memory_compactor(
         "context_compactor",
         session_id=session_id or "memory",
         instructions=_instructions(language),
+        max_output_tokens=max_output_tokens,
     )
     result = await agent.run(material)
     snapshot = result.output
@@ -79,6 +81,9 @@ async def run_memory_compactor(
     except Exception:
         run_usage = None
     if run_usage is not None:
+        from deeptutor.capabilities.mastery.pydantic_runtime.usage import record_agent_usage
+
+        record_agent_usage("context_compactor", run_usage, session_id=session_id)
         usage = {
             "prompt_tokens": getattr(run_usage, "input_tokens", None) or getattr(
                 run_usage, "prompt_tokens", None

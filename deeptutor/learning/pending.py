@@ -166,6 +166,11 @@ def resolve_choice_submission(answer: str, options: dict[str, str]) -> str:
     return mentioned[0] if len(mentioned) == 1 else ""
 
 
+def mentions_several_choice_labels(answer: str, options: dict[str, str]) -> bool:
+    """True when *answer* names more than one option, so it picks none of them."""
+    return len(_mentioned_labels(str(answer or ""), options)) > 1
+
+
 def is_readable_choice_answer(answer: str, options: list[str] | dict[str, str]) -> bool:
     """Whether *answer* identifies exactly one option on a choice question.
 

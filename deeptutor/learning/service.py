@@ -2477,6 +2477,7 @@ class LearningService:
         session_id: str = "",
         turn_id: str = "",
         _assessment: dict | None = None,
+        question: str = "",
     ) -> LearningProgress:
         def record(tx):
             from deeptutor.learning.policy import QUALITATIVE_TYPES, find_knowledge_point
@@ -2506,6 +2507,7 @@ class LearningService:
                 session_id=session_id,
                 turn_id=turn_id,
                 verdict=_assessment["receipt"] if _assessment else None,
+                question=question,
             )
             if not applied:
                 return
@@ -2548,6 +2550,7 @@ class LearningService:
         session_id: str = "",
         turn_id: str = "",
         verdict: dict | None = None,
+        question: str = "",
     ) -> bool:
         evidence_id = ""
         if session_id or turn_id:
@@ -2577,6 +2580,7 @@ class LearningService:
             learner_answer=evidence,
             feedback=verdict.get("feedback", "") if verdict else "",
             reference_answer=verdict.get("reference_answer", "") if verdict else "",
+            assessment_question=question,
             attempt_count=1,
             session_id=session_id,
             turn_id=turn_id,
@@ -2687,7 +2691,7 @@ class LearningService:
         self._store.save(progress)
 
     async def assess_qualitative_semantic(
-        self, book_id, kp_id, *, learner_answer, recent_learner_answer="", config=None, **kwargs
+        self, book_id, kp_id, *, learner_answer, recent_learner_answer="", config=None, question="", **kwargs
     ):
         from deeptutor.learning import semantic_assessment as semantic
         from deeptutor.learning.lesson_evidence import (
@@ -2697,6 +2701,7 @@ class LearningService:
         from deeptutor.learning.policy import find_knowledge_point
 
         answer = str(learner_answer or "").strip()
+        focus_question = str(question or "").strip()[:2000]
         limit = semantic.QUALITATIVE_ANSWER_CHAR_LIMIT
         if not answer or len(answer) > limit:
             raise MasteryInteractionError(
@@ -2751,8 +2756,16 @@ class LearningService:
                     {
                         "question_id": kp_id,
                         "assessment_type": "qualitative",
-                        "prompt": "Explain this objective in your own words: " + kp.name,
-                        "expected_answer": "A complete, accurate explanation of the objective and its relationships; do not infer mastery from acknowledgements or requests.",
+                        "prompt": focus_question
+                        or "Explain this objective in your own words: " + kp.name,
+                        "expected_answer": (
+                            "A complete, accurate answer to the question actually asked; "
+                            "do not infer mastery from acknowledgements or requests."
+                            if focus_question
+                            else "A complete, accurate explanation of the objective "
+                            "and its relationships; do not infer mastery from "
+                            "acknowledgements or requests."
+                        ),
                         "objective": kp.model_dump(),
                         "module_id": module_id,
                         "answer": answer,
@@ -2785,6 +2798,7 @@ class LearningService:
             kp_id,
             passed=receipt["result"] == "correct",
             evidence=answer,
+            question=focus_question,
             _assessment={
                 "objective": objective,
                 "receipt": receipt,

@@ -125,9 +125,12 @@ async def run_lesson_agent(
     All failures become ``LessonUnavailable`` so the tutor sees a preparation
     refusal, never a ten-minute hang.
     """
+    import time
+
     from deeptutor.learning.lesson_evidence import LessonUnavailable
     from deeptutor.services.workspace.knowledge import learning_source_access
 
+    started = time.time()
     factory = AgentFactory()
     budget = factory.budget("lesson")
     source_index = await asyncio.to_thread(_topic_source_index, path_id)
@@ -142,7 +145,7 @@ async def run_lesson_agent(
         model=model,
     )
 
-    @agent.tool_plain(retries=0)
+    @agent.tool_plain(retries=1)
     async def rag(kb_name: str, query: str) -> str:
         """Search one attached knowledge base and return numbered source candidates."""
         nonlocal searches
@@ -184,7 +187,7 @@ async def run_lesson_agent(
         ]
         return body + "\nCandidates:\n" + "\n".join(lines)
 
-    @agent.tool_plain(retries=0)
+    @agent.tool_plain(retries=1)
     async def read_source(source_id: str, offset: int = 0) -> str:
         """Read one attached topic material by its manifest id."""
         if not source_index:
@@ -228,10 +231,27 @@ async def run_lesson_agent(
         output = result.output
         if not isinstance(output, LessonAnswer):
             raise LessonUnavailable("The lesson agent did not return a source packet.")
+        from deeptutor.capabilities.mastery.pydantic_runtime.usage import record_agent_usage
+
+        record_agent_usage(
+            "lesson",
+            result.usage(),
+            session_id=session_id,
+            model=str(getattr(agent.model, "model_name", "") or ""),
+            started_at=started,
+        )
     except LessonUnavailable:
         raise
     except Exception as exc:
-        logger.warning("Lesson agent failed: %s: %s", type(exc).__name__, exc)
+        logger.exception("Lesson agent failed: %s: %s", type(exc).__name__, exc)
+        from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+        if isinstance(exc, UnexpectedModelBehavior):
+            raise LessonUnavailable(
+                "The lesson model sent an invalid tool call during source "
+                "preparation. Retry the lesson; if it repeats, check the rag "
+                "tool arguments."
+            ) from exc
         raise LessonUnavailable(
             "The configured model could not complete source preparation. "
             "Check the model connection and retry."

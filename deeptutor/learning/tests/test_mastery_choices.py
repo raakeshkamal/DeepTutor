@@ -13,6 +13,7 @@ from deeptutor.capabilities.mastery.choices import (
     canonical_labels,
     has_option_bodies,
     is_readable_choice_answer,
+    mentions_several_choice_labels,
     labelled_options,
     option_label_intent,
     parse_options,
@@ -264,6 +265,14 @@ def test_resolve_choice_submission_refuses_an_ambiguous_answer():
     options = {"A": "Step 2", "B": "Step 6"}
     assert resolve_choice_submission("A or B", options) == ""
     assert resolve_choice_submission("", options) == ""
+
+
+def test_mentions_several_choice_labels_tells_ambiguity_from_prose():
+    options = {"A": "Step 2", "B": "Step 6"}
+    assert mentions_several_choice_labels("A or B", options) is True
+    assert mentions_several_choice_labels("I think B is right", options) is False
+    assert mentions_several_choice_labels("the first two steps", options) is False
+    assert mentions_several_choice_labels("", options) is False
 
 
 def test_readable_choice_answer_requires_selection_intent_not_a_label_mention():

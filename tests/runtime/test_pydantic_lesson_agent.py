@@ -167,6 +167,37 @@ async def test_prepare_lesson_tool_delegates_to_the_agent(
 
 
 @pytest.mark.asyncio
+async def test_prepare_lesson_tool_refuses_while_a_question_is_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from deeptutor.capabilities.mastery import tools
+
+    called = False
+
+    async def fake_prepare_lesson(*args, **kwargs):
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(lesson_agent, "prepare_lesson", fake_prepare_lesson)
+    stub_store = SimpleNamespace(
+        load=lambda _path_id: SimpleNamespace(pending_question=object())
+    )
+    monkeypatch.setattr(tools, "_new_service", lambda: SimpleNamespace(store=stub_store))
+
+    result = await MasteryPrepareLessonTool().execute(
+        _mastery_path_id="topic_test",
+        knowledge_point_id="topic_test_m0_kp0",
+        _turn_id="turn-1",
+    )
+    assert result.success is False
+    assert "mastery_grade" in result.content
+    assert called is False
+
+
+@pytest.mark.asyncio
 async def test_lesson_agent_failure_is_a_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
     from deeptutor.learning.lesson_evidence import LessonUnavailable
 
@@ -176,6 +207,30 @@ async def test_lesson_agent_failure_is_a_refusal(monkeypatch: pytest.MonkeyPatch
         raise RuntimeError("upstream failed")
 
     with pytest.raises(LessonUnavailable, match="could not complete source preparation"):
+        await lesson_agent.run_lesson_agent(
+            path_id="topic_test",
+            kp_id="topic_test_m0_kp0",
+            learning_context={"objective": "Explain scheduling", "focus": ""},
+            knowledge_bases=("zephyr",),
+            session_id="topic_test",
+            model=FunctionModel(failing),
+        )
+
+
+@pytest.mark.asyncio
+async def test_lesson_agent_tool_retry_exhaustion_names_the_cause(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    from deeptutor.learning.lesson_evidence import LessonUnavailable
+
+    monkeypatch.setattr(lesson_agent, "_topic_source_index", lambda _path: {})
+
+    def failing(messages: object, info: object) -> ModelResponse:
+        raise UnexpectedModelBehavior("Tool 'rag' exceeded max retries count of 1")
+
+    with pytest.raises(LessonUnavailable, match="invalid tool call"):
         await lesson_agent.run_lesson_agent(
             path_id="topic_test",
             kp_id="topic_test_m0_kp0",
