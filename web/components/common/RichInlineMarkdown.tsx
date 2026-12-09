@@ -1,6 +1,5 @@
 "use client";
 
-import "katex/dist/katex.min.css";
 import React, { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -55,9 +54,12 @@ export default function RichInlineMarkdown({ content }: { content: string }) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      // KaTeX styles load with the math plugins, not at first import
+      // (LEAR-151).
       const [remarkMath, rehypeKatex] = await Promise.all([
         import("remark-math"),
         import("rehype-katex"),
+        import("katex/dist/katex.min.css"),
       ]);
       if (!cancelled) {
         setPlugins({

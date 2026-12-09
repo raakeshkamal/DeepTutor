@@ -6,7 +6,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { useTranslation } from "react-i18next";
-import "katex/dist/katex.min.css";
 import {
   convertFlowFenceToMermaid,
   convertSequenceFenceToMermaid,
@@ -150,9 +149,12 @@ export default function RichMarkdownRenderer({
       const nextPlugins: PluginBundle = {};
 
       if (enableMath) {
+        // KaTeX styles ride the same async chunk as the math plugins so
+        // first load carries no math CSS (LEAR-151).
         const [remarkMathModule, rehypeKatexModule] = await Promise.all([
           import("remark-math"),
           import("rehype-katex"),
+          import("katex/dist/katex.min.css"),
         ]);
         nextPlugins.remarkMath = remarkMathModule.default;
         nextPlugins.rehypeKatex = rehypeKatexModule.default;
