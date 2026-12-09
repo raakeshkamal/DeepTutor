@@ -123,6 +123,27 @@ def _identity_logits(scores: Any) -> Any:
     return scores
 
 
+def _attribution_headers() -> dict[str, str]:
+    """OpenRouter attribution from the one contract block (LEAR-85).
+
+    Falls back to the fork defaults when the contract cannot load, so a
+    ranking call never fails over attribution alone.
+    """
+    try:
+        from deeptutor.inference_contract import get_inference_port
+
+        attribution = get_inference_port().contract.attribution
+        return {
+            "HTTP-Referer": attribution.referer,
+            "X-Title": attribution.title,
+        }
+    except Exception:
+        return {
+            "HTTP-Referer": "https://github.com/raakeshkamal/DeepTutor",
+            "X-Title": "DeepTutor",
+        }
+
+
 def _hosted_scores(
     query: str,
     passages: list[str],
@@ -161,8 +182,7 @@ def _hosted_scores(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://deeptutor.local",
-        "X-Title": "DeepTutor",
+        **_attribution_headers(),
     }
 
     def _post(payload: dict[str, Any]) -> Any:

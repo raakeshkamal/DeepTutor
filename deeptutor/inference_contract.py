@@ -72,6 +72,13 @@ class SessionSpec(_Strict):
     placeholder: str
 
 
+class AttributionSpec(_Strict):
+    """The one OpenRouter attribution sent on chat, embedding, and rerank calls."""
+
+    referer: str
+    title: str
+
+
 class SecretSource(_Strict):
     """One place a credential may come from. The first that yields wins."""
 
@@ -180,6 +187,15 @@ class ProviderThinkingSpec(_Strict):
 class InferenceContract(_Strict):
     schema_version: int = Field(default=SUPPORTED_SCHEMA_VERSION, ge=1)
     session: SessionSpec
+    # Optional for runtime override files written before LEAR-85. The shipped
+    # inference.yaml always declares the block; rerank and the direct HTTP
+    # client read attribution from here instead of naming a referer.
+    attribution: AttributionSpec = Field(
+        default_factory=lambda: AttributionSpec(
+            referer="https://github.com/raakeshkamal/DeepTutor",
+            title="DeepTutor",
+        )
+    )
     secrets: tuple[SecretSpec, ...] = ()
     router: RouterSpec
     aliases: dict[str, AliasSpec]

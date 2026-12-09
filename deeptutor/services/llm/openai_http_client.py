@@ -20,11 +20,28 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # OpenRouter attributes traffic to an app by these headers; sent whenever the
-# endpoint is theirs, whatever binding the profile was typed under.
+# endpoint is theirs, whatever binding the profile was typed under. Values
+# come from the one attribution block in inference.yaml (LEAR-85); this
+# mapping stays as the fallback when the contract cannot load, and as the
+# exported snapshot for existing importers.
 OPENROUTER_ATTRIBUTION_HEADERS: dict[str, str] = {
-    "HTTP-Referer": "https://github.com/HKUDS/DeepTutor",
+    "HTTP-Referer": "https://github.com/raakeshkamal/DeepTutor",
     "X-OpenRouter-Title": "DeepTutor",
 }
+
+
+def openrouter_attribution_headers() -> dict[str, str]:
+    """Attribution headers from the inference contract attribution block."""
+    try:
+        from deeptutor.inference_contract import get_inference_port
+
+        attribution = get_inference_port().contract.attribution
+        return {
+            "HTTP-Referer": attribution.referer,
+            "X-OpenRouter-Title": attribution.title,
+        }
+    except Exception:
+        return dict(OPENROUTER_ATTRIBUTION_HEADERS)
 
 _warning_lock = threading.Lock()
 _warning_logged = False
@@ -160,7 +177,7 @@ def openai_sdk_client_kwargs(
     if session_affinity:
         headers["x-session-affinity"] = uuid.uuid4().hex
     if _uses_openrouter(spec, base_url):
-        headers.update(OPENROUTER_ATTRIBUTION_HEADERS)
+        headers.update(openrouter_attribution_headers())
     if extra_headers:
         headers.update(extra_headers)
     kwargs: dict[str, Any] = {
@@ -194,6 +211,7 @@ def openai_sdk_client_kwargs(
 
 __all__ = [
     "OPENROUTER_ATTRIBUTION_HEADERS",
+    "openrouter_attribution_headers",
     "build_openai_http_client",
     "disable_ssl_verify_enabled",
     "openai_client_kwargs",

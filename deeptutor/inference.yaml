@@ -39,6 +39,12 @@ secrets:
       - file: data/user/settings/model_catalog.json
         path: connections[conn-openrouter].api_key
 
+# The one OpenRouter attribution for chat, embeddings, and rerank (LEAR-85).
+# Deployments alias these two scalars; code reads the block, never a copy.
+attribution:
+  referer: &openrouter_referer https://github.com/raakeshkamal/DeepTutor
+  title: &openrouter_title DeepTutor
+
 router:
   # Passed to `litellm.Router(model_list=...)` without changes.
   #
@@ -57,8 +63,8 @@ router:
         timeout: 600
         max_retries: 0
         extra_headers:
-          HTTP-Referer: https://github.com/HKUDS/DeepTutor
-          X-OpenRouter-Title: DeepTutor
+          HTTP-Referer: *openrouter_referer
+          X-OpenRouter-Title: *openrouter_title
           # Pins this conversation to one provider so the prompt cache stays
           # warm. The router substitutes the placeholder per request.
           x-session-id: __deeptutor_conversation__
@@ -79,8 +85,8 @@ router:
         timeout: 600
         max_retries: 0
         extra_headers:
-          HTTP-Referer: https://github.com/HKUDS/DeepTutor
-          X-OpenRouter-Title: DeepTutor
+          HTTP-Referer: *openrouter_referer
+          X-OpenRouter-Title: *openrouter_title
           # Pins this conversation to one provider so the prompt cache stays
           # warm. The router substitutes the placeholder per request.
           x-session-id: __deeptutor_conversation__
@@ -100,8 +106,8 @@ router:
         timeout: 120
         max_retries: 0
         extra_headers:
-          HTTP-Referer: https://github.com/HKUDS/DeepTutor
-          X-OpenRouter-Title: DeepTutor
+          HTTP-Referer: *openrouter_referer
+          X-OpenRouter-Title: *openrouter_title
       model_info:
         id: dt-embeddings-cohere
         mode: embedding
