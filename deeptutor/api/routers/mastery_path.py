@@ -162,8 +162,18 @@ async def _cancel_active_learning_turn(book_id: str) -> None:
 
 
 @asynccontextmanager
-async def _exclusive_path_mutation(book_id: str):
-    """Cancel the tutor, then exclude a newly racing tutor/API write."""
+async def _exclusive_path_mutation(book_id: str, *, cancel_active_turn: bool = True):
+    """Cancel the tutor, then exclude a newly racing tutor/API write.
+
+    Non-structural edits pass ``cancel_active_turn=False`` (LEAR-125): a
+    rename only sets the display name inside one store transaction, which
+    serializes against turn commits at the database lock, so the live
+    turn, including one waiting on ask_user, keeps running untouched.
+    Cancellation and the admin lease are for structural edits only.
+    """
+    if not cancel_active_turn:
+        yield
+        return
     from deeptutor.learning.storage import PathLeaseConflictError
 
     await _cancel_active_learning_turn(book_id)
@@ -1439,15 +1449,16 @@ async def import_from_book(book_id: str, body: ImportFromBookRequest):
 async def rename_progress(book_id: str, body: RenamePathRequest):
     """Rename a path — the only edit that is the learner's rather than the tutor's.
 
-    Guarded like every other path mutation so a rename cannot interleave with a
-    tutoring turn's own commit, and emitted as an event so the activity feed
-    records who called it what.
+    Label-only and non-structural, so it never cancels a live turn
+    (LEAR-125): the store transaction serializes the rename against turn
+    commits. Emitted as an event so the activity feed records who called
+    it what.
     """
     _validate_book_id(book_id)
     store = LearningStore()
     if not await asyncio.to_thread(store.exists, book_id):
         raise HTTPException(status_code=404, detail="Progress not found")
-    async with _exclusive_path_mutation(book_id):
+    async with _exclusive_path_mutation(book_id, cancel_active_turn=False):
         progress = await asyncio.to_thread(LearningService(store).rename_path, book_id, body.name)
     return {
         "status": "ok",

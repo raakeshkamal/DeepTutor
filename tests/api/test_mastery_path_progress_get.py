@@ -35,3 +35,24 @@ def test_progress_map_existing_path_still_answers(service):
     service.get_or_create("real_book")
     payload = asyncio.run(router_module.get_progress_map("real_book"))
     assert payload["book_id"] == "real_book"
+
+
+def test_rename_leaves_live_turn_lease_alone(monkeypatch, tmp_path):
+    # LEAR-125: a rename is label-only. It must not cancel the live turn
+    # (including an ask_user wait) or take the admin lease against it.
+    store = LearningStore(root=tmp_path)
+    svc = LearningService(store=store)
+    svc.get_or_create("real_book")
+    store.acquire_path_lease("real_book", "session-1", "turn-1", bind_session=False)
+    monkeypatch.setattr(router_module, "LearningStore", lambda: store)
+
+    payload = asyncio.run(
+        router_module.rename_progress(
+            "real_book", router_module.RenamePathRequest(name="New name")
+        )
+    )
+
+    assert payload["name"] == "New name"
+    lease = store.get_path_lease("real_book")
+    assert lease is not None and lease.turn_id == "turn-1"
+    assert lease.session_id == "session-1"
