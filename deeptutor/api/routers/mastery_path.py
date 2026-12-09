@@ -35,7 +35,7 @@ from deeptutor.learning.objective_relations import (
     normalize_refs,
 )
 from deeptutor.learning.service import LearningService
-from deeptutor.learning.storage import LearningStore
+from deeptutor.learning.storage import ADMIN_LEASE_SESSION_ID, LearningStore
 from deeptutor.learning.topic_generation import MAX_MODULE_LIMIT
 from deeptutor.services.settings.interface_settings import get_response_language
 from deeptutor.utils.json_parser import parse_json_response
@@ -124,7 +124,7 @@ async def _cancel_active_learning_turn(book_id: str) -> None:
     turns = _turn_application_service()
     lease = await asyncio.to_thread(learning_store.get_path_lease, book_id)
     if lease is not None:
-        if lease.session_id == "__path_api__":
+        if lease.session_id == ADMIN_LEASE_SESSION_ID:
             # Another administrative mutation owns the path. The caller's
             # acquisition attempt will return a deterministic HTTP 409.
             return
@@ -173,7 +173,7 @@ async def _exclusive_path_mutation(book_id: str):
         await asyncio.to_thread(
             store.acquire_path_lease,
             book_id,
-            "__path_api__",
+            ADMIN_LEASE_SESSION_ID,
             operation_id,
             bind_session=False,
         )

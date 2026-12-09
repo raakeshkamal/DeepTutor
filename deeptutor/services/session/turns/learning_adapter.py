@@ -436,7 +436,11 @@ class LearningTurnAdapter:
         owns_path: bool,
     ) -> None:
         """Bind a session to its path and take over from any superseded turn."""
-        from deeptutor.learning.storage import LearningStore, PathLeaseConflictError
+        from deeptutor.learning.storage import (
+            ADMIN_LEASE_SESSION_ID,
+            LearningStore,
+            PathLeaseConflictError,
+        )
 
         learning_store = LearningStore()
         await asyncio.to_thread(
@@ -446,7 +450,7 @@ class LearningTurnAdapter:
             owns_path=owns_path,
         )
         lease = await asyncio.to_thread(learning_store.get_path_lease, path_id)
-        if lease is not None and lease.turn_id != turn_id and lease.session_id != "__path_api__":
+        if lease is not None and lease.turn_id != turn_id and lease.session_id != ADMIN_LEASE_SESSION_ID:
             await self._release_superseded_lease(path_id, lease)
         try:
             await asyncio.to_thread(

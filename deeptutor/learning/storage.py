@@ -110,6 +110,13 @@ class PathLeaseConflictError(LearningStoreError):
         )
 
 
+#: Session id stamped on administrative (non-turn) path leases. Admin
+#: leases carry a TTL (LEAR-126): a crashed edit must not lock a topic
+#: forever, while a long tutor turn is legitimate work and never expires.
+ADMIN_LEASE_SESSION_ID = "__path_api__"
+ADMIN_LEASE_TTL_SECONDS = 60.0
+
+
 class LearningTransaction:
     """Unit-of-work over one locked ``LearningProgress`` aggregate.
 
@@ -2118,13 +2125,28 @@ class LearningStore:
             acquired_at=float(row["acquired_at"]),
         )
 
+    @staticmethod
+    def _is_stale_admin_lease(
+        lease: MasteryPathLease | None, now: float | None = None
+    ) -> bool:
+        if lease is None or lease.session_id != ADMIN_LEASE_SESSION_ID:
+            return False
+        return (time.time() if now is None else now) - lease.acquired_at > ADMIN_LEASE_TTL_SECONDS
+
     def get_path_lease(self, path_id: str) -> MasteryPathLease | None:
         path_id = self._validate_id(path_id)
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM mastery_path_leases WHERE path_id = ?", (path_id,)
             ).fetchone()
-        return self._lease_from_row(row)
+            lease = self._lease_from_row(row)
+            if self._is_stale_admin_lease(lease):
+                conn.execute(
+                    "DELETE FROM mastery_path_leases WHERE path_id = ?", (path_id,)
+                )
+                conn.commit()
+                return None
+        return lease
 
     def acquire_path_lease(
         self,
@@ -2154,6 +2176,15 @@ class LearningStore:
                     "SELECT * FROM mastery_path_leases WHERE path_id = ?", (path_id,)
                 ).fetchone()
                 existing = self._lease_from_row(row)
+                if (
+                    existing is not None
+                    and existing.turn_id != turn_id
+                    and self._is_stale_admin_lease(existing, now)
+                ):
+                    conn.execute(
+                        "DELETE FROM mastery_path_leases WHERE path_id = ?", (path_id,)
+                    )
+                    existing = None
                 if existing is not None and existing.turn_id != turn_id:
                     raise PathLeaseConflictError(existing)
                 conn.execute(
@@ -2210,6 +2241,17 @@ class LearningStore:
                 )
             conn.commit()
         return bool(cursor.rowcount)
+
+    def clear_all_path_leases(self) -> int:
+        """Delete every lease row and return how many were cleared.
+
+        Startup only (LEAR-126): call before any turn runs in this process,
+        when every persisted row necessarily belongs to a prior process.
+        """
+        with self._connect() as conn:
+            cursor = conn.execute("DELETE FROM mastery_path_leases")
+            conn.commit()
+        return int(cursor.rowcount or 0)
 
     # ---- durable interaction/event reads --------------------------------
 
@@ -2307,6 +2349,8 @@ class LearningStore:
 
 
 __all__ = [
+    "ADMIN_LEASE_SESSION_ID",
+    "ADMIN_LEASE_TTL_SECONDS",
     "LearningConflictError",
     "LearningStore",
     "LearningStoreError",

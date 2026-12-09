@@ -128,6 +128,17 @@ async def lifespan(app: FastAPI):
         application_container = get_application_container()
         app.state.application_container = application_container
     await application_container.start()
+    # Mastery path leases persist across processes, but live turns exist
+    # only inside the process that took them. Startup runs before every
+    # turn here, so each leftover row is a crashed holder (LEAR-126).
+    try:
+        from deeptutor.learning.storage import LearningStore
+
+        cleared = await asyncio.to_thread(LearningStore().clear_all_path_leases)
+        if cleared:
+            logger.info("Cleared %s stale mastery path lease(s) at startup", cleared)
+    except Exception:
+        logger.exception("Failed to clear stale mastery path leases at startup")
     if module_enabled("knowledge"):
         from deeptutor.api.utils.progress_broadcaster import ProgressBroadcaster
         from deeptutor.api.utils.task_log_stream import get_task_stream_manager
