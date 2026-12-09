@@ -70,6 +70,8 @@ class _Stub(BaseHTTPRequestHandler):
             ).encode()
             kind = "application/json"
         self.send_response(status)
+        if getattr(self.server, "retry_after", None):
+            self.send_header("Retry-After", str(self.server.retry_after))
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Connection", "close")
@@ -83,6 +85,7 @@ class _Stub(BaseHTTPRequestHandler):
 def _stub() -> ThreadingHTTPServer:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Stub)
     server.status, server.message, server.calls, server.headers = 200, "", [], []
+    server.retry_after = None
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -241,6 +244,52 @@ def test_no_fallback_runs_when_yaml_declares_none(contract_env) -> None:
     )
     assert response.status_code >= 500
     assert secondary.calls == []
+
+
+def test_rate_limit_preserves_status_retry_after_and_cause(contract_env) -> None:
+    primary, secondary = contract_env(settings={"num_retries": 0, "timeout": 5})
+    primary.status, primary.message = 429, "slow down"
+    primary.retry_after = "30"
+    response = _post(
+        "/v1/chat/completions",
+        {"model": "primary", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "30"
+    error = response.json()["error"]
+    assert error["code"] == 429
+    assert error["retry_after"] == 30
+    assert error["message"]
+    assert "cause" in error and "causes" in error
+
+
+def test_bad_request_reads_differently_from_rate_limit(contract_env) -> None:
+    primary, secondary = contract_env(settings={"num_retries": 0, "timeout": 5})
+    primary.status, primary.message = 400, "bad request"
+    response = _post(
+        "/v1/chat/completions",
+        {"model": "primary", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == 400
+    assert "retry_after" not in error
+    assert "retry-after" not in {k.lower() for k in response.headers}
+
+
+def test_error_payload_preserves_cause_chain_without_messages() -> None:
+    try:
+        try:
+            raise RuntimeError("secret inner detail")
+        except RuntimeError as inner:
+            raise ValueError("secret outer detail") from inner
+    except ValueError as error:
+        code, payload = inference_router._AsgiApp._error_payload(error)
+    assert code == 500
+    assert payload["message"] == "ValueError"
+    assert payload["cause"] == "RuntimeError"
+    assert payload["causes"] == ["RuntimeError"]
+    assert "secret" not in json.dumps(payload)
 
 
 def test_unknown_router_setting_is_rejected(contract_env) -> None:

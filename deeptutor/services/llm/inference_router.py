@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 from typing import Any, AsyncIterator, Awaitable, Callable
 
@@ -35,6 +36,7 @@ from deeptutor.inference_contract import (
     InferenceContract,
     get_inference_port,
 )
+from deeptutor.services.llm.error_mapping import retry_after_seconds
 
 logger = logging.getLogger(__name__)
 
@@ -210,30 +212,70 @@ class _AsgiApp:
         return decoded if isinstance(decoded, dict) else {}
 
     @staticmethod
-    async def _start(send: Callable, status: int, content_type: str) -> None:
+    async def _start(
+        send: Callable, status: int, content_type: str, headers: dict[str, str] | None = None
+    ) -> None:
+        response_headers = [(b"content-type", content_type.encode())]
+        for key, value in (headers or {}).items():
+            response_headers.append((key.encode(), value.encode()))
         await send(
             {
                 "type": "http.response.start",
                 "status": status,
-                "headers": [(b"content-type", content_type.encode())],
+                "headers": response_headers,
             }
         )
 
-    async def _json(self, send: Callable, status: int, payload: Any) -> None:
+    async def _json(
+        self, send: Callable, status: int, payload: Any, headers: dict[str, str] | None = None
+    ) -> None:
         body = json.dumps(payload).encode()
-        await self._start(send, status, "application/json")
+        await self._start(send, status, "application/json", headers=headers)
         await send({"type": "http.response.body", "body": body})
 
-    async def _fail(self, send: Callable, error: Exception) -> None:
-        # Never include exception text: a provider error can quote a key.
+    @staticmethod
+    def _error_payload(error: Exception) -> tuple[int, dict[str, Any]]:
+        """Status, cause class names, and Retry-After for one router failure.
+
+        Exception text never travels: a provider error can quote a key.
+        Class names, the numeric status, and the retry hint do (LEAR-118),
+        so timeout, rate-limit, and bad-request failures stay distinct
+        downstream. The cause walk follows explicit causes first, then
+        context, bounded to three class names.
+        """
         status = getattr(error, "status_code", None)
+        if not isinstance(status, int):
+            status = getattr(getattr(error, "response", None), "status_code", None)
         code = status if isinstance(status, int) and 400 <= status < 600 else 500
-        logger.warning("In-process router call failed (%s).", type(error).__name__)
-        await self._json(
-            send,
+        causes: list[str] = []
+        cause = error.__cause__ or error.__context__
+        while cause is not None and len(causes) < 3:
+            causes.append(type(cause).__name__)
+            cause = cause.__cause__ or cause.__context__
+        payload_error: dict[str, Any] = {
+            "message": type(error).__name__,
+            "type": "router_error",
+            "code": code,
+            "cause": causes[0] if causes else None,
+            "causes": causes,
+        }
+        retry_after = retry_after_seconds(error)
+        if retry_after is not None:
+            payload_error["retry_after"] = int(math.ceil(retry_after))
+        return code, payload_error
+
+    async def _fail(self, send: Callable, error: Exception) -> None:
+        code, payload_error = self._error_payload(error)
+        logger.warning(
+            "In-process router call failed (%s, status=%s, cause=%s).",
+            payload_error["message"],
             code,
-            {"error": {"message": f"{type(error).__name__}", "type": "router_error", "code": code}},
+            payload_error["cause"],
         )
+        headers = {}
+        if "retry_after" in payload_error:
+            headers["retry-after"] = str(payload_error["retry_after"])
+        await self._json(send, code, {"error": payload_error}, headers=headers or None)
 
     # -- endpoints -------------------------------------------------------
     async def _chat(
@@ -269,10 +311,13 @@ class _AsgiApp:
         except asyncio.CancelledError:
             raise
         except Exception as error:  # noqa: BLE001 - the stream is already committed
-            # The status line is spent, so report the failure in-band. Only the
-            # exception type travels: a provider message can quote a key.
+            # The status line is spent, so report the failure in-band with
+            # the same preserved fields (LEAR-118). Only class names,
+            # status, and the retry hint travel: a provider message can
+            # quote a key.
             logger.warning("In-process router stream failed (%s).", type(error).__name__)
-            frame = json.dumps({"error": {"message": type(error).__name__}})
+            _, payload_error = self._error_payload(error)
+            frame = json.dumps({"error": payload_error})
             await send(
                 {
                     "type": "http.response.body",
