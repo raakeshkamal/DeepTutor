@@ -11,7 +11,6 @@ export interface ComposerControls {
   mcp: boolean
   partners: boolean
   preferences: boolean
-  voice: boolean
   /** Optional: absent (older saved customizations, or the backend schema
    *  before this control existed) behaves as `true`. */
   create?: boolean
@@ -31,7 +30,7 @@ export interface PageCustomization {
 export const DEFAULT_PAGE_CUSTOMIZATION: PageCustomization = {
   chat: {
     hidden_modes: [],
-    controls: { skills: true, mcp: true, partners: true, preferences: true, voice: true },
+    controls: { skills: true, mcp: true, partners: true, preferences: true },
     starters: {},
   },
   learning: { hidden_features: [] },

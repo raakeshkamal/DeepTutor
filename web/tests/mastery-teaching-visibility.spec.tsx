@@ -5,9 +5,6 @@ import { AssistantMessage } from "@/features/chat/messages/ChatMessageList";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import { initI18n } from "@/i18n/init";
 
-vi.mock("@/hooks/useVoiceAutoplay", () => ({
-  useVoiceAutoplay: () => ({ autoplayEnabled: false }),
-}));
 // jsdom does not compute the CSS grid fold's zero-height clipping. Keep the real
 // disclosure state and contents, substituting only its animated wrapper.
 vi.mock("@/components/activity", async (original) => ({

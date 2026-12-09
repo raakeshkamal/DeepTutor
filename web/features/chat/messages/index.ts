@@ -3,7 +3,6 @@ export {
   ChatMessageList,
   CopyActionButton,
   GeneratedFileCards,
-  PlayAudioButton,
   RoughActionButton,
   UserMessage,
   getModeBadgeLabel,
