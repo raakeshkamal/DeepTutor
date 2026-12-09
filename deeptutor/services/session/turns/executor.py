@@ -54,6 +54,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Strong references to detached post-turn title tasks (LEAR-121). A bare
+# create_task can be garbage-collected mid-flight; the discard callback
+# releases each reference when its task finishes.
+_DETACHED_TITLE_TASKS: set[asyncio.Task[None]] = set()
+
 
 class TurnExecutor:
     if TYPE_CHECKING:
@@ -126,6 +131,61 @@ class TurnExecutor:
             session_id: str,
             ui_language: str,
         ) -> None: ...
+
+    async def _release_execution_leases(
+        self, execution: _TurnExecution, payload: dict[str, Any]
+    ) -> None:
+        """Release the session lease and mastery path leases for one turn.
+
+        Safe to call twice: completed turns release early, before detached
+        title work (LEAR-121), and the ``finally`` safety net then finds
+        nothing left to free. Path leases release by turn id, not by the
+        path the turn started on: mastery_switch can move a turn onto a
+        different path mid-flight, and freeing the original id would
+        release someone else's lease while leaking this turn's own.
+        """
+        if bool(payload.get("mastery_path_lease_managed")):
+            from deeptutor.learning.storage import LearningStore
+
+            with contextlib.suppress(Exception):
+                await asyncio.shield(
+                    asyncio.to_thread(
+                        LearningStore().release_leases_for_turn, execution.turn_id
+                    )
+                )
+        if execution.lease is not None and self.coordinator is not None:
+            lease = execution.lease
+            execution.lease = None
+            with contextlib.suppress(Exception):
+                await self.coordinator.release_turn(lease)
+
+    async def _run_detached_title(
+        self,
+        *,
+        execution: _TurnExecution,
+        session_id: str,
+        ui_language: str,
+    ) -> None:
+        """Generate the session title after the turn's leases are released.
+
+        Flushes afterwards so the session_meta event reaches the persisted
+        backlog even though the turn execution is already deregistered.
+        """
+        try:
+            await self._maybe_generate_session_title(
+                execution=execution,
+                session_id=session_id,
+                ui_language=ui_language,
+            )
+            await self._flush_buffered_events(execution)
+        except Exception:
+            # Not debug: this step is the only thing that names a
+            # conversation, and it has no other error surface.
+            logger.warning(
+                "Session title generation failed for turn %s",
+                execution.turn_id,
+                exc_info=True,
+            )
 
     @workspace_writer
     async def _run_turn(self, execution: _TurnExecution) -> None:
@@ -1225,27 +1285,25 @@ class TurnExecutor:
             stream_done_sent = True
             await self._flush_buffered_events(execution)
             if not is_regenerate and turn_status == "completed":
-                # Title generation is post-turn metadata. Keep it after DONE
-                # so the composer and duration clock stop as soon as the
-                # assistant answer is saved; the frontend keeps this socket
-                # open briefly so the later ``session_meta`` title update can
-                # still arrive.
-                try:
-                    current_usage.reset(usage_token)
-                    usage_token = None
-                    await self._maybe_generate_session_title(
+                # Title generation is post-turn metadata. The turn is
+                # terminal and persisted, so release its leases FIRST and
+                # generate the title in a detached task (LEAR-121): a quick
+                # reply must not be rejected while the up-to-20s title call
+                # runs. The detached task flushes the session_meta event
+                # itself when it lands; a reconnecting client reads it from
+                # the persisted backlog like every other late event.
+                current_usage.reset(usage_token)
+                usage_token = None
+                await self._release_execution_leases(execution, payload)
+                title_task = asyncio.create_task(
+                    self._run_detached_title(
                         execution=execution,
                         session_id=session_id,
                         ui_language=str(payload.get("language", "en") or "en"),
                     )
-                except Exception:
-                    # Not debug: this step is the only thing that names a
-                    # conversation, and it has no other error surface. Hiding
-                    # its failures below the default log level is what let a
-                    # broken title path go unnoticed.
-                    logger.warning(
-                        "Session title generation failed for turn %s", turn_id, exc_info=True
-                    )
+                )
+                _DETACHED_TITLE_TASKS.add(title_task)
+                title_task.add_done_callback(_DETACHED_TITLE_TASKS.discard)
             # Flush once every terminal/post-turn event (DONE, and the title
             # ``session_meta`` above) has been published, not before: a
             # client that reconnects after this task's ``finally`` pops
@@ -1431,17 +1489,9 @@ class TurnExecutor:
             # accumulating on a dead turn.
             self._reply_queues.pop(turn_id, None)
             self._inboxes.pop(turn_id, None)
-            if bool(payload.get("mastery_path_lease_managed")):
-                from deeptutor.learning.storage import LearningStore
-
-                # By turn, not by the path the turn started on: mastery_switch
-                # can move a turn onto a different path mid-flight, and freeing
-                # the original id would release someone else's lease while
-                # leaking the one this turn actually holds.
-                with contextlib.suppress(Exception):
-                    await asyncio.shield(
-                        asyncio.to_thread(LearningStore().release_leases_for_turn, turn_id)
-                    )
+            # Leases normally release before detached title work
+            # (LEAR-121); this call is the safety net for every other exit.
+            await self._release_execution_leases(execution, payload)
             async with self._lock:
                 current = self._executions.get(turn_id)
                 if current is not None:
@@ -1458,9 +1508,6 @@ class TurnExecutor:
                 coordination_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await coordination_task
-            if execution.lease is not None and self.coordinator is not None:
-                with contextlib.suppress(Exception):
-                    await self.coordinator.release_turn(execution.lease)
             # Release turn-owned references here and let Python's generational
             # GC manage ordinary chat allocations. A full gc.collect() in a
             # worker thread still holds the GIL and delays this turn's DONE
