@@ -74,6 +74,13 @@ tool.
   green (LEAR-106). These three commits meet no part of that bar.
 - **233 upstream commits with no code touch — skipped.** Reason: these
   commits change no code, so no code patch exists to take from them.
+- **Upstream release workflows on this fork (LEAR-108).** Cleanup branches
+  carry only `tests.yml`; the eight release, desktop, module, and evaluation
+  workflows were removed with the features they built. GitHub shows one
+  registered workflow on this fork, `tests.yml`, active. The seven upstream
+  workflow files present on `main` and `dev` are not registered workflows in
+  this fork, so no upstream release workflow can run here. This fork never
+  takes `.github` changes from upstream blindly.
 
 ## Environment deviations (recorded, not silently applied)
 
