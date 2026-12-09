@@ -3,7 +3,7 @@
 ``mastery_prepare_lesson`` delegates here. The agent searches attached knowledge
 bases with ``rag`` and reads attached topic material with ``read_source``. The
 engine still owns scope, fingerprints, caching and the single commit. Tool names
-stay inside the fixed fourteen-tool contract.
+stay inside the fixed thirteen-tool contract.
 """
 from __future__ import annotations
 

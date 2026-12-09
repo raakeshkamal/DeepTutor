@@ -4,7 +4,7 @@ This document is the rule. `docs-for-dev/CLEANUP_PLAN.md` is the schedule.
 Every phase checks against the three lists below. It was created on branch
 `cleanup/mastery-only`, based on `mastery-experiments` @ `394a0acee`.
 
-## 1. Allowed tools — 14 total
+## 1. Allowed tools — 13 total
 
 | Tool | Job |
 | --- | --- |
@@ -630,16 +630,14 @@ plain list, and the shipped contract currently declares none. Every role serves
 only the model it names. `tests/runtime/test_inference_router.py` covers both
 shapes.
 
-**Two chat models, one YAML.** `dt-main` runs `tencent/hy4` through OpenRouter
-and serves tutor and lesson. `dt-fast` runs
-`deepseek/deepseek-v4.1-flash-1017` through OpenRouter and serves assessor,
-card_writer and context_compactor. `dt-embeddings` is the one embedding profile.
-Group 1 runs `thinking: high`, because `tencent/hy4` declares only `high`,
-`low` and `none` on OpenRouter. Group 2 runs `thinking: max` on `dt-fast`, which
-declares `max`. Group 3 runs off. Those efforts are declared under `roles` in
-the YAML, and `AgentFactory` reads them through `ResolvedRole.thinking`. No
-effort value lives in Python. The old Go endpoint, its secondary credential, and
-its session placeholder headers are gone.
+**Two chat models, one YAML.** `dt-main` runs `openai/stepfun/step-5` through
+OpenRouter and serves tutor and lesson at `thinking: high`. `dt-fast` runs
+`openai/deepseek/deepseek-v4.1-flash-1017` through OpenRouter and serves
+assessor and card_writer at `thinking: max` and context_compactor with
+thinking off. `dt-embeddings` is the one embedding profile. Those efforts are
+declared under `roles` in the YAML, and `AgentFactory` reads them through
+`ResolvedRole.thinking`. No effort value lives in Python. The old Go endpoint,
+its secondary credential, and its session placeholder headers are gone.
 
 **Credentials.** The `secrets` block names each environment variable and its
 runtime sources, in priority order. The loader copies the value into the process
