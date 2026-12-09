@@ -219,6 +219,7 @@ const SingleMasteryQuestionCard = memo(function SingleMasteryQuestionCard({
         learningTextSize={15.5}
         className="mt-0.5 font-semibold leading-relaxed tracking-[-0.01em] text-[var(--foreground)]"
         allowHtml={false}
+        breaks
       />
 
       {hasChoices ? (
@@ -404,6 +405,7 @@ function GroupedMasteryQuestionCard({
         learningTextSize={16}
         className="font-semibold"
         allowHtml={false}
+        breaks
       />
     )}
     {questions.map((part) => {

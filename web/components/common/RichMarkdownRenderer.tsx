@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import { useTranslation } from "react-i18next";
 import "katex/dist/katex.min.css";
 import {
@@ -116,6 +117,7 @@ export default function RichMarkdownRenderer({
   enableImages = true,
   allowHtml = false,
   trackSourceLines = false,
+  breaks = false,
 }: MarkdownRendererProps) {
   // When `trackSourceLines` is on the consumer wants `data-source-line`
   // attributes that map back to the *original* markdown lines (e.g. for
@@ -711,10 +713,11 @@ export default function RichMarkdownRenderer({
   );
   const remarkPlugins = useMemo(() => {
     const p: Array<any> = [remarkGfm];
+    if (breaks) p.push(remarkBreaks as never);
     if (plugins.remarkMath) p.push(plugins.remarkMath as never);
     if (fileLinkPlugin) p.push(fileLinkPlugin as never);
     return p;
-  }, [plugins.remarkMath, fileLinkPlugin]);
+  }, [plugins.remarkMath, fileLinkPlugin, breaks]);
 
   const rehypePlugins = useMemo(() => {
     const p: Array<any> = [];

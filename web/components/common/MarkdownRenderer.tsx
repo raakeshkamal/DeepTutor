@@ -42,6 +42,7 @@ export default function MarkdownRenderer({
   enableImages,
   allowHtml,
   trackSourceLines,
+  breaks,
 }: MarkdownRendererProps) {
   const resolvedEnableMath = enableMath ?? hasMarkdownMath(content);
   const resolvedEnableCode = enableCode ?? detectCodeContent(content);
@@ -72,6 +73,7 @@ export default function MarkdownRenderer({
         learningTextSize={learningTextSize}
         className={className}
         variant={variant}
+        breaks={breaks}
       />
     );
   }
@@ -88,6 +90,7 @@ export default function MarkdownRenderer({
       enableImages={enableImages}
       allowHtml={resolvedAllowHtml}
       trackSourceLines={trackSourceLines}
+      breaks={breaks}
     />
   );
 }

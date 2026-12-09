@@ -11,4 +11,6 @@ export interface MarkdownRendererProps {
   allowHtml?: boolean;
   /** Add source-line markers used by synchronized editor previews. */
   trackSourceLines?: boolean;
+  /** Render single newlines as line breaks. Question prompts only. */
+  breaks?: boolean;
 }

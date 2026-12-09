@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import { rehypeDirAuto } from "@/lib/rehype-dir-auto";
 import { findCitationAnchor } from "@/lib/markdown-anchors";
 import {
@@ -32,6 +33,7 @@ export default function SimpleMarkdownRenderer({
   learningTextSize,
   className = "",
   variant = "default",
+  breaks = false,
 }: MarkdownRendererProps) {
   const normalizedContent = useMemo(
     () => normalizeMarkdownForDisplay(content),
@@ -465,8 +467,12 @@ export default function SimpleMarkdownRenderer({
     [fileCtx?.files, fileCtx?.unresolvedRelativeLinksAsText],
   );
   const remarkPlugins = useMemo(
-    () => (fileLinkPlugin ? [remarkGfm, fileLinkPlugin] : [remarkGfm]),
-    [fileLinkPlugin],
+    () => [
+      remarkGfm,
+      ...(breaks ? [remarkBreaks] : []),
+      ...(fileLinkPlugin ? [fileLinkPlugin] : []),
+    ],
+    [fileLinkPlugin, breaks],
   );
 
   const rootClasses = isTrace
