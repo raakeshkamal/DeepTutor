@@ -64,6 +64,16 @@ tool.
   and portable ZIP for every version, with `verify-release`) therefore stops
   applying on `cleanup/mastery-only`. It still applies on the mainline
   branches. No desktop artifact is published from this branch.
+- **Upstream numeric-grading series — skipped.** Reason: the series serves
+  upstream grading surfaces that this mastery-only branch does not keep.
+  Mastery grading here runs through the mastery tools instead.
+- **Upstream commits fa39a792, 1d8be0ddf, and 7a803b66a — skipped.** Reason:
+  the fork review recorded these three commits as skipped upstream series.
+  Upstream sync on this fork takes only single clean patches that fix code
+  this fork runs, each landed alone with tests, boot, and one real turn
+  green (LEAR-106). These three commits meet no part of that bar.
+- **233 upstream commits with no code touch — skipped.** Reason: these
+  commits change no code, so no code patch exists to take from them.
 
 ## Environment deviations (recorded, not silently applied)
 
