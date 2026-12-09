@@ -214,6 +214,11 @@ def _normalize_rag_selectors(kwargs: dict[str, Any]) -> dict[str, Any] | str:
     return selectors
 
 
+#: Hard cap for a caller-supplied rag top_k (LEAR-127). Pipeline defaults
+#: sit at 5 to 8 passages; 20 leaves headroom without retrieval abuse.
+RAG_TOP_K_CAP = 20
+
+
 class RAGTool(_PromptHintsMixin, BaseTool):
     def get_definition(self) -> ToolDefinition:
         definition = ToolDefinition(
@@ -472,23 +477,21 @@ class RAGTool(_PromptHintsMixin, BaseTool):
                 },
                 model_message=evidence.model_message() if vision_supported else None,
             )
-        normalized_away = {key for key in exact_keys if selectors.get(key) is None}
-        extra_kwargs = {
-            key: value
-            for key, value in kwargs.items()
-            if key
-            not in {
-                "query",
-                "kb_name",
-                "event_sink",
-                "_vision_supported",
-                "presentation",
-                "_mastery_source_context",
-                "_present_mastery_sources",
-                TOOL_EVENT_PROJECTION,
-            }
-            and key not in normalized_away
-        }
+        # Allowlist, not denylist (LEAR-127): the model-facing parameters
+        # are query, kb_name, and the exact selectors consumed above. The
+        # only other value allowed toward retrieval is a capped top_k from
+        # a trusted in-process caller. A model-supplied kb_base_dir never
+        # reaches rag_search, so resolve_for_rag always vets the base dir,
+        # and stray arguments (provider, paths, flags) drop silently at
+        # this boundary instead of forwarding into the service.
+        extra_kwargs: dict[str, Any] = {}
+        if kwargs.get("top_k") is not None:
+            try:
+                extra_kwargs["top_k"] = max(
+                    1, min(int(kwargs["top_k"]), RAG_TOP_K_CAP)
+                )
+            except (TypeError, ValueError):
+                pass
 
         result = await rag_search(
             query=query,

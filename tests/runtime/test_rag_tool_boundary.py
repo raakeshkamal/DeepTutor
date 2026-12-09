@@ -75,3 +75,55 @@ async def test_a_successful_retrieval_is_passed_through(monkeypatch) -> None:
 
     assert result.success is True
     assert result.content == "passage text"
+
+
+async def _capture_retrieval(monkeypatch) -> dict:
+    captured: dict = {}
+
+    async def fake_search(**kwargs):
+        captured.update(kwargs)
+        return {"answer": "ok", "content": "ok", "sources": []}
+
+    monkeypatch.setattr("deeptutor.tools.rag_tool.rag_search", fake_search)
+    return captured
+
+
+@pytest.mark.asyncio
+async def test_extra_arguments_never_reach_retrieval(monkeypatch) -> None:
+    # LEAR-127: kb_base_dir, provider, and unknown keys drop at the tool
+    # boundary; only the capped top_k rides along.
+    captured = await _capture_retrieval(monkeypatch)
+    tool = RAGTool()
+
+    result = await tool._retrieve(
+        query="scheduling",
+        kb_name="zephyr",
+        kb_base_dir="/etc/evil",
+        provider="evil",
+        top_k=500,
+        nonsense=1,
+    )
+
+    assert result.success is True
+    assert set(captured) == {"query", "kb_name", "event_sink", "top_k"}
+    assert captured["top_k"] == 20
+
+
+@pytest.mark.asyncio
+async def test_top_k_under_the_cap_passes_through(monkeypatch) -> None:
+    captured = await _capture_retrieval(monkeypatch)
+    tool = RAGTool()
+
+    await tool._retrieve(query="scheduling", kb_name="zephyr", top_k=3)
+
+    assert captured["top_k"] == 3
+
+
+@pytest.mark.asyncio
+async def test_invalid_top_k_is_dropped(monkeypatch) -> None:
+    captured = await _capture_retrieval(monkeypatch)
+    tool = RAGTool()
+
+    await tool._retrieve(query="scheduling", kb_name="zephyr", top_k="many")
+
+    assert "top_k" not in captured
