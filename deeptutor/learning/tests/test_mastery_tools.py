@@ -279,6 +279,44 @@ async def test_status_missing_path_with_learner_message_id_never_crashes(path_id
 
 
 @pytest.mark.asyncio
+async def test_assess_grades_saved_pending_answer_not_current_message(path_id):
+    # LEAR-133: after a non-final attempt the explanation waits as the
+    # saved pending answer. A later continuation message must not be
+    # graded in its place.
+    from deeptutor.learning.semantic_assessment import Verdict
+
+    kp_id = await _build_two_concepts(path_id)
+    saved = "Photosynthesis converts light energy into chemical energy."
+    LearningStore().mutate(
+        path_id,
+        lambda tx: tx.record_pending_explanation(
+            kp_id, saved, base="", session_id="sess-1", turn_id="turn-0"
+        ),
+    )
+    seen: dict = {}
+
+    async def judge(_config, items):
+        seen["answer"] = items[0]["answer"]
+        return {
+            items[0]["question_id"]: Verdict(
+                result="correct", confidence=0.99, feedback="Checked."
+            )
+        }
+
+    result = await MasteryAssessTool().execute(
+        _mastery_path_id=path_id,
+        _session_id="sess-1",
+        _turn_id="turn-1",
+        _learner_message="thanks, continue please",
+        knowledge_point_id=kp_id,
+        _assessment_judge=judge,
+    )
+
+    assert seen["answer"] == saved
+    assert json.loads(result.content)["result"] == "correct"
+
+
+@pytest.mark.asyncio
 async def test_status_points_at_first_objective(path_id):
     await _build_basic(path_id)
     payload = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)

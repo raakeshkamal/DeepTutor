@@ -105,7 +105,9 @@ class MasteryTools(AbstractToolset[None]):
         if name in {"mastery_grade", "mastery_assess"}:
             if self.assessment_attempted or self.context.metadata.get("mastery_card_grade"):
                 return "No new grade was saved. This turn already has an assessment outcome."
-            self.assessment_attempted = True
+            # The attempted flag is set only after dispatch saves an
+            # assessment outcome (LEAR-133). Setting it here consumed the
+            # turn's only attempt on refusals that ask for a retry.
 
         async def judge(_config, items):
             return await judge_saved_answers(
@@ -156,6 +158,13 @@ class MasteryTools(AbstractToolset[None]):
         )
         self.sources.extend(outcome.sources)
         result = str(outcome.tool_messages[0]["content"])
+        if name in {"mastery_grade", "mastery_assess"}:
+            # A refusal returns without tool metadata, so the model keeps
+            # its retry this turn; a saved receipt carries the tool's
+            # meta key and consumes the attempt (LEAR-133).
+            meta = outcome.tool_metadata_by_id.get(ctx.tool_call_id) or {}
+            if name in meta:
+                self.assessment_attempted = True
         if outcome.pause:
             reply = await self._await_reply(outcome)
             if reply is not None:

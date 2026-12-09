@@ -2491,13 +2491,32 @@ class MasteryAssessTool(BaseTool):
         from deeptutor.learning.service import MasteryInteractionError
 
         session_id = _resolve_session_id(kwargs)
-        recent_answer = _prior_objective_explanations(
-            progress,
-            kp_id,
-            learner_answer,
-            session_id=session_id,
-            question=question,
-        )
+        # Grade the saved answer when one is pending (LEAR-133). After a
+        # non-final attempt the explanation waits in the store, and the
+        # current message may be a clarification exchange (or a plain
+        # continuation) rather than a new attempt. Grading the current
+        # message then marks that exchange text as the answer. The
+        # service skips its pending-prefix join when the answer already
+        # starts with the saved text, so no duplication follows.
+        saved_answer = ""
+        if session_id:
+            _, saved_answer = service.store.mutate(
+                path_id,
+                lambda tx: tx.pending_explanation(
+                    kp_id, session_id=session_id, turn_id=_resolve_turn_id(kwargs)
+                ),
+            )
+        if saved_answer:
+            learner_answer = saved_answer
+            recent_answer = ""
+        else:
+            recent_answer = _prior_objective_explanations(
+                progress,
+                kp_id,
+                learner_answer,
+                session_id=session_id,
+                question=question,
+            )
         # Source material is collected as context, never required for a grade.
         grounded = not _assessment_packet_blocked(service.store, progress, kp_id)
         try:

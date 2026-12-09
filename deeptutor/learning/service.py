@@ -2736,7 +2736,11 @@ class LearningService:
                 book_id,
                 lambda tx: tx.pending_explanation(kp_id, session_id=session_id, turn_id=turn_id),
             )
-        if pending and len(pending) + len(answer) + 2 <= limit:
+        if (
+            pending
+            and not answer.startswith(pending)
+            and len(pending) + len(answer) + 2 <= limit
+        ):
             answer = f"{pending}\n\n{answer}"
         else:
             pending = ""
