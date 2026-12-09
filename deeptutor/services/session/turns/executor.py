@@ -610,11 +610,10 @@ class TurnExecutor:
                     render_manifest,
                 )
 
-                resolved_notebook_records = (
-                    get_notebook_manager().get_records_by_references(notebook_references)
-                    if notebook_references
-                    else []
-                )
+                # Mastery-only (LEAR-129): notebook record resolution was
+                # removed with the notebook surface. The inventory builder
+                # still accepts fresh records; books and attachments carry
+                # every source a mastery turn can cite.
                 # Current turn ordinal = (#user messages on this branch's
                 # ancestor chain) + 1. ``_count_branch_user_turns`` walks
                 # the same lineage the inventory builder uses, so we agree
@@ -628,7 +627,7 @@ class TurnExecutor:
                     leaf_message_id=branch_parent_id,
                     current_turn_ordinal=current_turn_ordinal,
                     fresh_attachment_records=attachment_records,
-                    fresh_notebook_records=resolved_notebook_records,
+                    fresh_notebook_records=[],
                     fresh_book_context_text=book_context,
                     fresh_book_references=book_references,
                     fresh_history_session_ids=history_references,

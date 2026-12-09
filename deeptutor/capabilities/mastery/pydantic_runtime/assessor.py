@@ -230,6 +230,14 @@ async def judge_saved_answers(
                 "A submitted choice answer must be graded 'correct', 'partial' or "
                 "'incorrect'. Returning 'ungraded' here is rejected by the engine."
             )
+            # The correction run gets the same identity guard as the first
+            # run (LEAR-129): a batch keyed by the wrong question ids used
+            # to raise an uncaught KeyError below instead of refusing.
+            if set(verdicts) != set(ids):
+                logger.warning(
+                    "Correction verdicts for the wrong questions: %s", sorted(verdicts)
+                )
+                raise AssessmentUnavailable(_NOT_GRADED)
             still = [
                 item["question_id"]
                 for item in items

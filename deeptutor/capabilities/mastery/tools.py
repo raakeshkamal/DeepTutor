@@ -1098,7 +1098,7 @@ class MasteryStatusTool(BaseTool):
             _resolve_session_id(kwargs),
             leaf_message_id=kwargs.get("_learner_message_id"),
         )
-        if kwargs.get("_learner_message_id") is not None:
+        if kwargs.get("_learner_message_id") is not None and progress is not None:
             # The compatibility field holds only the newest card. Report the
             # card this branch actually owns so ``next`` and the interaction
             # payload never disagree.

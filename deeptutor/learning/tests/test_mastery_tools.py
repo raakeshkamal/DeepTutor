@@ -265,6 +265,20 @@ async def test_status_empty_path_asks_for_build(path_id):
 
 
 @pytest.mark.asyncio
+async def test_status_missing_path_with_learner_message_id_never_crashes(path_id):
+    # LEAR-129: _load_path returns None for a missing path. The branch that
+    # refreshes pending_question from the active interaction used to call
+    # model_copy on None before the None check below it.
+    result = await MasteryStatusTool().execute(
+        _mastery_path_id="missing_path_for_learner_message",
+        _learner_message_id="msg-1",
+        full_map=True,
+    )
+    payload = json.loads(result.content)
+    assert payload["status"] == "empty"
+
+
+@pytest.mark.asyncio
 async def test_status_points_at_first_objective(path_id):
     await _build_basic(path_id)
     payload = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
