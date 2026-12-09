@@ -8,6 +8,7 @@
     "contracts:generate": "node ./scripts/generate-contracts.mjs",
     "contracts:check": "node ./scripts/generate-contracts.mjs --check",
     "build": "node ./scripts/build.mjs",
+    "lockfile:check": "node ./scripts/check-lockfile-registry.mjs",
     "start": "next start",
     "test:unit": "vitest run",
     "test:node": "node ./scripts/run-node-tests.mjs",
