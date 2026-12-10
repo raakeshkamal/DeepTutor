@@ -144,6 +144,48 @@ async def _record_teaching(context, stream, mastery, tools, brief) -> None:
         logger.warning("Teaching record refused: %s", str(outcome.content)[:200])
 
 
+def _stable_instructions(context: UnifiedContext, summary: str) -> list[str]:
+    """System-prompt head, ordered most-stable first (LEAR-112).
+
+    Instructions, the knowledge-base list, the source manifest, and the
+    conversation summary lead so repeated turns share one long cacheable
+    prefix. Per-turn material (the status brief and the card seed) is
+    excluded here; it rides the newest user message instead. The short
+    conditional mode and card-grade lines keep the tail.
+    """
+    parts = [
+        _INSTRUCTIONS,
+        "Knowledge bases attached to this lesson: "
+        + (", ".join(context.knowledge_bases) or "none"),
+        context.source_manifest,
+        f"[Conversation summary]\n{summary}" if summary else "",
+        context.sidebar_context,
+    ]
+    if context.metadata.get("mastery_session_mode") == "outline":
+        parts.append("This is an outline conversation. Do not teach or grade a lesson here.")
+    if context.metadata.get("mastery_card_grade"):
+        parts.append(
+            "The current job is feedback on the engine's receipt. Do not grade it again, "
+            "start a new lesson, or pose another card in this turn."
+        )
+    return parts
+
+
+def _with_volatile_blocks(prompt: str | list[Any], brief_content: str, seed: str):
+    """Append per-turn blocks to the newest user message (LEAR-112).
+
+    The status brief changes every turn; keeping it out of the system
+    prompt is what lets the stable head stay byte-identical across turns.
+    """
+    blocks = [block for block in (brief_content, seed) if block]
+    if not blocks:
+        return prompt
+    suffix = "\n\n".join(blocks)
+    if isinstance(prompt, list):
+        return [*prompt, suffix]
+    return f"{prompt}\n\n{suffix}" if prompt else suffix
+
+
 def _user_prompt(context: UnifiedContext) -> str | list[Any]:
     parts: list[Any] = [context.user_message]
     for attachment in context.attachments:
@@ -179,22 +221,12 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
     mastery = MasteryLoopCapability()
     brief = await mastery.pre_loop(context, stream)
     summary = _summary(context)
-    instructions = [
-        _INSTRUCTIONS,
-        "Knowledge bases attached to this lesson: " + (", ".join(context.knowledge_bases) or "none"),
-        context.source_manifest,
-        context.sidebar_context,
+    instructions = _stable_instructions(context, summary)
+    user_prompt = _with_volatile_blocks(
+        _user_prompt(context),
         brief.content if brief is not None else "",
         mastery.pre_loop_seed(context),
-        f"[Conversation summary]\n{summary}" if summary else "",
-    ]
-    if context.metadata.get("mastery_session_mode") == "outline":
-        instructions.append("This is an outline conversation. Do not teach or grade a lesson here.")
-    if context.metadata.get("mastery_card_grade"):
-        instructions.append(
-            "The current job is feedback on the engine's receipt. Do not grade it again, "
-            "start a new lesson, or pose another card in this turn."
-        )
+    )
     context.extension("published_assistant_content")["snapshot"] = lambda: (
         stream.public_content_snapshot(source=SOURCE, stage=STAGE)
     )
@@ -213,7 +245,7 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
             instructions="\n\n".join(part for part in instructions if part),
         )
         async with agent.run_stream_events(
-            _user_prompt(context),
+            user_prompt,
             message_history=_history(context),
             toolsets=[tools],
             output_type=[str, ToolOutput(_ToolFinish, name=FINISH_TOOL)],
