@@ -164,7 +164,11 @@ def _hosted_scores(
     spec = _rerank_spec()
     if spec is None:
         return None
-    api_key = os.environ.get(spec.api_key_env, "").strip()
+    # Resolved through the contract, never a primed process environment
+    # (LEAR-105): file-sourced credentials stay file-sourced.
+    from deeptutor.inference_contract import secret_value
+
+    api_key = secret_value(spec.api_key_env)
     if not api_key:
         logger.warning(
             "Reranker %r is configured, but %s is empty; ranking unchanged.",

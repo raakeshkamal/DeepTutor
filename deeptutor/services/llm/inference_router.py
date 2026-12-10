@@ -56,28 +56,18 @@ _app: "_AsgiApp | None" = None
 _client: Any = None
 
 
-def _harden_process() -> None:
-    """Keep the library quiet and keep credentials out of logs and tracebacks."""
-    os.environ.setdefault("LITELLM_LOG", "ERROR")
-    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-    # An inherited DATABASE_URL would make LiteLLM open a remote store.
-    os.environ.pop("DATABASE_URL", None)
-    import litellm
-
-    litellm.turn_off_message_logging = True
-    litellm.redact_messages_in_exceptions = True
-    litellm.suppress_debug_info = True
-    litellm.drop_params = False
-    litellm.cache = None
-
-
 def build_router(contract: InferenceContract) -> Any:
     """Build the router exactly as the contract declares it.
 
     Unknown settings keys are rejected rather than ignored, so a typo in the
     YAML stops the process instead of silently changing routing behavior.
     """
-    _harden_process()
+    # Startup mutates no process environment and no litellm globals
+    # (LEAR-105). The old hardening moved to the client and the calls:
+    # response caching off at Router construction, drop_params=False per
+    # call. Message logging needs no global switch in library mode (no
+    # callbacks are registered), DATABASE_URL only reaches LiteLLM's
+    # proxy server paths, and no surface here emits exception text.
     from litellm import Router
 
     from litellm.router_api import router_init_args
@@ -105,6 +95,7 @@ def build_router(contract: InferenceContract) -> Any:
         from deeptutor.inference_contract import ContractError
 
         raise ContractError("router.deployments is empty; declare at least one deployment.")
+    settings.setdefault("cache_responses", False)
     return Router(model_list=model_list, **settings)
 
 
@@ -285,6 +276,7 @@ class _AsgiApp:
         model = str(payload.get("model") or "")
         stream = bool(payload.get("stream"))
         kwargs = {key: value for key, value in payload.items() if key != "_session"}
+        kwargs.setdefault("drop_params", False)
         headers = _session_headers(model, headers)
         if headers:
             merged = dict(kwargs.get("extra_headers") or {})
@@ -335,6 +327,7 @@ class _AsgiApp:
 
     async def _embed(self, scope: dict, receive: Callable, send: Callable) -> None:
         payload = await self._body(receive)
+        payload.setdefault("drop_params", False)
         response = await self.router.aembedding(**payload)
         await self._json(send, 200, self._dump(response))
 

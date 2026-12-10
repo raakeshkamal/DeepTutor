@@ -354,21 +354,29 @@ class ContractInferencePort:
         return max(lower, key=lambda level: _EFFORT_ORDER.index(level))
 
 
-def _expand(value: Any, path: str = "") -> Any:
-    """Expand ${NAME} recursively. A missing variable is a loud failure."""
+def _expand(value: Any, secrets: Mapping[str, str] | None = None, path: str = "") -> Any:
+    """Expand ${NAME} recursively. A missing variable is a loud failure.
+
+    Lookup order is the process environment first, then the resolved
+    secret values from resolve_secrets. Nothing is copied into
+    os.environ (LEAR-105); expansion is where file-sourced credentials
+    enter deployment params, as literal values.
+    """
     if isinstance(value, str):
         def replace(match: re.Match[str]) -> str:
             name = match.group(1)
-            if name not in os.environ:
-                raise ContractError(
-                    f"inference.yaml needs environment variable {name!r} at {path or 'root'}."
-                )
-            return os.environ[name]
+            if name in os.environ:
+                return os.environ[name]
+            if secrets and name in secrets:
+                return secrets[name]
+            raise ContractError(
+                f"inference.yaml needs environment variable {name!r} at {path or 'root'}."
+            )
         return _ENV_REF.sub(replace, value)
     if isinstance(value, dict):
-        return {key: _expand(item, f"{path}.{key}" if path else str(key)) for key, item in value.items()}
+        return {key: _expand(item, secrets, f"{path}.{key}" if path else str(key)) for key, item in value.items()}
     if isinstance(value, list):
-        return [_expand(item, f"{path}[{index}]") for index, item in enumerate(value)]
+        return [_expand(item, secrets, f"{path}[{index}]") for index, item in enumerate(value)]
     return value
 
 
@@ -409,34 +417,62 @@ def _walk(document: Any, path: str) -> str:
     return str(node).strip() if isinstance(node, (str, int, float)) else ""
 
 
-def resolve_secrets(raw: Mapping[str, Any]) -> None:
-    """Copy each declared credential into the environment, in priority order.
+def _resolve_secret_sources(sources: Any) -> str:
+    """First non-empty value across one secret's declared sources."""
+    for source in sources or ():
+        if not isinstance(source, dict):
+            continue
+        value = ""
+        if source.get("env"):
+            value = os.environ.get(str(source["env"]), "").strip()
+        elif source.get("file") and source.get("path"):
+            try:
+                text = _runtime_file(str(source["file"])).read_text(encoding="utf-8")
+                value = _walk(json.loads(text), str(source["path"]))
+            except (OSError, ValueError):
+                value = ""
+        if value:
+            return value
+    return ""
 
-    Runs before ``${NAME}`` expansion, so a deployment can reference a
-    credential this function just primed. A credential with no available
-    source stays unset, and expansion then fails with the variable's name.
+
+def resolve_secrets(raw: Mapping[str, Any]) -> dict[str, str]:
+    """Resolve each declared credential to its value, in priority order.
+
+    Runs before ``${NAME}`` expansion, which substitutes from the
+    returned mapping. Nothing is copied into os.environ (LEAR-105):
+    a credential with no available source stays unresolved, and
+    expansion then fails with the variable's name. Other readers ask
+    secret_value() by name instead of reading a primed environment.
     """
+    resolved: dict[str, str] = {}
     for entry in raw.get("secrets") or ():
         if not isinstance(entry, dict):
             continue
         target = str(entry.get("env") or "").strip()
         if not target:
             continue
-        for source in entry.get("sources") or ():
-            if not isinstance(source, dict):
-                continue
-            value = ""
-            if source.get("env"):
-                value = os.environ.get(str(source["env"]), "").strip()
-            elif source.get("file") and source.get("path"):
-                try:
-                    text = _runtime_file(str(source["file"])).read_text(encoding="utf-8")
-                    value = _walk(json.loads(text), str(source["path"]))
-                except (OSError, ValueError):
-                    value = ""
-            if value:
-                os.environ[target] = value
-                break
+        value = _resolve_secret_sources(entry.get("sources") or ())
+        if value:
+            resolved[target] = value
+    return resolved
+
+
+def secret_value(name: str) -> str:
+    """One declared credential by name, resolved on demand (LEAR-105)."""
+    direct = os.environ.get(name, "").strip()
+    if direct:
+        return direct
+    try:
+        contract = get_inference_port().contract
+    except Exception:
+        return ""
+    for spec in contract.secrets:
+        if spec.env == name:
+            return _resolve_secret_sources(
+                [source.model_dump() for source in spec.sources]
+            )
+    return ""
 
 
 def contract_candidates() -> list[Path]:
@@ -463,9 +499,9 @@ def _load_path(path: str, stamp: tuple[int, int]) -> InferenceContract:
         raise ContractError(f"Cannot read inference contract {file}: {exc}") from exc
     if not isinstance(raw, dict):
         raise ContractError(f"Inference contract {file} must be a YAML mapping.")
-    resolve_secrets(raw)
+    secrets = resolve_secrets(raw)
     try:
-        return InferenceContract.model_validate(_expand(raw))
+        return InferenceContract.model_validate(_expand(raw, secrets))
     except ValueError as exc:
         raise ContractError(f"Invalid inference contract {file}: {exc}") from exc
 
