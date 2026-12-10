@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import time
 from typing import TYPE_CHECKING, Any, Literal
@@ -624,6 +625,69 @@ class LearningService:
         )
         self.save(progress)
         return is_correct
+
+    def grade_review_card(
+        self,
+        book_id: str,
+        *,
+        card_id: str,
+        session_id: str,
+        verdict: dict[str, Any],
+        learner_answer: str,
+    ) -> bool:
+        """Commit one popped review-card grade through the aggregate (LEAR-131).
+
+        One store transaction: the grade folds through the same
+        ``_apply_grade`` pipeline as quiz grades (attempt, evidence,
+        mastery recompute, repetition advance, review queue rebuild),
+        and the card row closes in that same transaction. Scheduling
+        never runs on a discarded copy, so wrong card answers move
+        mastery and record a lapse. Returns False when the card is not
+        pinned to this session and path.
+        """
+        from deeptutor.learning.policy import find_knowledge_point
+        from deeptutor.learning.review_strategy import scheduler_for_progress
+
+        def commit(tx):
+            row = tx._conn.execute(
+                """SELECT c.* FROM popped_card p
+                   JOIN review_cards c USING (card_id)
+                   WHERE p.session_id = ? AND p.card_id = ?
+                     AND c.path_id = ? AND c.state = 'popped'""",
+                (session_id, card_id, book_id),
+            ).fetchone()
+            if row is None:
+                return False
+            kp_id = row["knowledge_point_id"]
+            _, module_id, _ = find_knowledge_point(tx.progress, kp_id)
+            self._apply_grade(
+                tx.progress,
+                question_id=card_id,
+                knowledge_point_id=kp_id,
+                module_id=module_id or "",
+                user_answer=learner_answer,
+                expected_answer=row["expected_answer"] or "",
+                question_type="open",
+                scheduler=scheduler_for_progress(tx.progress),
+                session_id=session_id,
+                verdict=verdict,
+            )
+            state = tx.progress.repetition_states.get(kp_id)
+            due_at = state.next_review_at if state is not None else time.time()
+            receipt = {**verdict, "learner_answer": learner_answer}
+            tx._conn.execute(
+                """UPDATE review_cards SET state = 'closed', graded_at = ?,
+                     verdict_json = ?, due_at = ? WHERE card_id = ?""",
+                (time.time(), json.dumps(receipt, ensure_ascii=False), due_at, card_id),
+            )
+            tx._conn.execute(
+                "DELETE FROM popped_card WHERE session_id = ?", (session_id,)
+            )
+            tx.touch()
+            return True
+
+        _, committed = self._store.mutate(book_id, commit)
+        return committed
 
     def _apply_grade(
         self,

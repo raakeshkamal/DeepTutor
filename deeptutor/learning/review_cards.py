@@ -430,59 +430,24 @@ class ReviewCardStore:
             ).fetchone()
         return self._public_card(row) if row is not None else None
 
-    @staticmethod
-    def _next_due_at(conn: sqlite3.Connection, path_id: str, kp_id: str, receipt: dict, now: float) -> float:
-        """Use the existing forgetting calculation to choose the next date."""
-        from deeptutor.learning.models import LearningEvidence
-        from deeptutor.learning.review_strategy import scheduler_for_progress
-
-        row = conn.execute("SELECT state_json FROM mastery_paths WHERE path_id = ?", (path_id,)).fetchone()
-        if row is None:
-            return now + 86400
-        progress = LearningProgress.model_validate_json(row["state_json"])
-        task = next((item for item in reviewable_tasks(progress) if item.knowledge_point_id == kp_id), None)
-        if task is None:
-            return now + 86400
-        result = receipt.get("result")
-        evidence = LearningEvidence(
-            knowledge_point_id=kp_id,
-            assessment_type="review",
-            result=result if result in {"correct", "incorrect", "partial"} else "incorrect",
-            quality={"correct": 1.0, "partial": 0.5}.get(result or "", 0.0),
-            timestamp=now,
-            learner_answer=str(receipt.get("learner_answer") or ""),
-            feedback=str(receipt.get("feedback") or ""),
-            reference_answer=str(receipt.get("reference_answer") or ""),
-        )
-        state = scheduler_for_progress(progress).schedule_review(
-            task.state, task.knowledge_type, evidence
-        )
-        return float(state.next_review_at)
-
     def commit_grade(
         self, session_id: str, path_id: str, card_id: str, receipt: dict[str, Any], learner_answer: str
     ) -> bool:
-        """Engine-owned grade commit. The agent never writes this row."""
-        now = time.time()
-        with self._write() as conn:
-            row = conn.execute(
-                """SELECT c.knowledge_point_id FROM popped_card p
-                   JOIN review_cards c USING (card_id)
-                   WHERE p.session_id = ? AND p.card_id = ?
-                     AND c.path_id = ? AND c.state = 'popped'""",
-                (session_id, card_id, path_id),
-            ).fetchone()
-            if row is None:
-                return False
-            due_at = self._next_due_at(conn, path_id, row["knowledge_point_id"], receipt, now)
-            receipt = {**receipt, "learner_answer": learner_answer}
-            conn.execute(
-                """UPDATE review_cards SET state = 'closed', graded_at = ?,
-                   verdict_json = ?, due_at = ? WHERE card_id = ?""",
-                (now, json.dumps(receipt, ensure_ascii=False), due_at, card_id),
-            )
-            conn.execute("DELETE FROM popped_card WHERE session_id = ?", (session_id,))
-        return True
+        """Engine-owned grade commit, routed through LearningService (LEAR-131).
+
+        The grade folds through the same transaction as quiz grades
+        (attempt, evidence, mastery, repetition advance), so scheduling
+        state persists instead of being computed on a discarded copy.
+        """
+        from deeptutor.learning.service import LearningService
+
+        return LearningService(self.learning).grade_review_card(
+            path_id,
+            card_id=card_id,
+            session_id=session_id,
+            verdict=receipt,
+            learner_answer=learner_answer,
+        )
 
     def available(
         self, path_id: str, *, session_id: str | None = None, release_popped: bool = False
