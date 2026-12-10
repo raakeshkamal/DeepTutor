@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import base64
 import json
 from typing import Any
 
 from jsonschema import Draft202012Validator
 from pydantic_ai import CancellationToken, RunContext
+from pydantic_ai.messages import BinaryContent
 from pydantic_ai.tools import ToolDefinition, ToolReturn
 from pydantic_ai.toolsets import AbstractToolset, ToolsetTool
 from pydantic_core import SchemaValidator, core_schema
@@ -31,6 +33,36 @@ SOURCE = "chat"
 STAGE = "responding"
 FINISH_TOOL = "finish_mastery_turn"
 _ARGS = SchemaValidator(core_schema.dict_schema(keys_schema=core_schema.str_schema()))
+
+
+def _binary_parts(outcome: DispatchOutcome) -> list[BinaryContent]:
+    """Private image parts from a dispatch outcome as BinaryContent.
+
+    The dispatcher carries retrieved source pixels as base64 image_url
+    parts on the private model message. Returning them inside a
+    ToolReturn is what puts the pixels in front of the model
+    (LEAR-111); the plain text result alone dropped them.
+    """
+    parts: list[BinaryContent] = []
+    for message in getattr(outcome, "model_messages", None) or []:
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            if not isinstance(part, dict) or part.get("type") != "image_url":
+                continue
+            url = str((part.get("image_url") or {}).get("url") or "")
+            if not url.startswith("data:") or ";base64," not in url:
+                continue
+            header, payload = url.split(",", 1)
+            media_type = header[len("data:"):].split(";")[0] or "image/png"
+            try:
+                parts.append(
+                    BinaryContent(data=base64.b64decode(payload), media_type=media_type)
+                )
+            except ValueError:
+                continue
+    return parts
 
 
 class MasteryTools(AbstractToolset[None]):
@@ -168,7 +200,8 @@ class MasteryTools(AbstractToolset[None]):
         if outcome.pause:
             reply = await self._await_reply(outcome)
             if reply is not None:
-                return reply
+                binary = _binary_parts(outcome)
+                return ToolReturn([reply, *binary]) if binary else reply
             await self._finish(ctx)
         else:
             final = self.mastery.final_text_override(self.context, "")
@@ -176,8 +209,11 @@ class MasteryTools(AbstractToolset[None]):
                 await self._finish(ctx, final or "")
 
         # Public events were already projected by the dispatcher; never stream
-        # the raw PydanticAI tool return.
-        return result
+        # the raw PydanticAI tool return. Retrieved source pixels ride the
+        # ToolReturn as BinaryContent so the model actually sees them
+        # (LEAR-111).
+        binary = _binary_parts(outcome)
+        return ToolReturn([result, *binary]) if binary else result
 
     async def _finish(self, ctx: RunContext[None], response: str = "") -> None:
         self.finished = True

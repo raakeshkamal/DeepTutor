@@ -607,6 +607,7 @@ def _rag_visual_model_message(kb_name: str, sources: list[dict[str, Any]]) -> di
     store = VisualAssetStore(resolve_kb_dir(resource.base_dir, resource.name))
     parts: list[dict[str, Any]] = []
     seen: set[str] = set()
+    missing = 0
     for source in sources:
         asset_id = str(source.get("visual_asset_id") or "")
         if asset_id in seen:
@@ -614,9 +615,11 @@ def _rag_visual_model_message(kb_name: str, sources: list[dict[str, Any]]) -> di
         seen.add(asset_id)
         loaded = store.read(asset_id)
         if loaded is None:
+            missing += 1
             continue
         record, data = loaded
         if source_state(store.kb_dir, record) in {"changed", "missing"}:
+            missing += 1
             continue
         parts.append(
             {
@@ -637,6 +640,20 @@ def _rag_visual_model_message(kb_name: str, sources: list[dict[str, Any]]) -> di
         )
         if len(parts) // 2 >= MAX_MODEL_IMAGES:
             break
+    if missing:
+        # State it plainly (LEAR-111): a silently shorter image set reads
+        # as complete evidence. The cap above is deliberate and not
+        # counted here; only unreadable or stale assets are missing.
+        parts.append(
+            {
+                "type": "text",
+                "text": (
+                    f"{missing} retrieved source image(s) were unavailable for "
+                    "pixel inspection (missing or changed since indexing). "
+                    "Do not claim to have seen them."
+                ),
+            }
+        )
     return {"role": "user", "content": parts} if parts else None
 
 
