@@ -317,6 +317,33 @@ async def test_assess_grades_saved_pending_answer_not_current_message(path_id):
 
 
 @pytest.mark.asyncio
+async def test_assess_timeout_says_saved_and_retry_not_raw_error(path_id):
+    # LEAR-135: an assessor timeout must surface the saved-plus-retry line,
+    # never raw internal text the tutor could paraphrase into feedback.
+    from deeptutor.learning.semantic_assessment import AssessmentUnavailable
+
+    kp_id = await _build_two_concepts(path_id)
+
+    async def unavailable(_config, _items):
+        raise AssessmentUnavailable("Not graded. No grade was saved.")
+
+    result = await MasteryAssessTool().execute(
+        _mastery_path_id=path_id,
+        _session_id="sess-9",
+        _turn_id="turn-9",
+        _learner_message="XOR is exclusive or.",
+        knowledge_point_id=kp_id,
+        _assessment_judge=unavailable,
+    )
+
+    assert result.success is False
+    assert result.content == (
+        "Your answer is saved, but grading failed this time. "
+        "Please retry in a moment."
+    )
+
+
+@pytest.mark.asyncio
 async def test_status_points_at_first_objective(path_id):
     await _build_basic(path_id)
     payload = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)

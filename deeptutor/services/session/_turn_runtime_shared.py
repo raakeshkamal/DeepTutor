@@ -59,6 +59,53 @@ def _coerce_bool(value: Any, default: bool) -> bool:
     return default
 
 
+# One learner-safe message per failure code (LEAR-135). Raw exception text
+# never reaches the learner: it can quote a locked database, file paths,
+# or internal ids. Codes outside this table fall back to the generic
+# internal-error line unless their raw text passes the safety check.
+LEARNER_FAILURE_MESSAGES: dict[str, str] = {
+    "server_shutdown": "The server stopped while your turn was running. Please retry.",
+    "storage_locked": (
+        "Your answer is saved. The server was busy; please retry in a moment."
+    ),
+    "internal_error": "Something went wrong while running your turn. Please retry.",
+}
+
+_UNSAFE_ERROR_MARKERS = (
+    "locked",
+    "sqlite",
+    "operationalerror",
+    "traceback",
+    "database",
+    "/users/",
+    "/home/",
+    "unified_",
+)
+_UNSAFE_ERROR_ID_RE = re.compile(r"[0-9a-f]{24,}")
+
+
+def is_storage_locked_error(exc: BaseException) -> bool:
+    """True when an exception is a SQLite busy/locked write failure."""
+    text = str(exc).lower()
+    return (
+        "database is locked" in text
+        or "database table is locked" in text
+        or (type(exc).__name__ == "OperationalError" and "locked" in text)
+    )
+
+
+def learner_failure_message(failure_code: str, raw_error: str = "") -> str:
+    """The one learner-safe message for a failure code (LEAR-135)."""
+    if failure_code in LEARNER_FAILURE_MESSAGES:
+        return LEARNER_FAILURE_MESSAGES[failure_code]
+    lowered = raw_error.lower()
+    if "locked" in lowered:
+        return LEARNER_FAILURE_MESSAGES["storage_locked"]
+    if raw_error and not any(marker in lowered for marker in _UNSAFE_ERROR_MARKERS) and not _UNSAFE_ERROR_ID_RE.search(raw_error):
+        return raw_error
+    return LEARNER_FAILURE_MESSAGES["internal_error"]
+
+
 def _resolve_turn_outcome(
     assistant_events: Sequence[dict[str, Any]],
     done_event: StreamEvent | None,
@@ -81,6 +128,12 @@ def _resolve_turn_outcome(
             status = "failed"
         error = str(event.get("content") or "")
         break
+
+    # Published terminal text can still carry a raw internal error from a
+    # capability path; never persist it as the learner-visible turn error
+    # when it names locks, paths, or internal ids (LEAR-135).
+    if error:
+        error = learner_failure_message("", error)
 
     return status, error
 

@@ -306,6 +306,14 @@ class MasteryInteractionError(RuntimeError):
     """Base error for invalid durable question lifecycle transitions."""
 
 
+# Learner-safe assessor failure text (LEAR-135): the answer stays saved in
+# the pending explanation, so the tutor relays saved-plus-retry instead of
+# inventing feedback from a raw timeout.
+GRADING_UNAVAILABLE_MESSAGE = (
+    "Your answer is saved, but grading failed this time. Please retry in a moment."
+)
+
+
 class NoPendingInteractionError(MasteryInteractionError):
     """Raised when grading or resuming without an outstanding question."""
 
@@ -2786,7 +2794,7 @@ class LearningService:
                         kp_id, answer, base=pending, session_id=session_id, turn_id=turn_id
                     ),
                 )
-            raise MasteryInteractionError(str(exc)) from exc
+            raise MasteryInteractionError(GRADING_UNAVAILABLE_MESSAGE) from exc
         receipt = decisions[kp_id].receipt()
         if not receipt["final"]:
             if session_id:
@@ -2905,7 +2913,7 @@ class LearningService:
                 decisions = await judge(config, items)
                 verdicts.update({key: value.receipt() for key, value in decisions.items()})
         except (semantic.AssessmentUnavailable, LessonUnavailable) as exc:
-            raise MasteryInteractionError(str(exc)) from exc
+            raise MasteryInteractionError(GRADING_UNAVAILABLE_MESSAGE) from exc
         return self.grade_interaction(
             book_id,
             _assessment={

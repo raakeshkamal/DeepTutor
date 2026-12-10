@@ -38,6 +38,8 @@ from .._turn_runtime_shared import (
     _resolve_side_chat_context,
     _resolve_turn_failure_metadata,
     _resolve_turn_outcome,
+    is_storage_locked_error,
+    learner_failure_message,
     _should_capture_assistant_content,
     _stamp_content_offset,
     _topic_material_manifest,
@@ -1416,7 +1418,12 @@ class TurnExecutor:
             retryable_attr = getattr(exc, "retryable", None)
             retryable = retryable_attr if isinstance(retryable_attr, bool) else False
             resolved_failure_code = failure_code or "internal_error"
+            if not failure_code and is_storage_locked_error(exc):
+                resolved_failure_code = "storage_locked"
             resolved_retryable = retryable if failure_code else True
+            # The learner never sees raw exception text (LEAR-135): one
+            # mapped message per failure code, persisted and published.
+            learner_text = learner_failure_message(resolved_failure_code, str(exc))
             if stream_done_sent:
                 logger.error(
                     "Post-stream persistence for turn %s failed: %s",
@@ -1433,7 +1440,7 @@ class TurnExecutor:
                     await self._transition_execution(
                         execution,
                         "failed",
-                        str(exc),
+                        learner_text,
                         failure_code=resolved_failure_code,
                         retryable=resolved_retryable,
                     )
@@ -1444,7 +1451,7 @@ class TurnExecutor:
                     StreamEvent(
                         type=StreamEventType.ERROR,
                         source=capability_name,
-                        content=str(exc),
+                        content=learner_text,
                         metadata={
                             "turn_terminal": True,
                             "status": "failed",
@@ -1470,7 +1477,7 @@ class TurnExecutor:
                 await self._transition_execution(
                     execution,
                     "failed",
-                    str(exc),
+                    learner_text,
                     failure_code=resolved_failure_code,
                     retryable=resolved_retryable,
                 )
