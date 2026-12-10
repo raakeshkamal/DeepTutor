@@ -80,22 +80,57 @@ def _summary(context: UnifiedContext) -> str:
 
 
 def _history(context: UnifiedContext) -> list[ModelMessage]:
-    """Keep the sliding window short. The stored summary carries older turns."""
+    """Append-only model history: every stored exchange converts.
+
+    The full conversation history rides along so the prompt prefix stays
+    byte-stable turn to turn (provider cache hits). `_trim_history` is
+    the only trim point; the conversation summary in the instructions
+    still carries whatever the trim drops.
+    """
     messages: list[ModelMessage] = []
-    recent = [
+    rows = [
         row
         for row in context.conversation_history
         if row.get("role") in {"user", "assistant"}
         and isinstance(row.get("content"), str)
         and row["content"]
-    ][-2:]
-    for row in recent:
+    ]
+    for row in rows:
         content = row["content"]
         if row["role"] == "user":
             messages.append(ModelRequest(parts=[UserPromptPart(content)]))
         else:
             messages.append(ModelResponse(parts=[TextPart(content)]))
     return messages
+
+
+_MAX_HISTORY_EXCHANGES = 21
+
+
+def _trim_history(
+    messages: list[ModelMessage], max_exchanges: int = _MAX_HISTORY_EXCHANGES
+) -> list[ModelMessage]:
+    """History processor: keep the newest exchanges, drop oldest whole pairs.
+
+    The installed pydantic-ai (2.77) exposes no history_processors hook on
+    Agent or its run methods, so the tutor applies this processor at its
+    single call site. Trimming removes only from the front, keeping the
+    surviving prefix append-only and cache-stable. The cap matches the
+    context builder's verbatim window (RAW_RECENT_TURNS).
+    """
+    if max_exchanges <= 0 or not messages:
+        return messages
+    groups: list[list[ModelMessage]] = []
+    for message in messages:
+        if isinstance(message, ModelResponse):
+            if not groups:
+                groups.append([])
+            groups[-1].append(message)
+        else:
+            groups.append([message])
+    if len(groups) <= max_exchanges:
+        return messages
+    return [message for group in groups[-max_exchanges:] for message in group]
 
 
 async def _record_teaching(context, stream, mastery, tools, brief) -> None:
@@ -246,7 +281,7 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
         )
         async with agent.run_stream_events(
             user_prompt,
-            message_history=_history(context),
+            message_history=_trim_history(_history(context)),
             toolsets=[tools],
             output_type=[str, ToolOutput(_ToolFinish, name=FINISH_TOOL)],
             usage_limits=budget.usage_limits,

@@ -26,9 +26,12 @@ def test_summary_comes_from_the_stored_system_row():
     ]
     assert "Old facts." in tutor._summary(_context(rows))
     history = tutor._history(_context(rows))
-    assert len(history) == 2
+    # Append-only (LEAR-114): every exchange converts, in order. The
+    # stored summary itself rides the instructions, never the history.
+    assert len(history) == 5
     assert not any("Old facts." in str(message) for message in history)
-    assert not any("answer one" in str(message) for message in history)
+    assert "answer one" in str(history[1])
+    assert "third" in str(history[-1])
 
 
 def test_status_definition_exposes_the_full_map_flag():
