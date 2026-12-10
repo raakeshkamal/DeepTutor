@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from deeptutor.api.security_guard import install_security_guard
+from deeptutor.api.security_guard import build_cors_allowlist, install_security_guard
 from deeptutor.logging import configure_logging
 from deeptutor.modules.catalog import module_enabled
 from deeptutor.services.config import (
@@ -16,7 +16,6 @@ from deeptutor.services.config import (
     load_auth_settings,
     load_system_settings,
 )
-from deeptutor.services.config.origins import normalize_origins
 from deeptutor.services.path_service import get_path_service
 
 ensure_runtime_settings_files()
@@ -75,33 +74,16 @@ def validate_tool_consistency():
 
 
 def _build_cors_settings() -> dict[str, object]:
-    """Build CORS settings for both localhost and remote Docker deployments."""
-    system_settings = load_system_settings()
-    auth_settings = load_auth_settings()
-    frontend_port = str(system_settings["frontend_port"])
-    extra_origins = normalize_origins(
-        [system_settings["cors_origin"], system_settings["cors_origins"]]
-    )
-    origins = [
-        f"http://localhost:{frontend_port}",
-        f"http://127.0.0.1:{frontend_port}",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ]
-    for origin in extra_origins:
-        if origin not in origins:
-            origins.append(origin)
+    """Exact CORS allowlist for HTTP in every mode (LEAR-83).
 
-    # Auth is disabled by default. In that local/single-user mode, mirror the
-    # pre-v1.3.8 behavior and allow remote Docker/LAN origins out of the box.
-    # When auth is enabled, require explicit CORS_ORIGIN(S) for credentialed
-    # cross-origin requests.
-    allow_origin_regex = None if auth_settings["enabled"] else r"https?://.*"
-    mode = "explicit" if auth_settings["enabled"] else "permissive"
+    The pre-1.3.8 permissive regex is gone: remote deployments set
+    CORS_ORIGIN(S) explicitly, and the WebSocket handshake checks the
+    same allowlist before auth.
+    """
     return {
-        "allow_origins": origins,
-        "allow_origin_regex": allow_origin_regex,
-        "mode": mode,
+        "allow_origins": build_cors_allowlist(),
+        "allow_origin_regex": None,
+        "mode": "explicit",
     }
 
 

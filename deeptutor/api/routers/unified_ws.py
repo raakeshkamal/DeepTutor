@@ -43,6 +43,14 @@ def _clean_answers(value: Any) -> list[dict[str, Any]] | None:
 
 @router.websocket("/ws")
 async def unified_websocket(ws: WebSocket) -> None:
+    # Browser origins are exact-match allowlisted (LEAR-83), checked before
+    # auth. Non-browser clients send no Origin and pass; the loopback bind
+    # is their network control.
+    from deeptutor.api.security_guard import build_cors_allowlist, origin_allowed
+
+    if not origin_allowed(ws.headers.get("origin"), build_cors_allowlist()):
+        await ws.close(code=4403)
+        return
     from deeptutor.api.routers.auth import ws_auth_failed, ws_require_auth
     from deeptutor.app.container import get_application_container
     from deeptutor.multi_user.context import reset_current_user
