@@ -149,7 +149,7 @@ async def judge_saved_answers(
             workspace_id=current_workspace_id(),
             instructions=_INSTRUCTIONS,
         )
-        agent_model = str(getattr(agent.model, "model_name", "") or "")
+        agent_model = str(getattr(getattr(agent, "model", None), "model_name", "") or "")
         searched = 0
         if knowledge_bases:
             @agent.tool_plain(retries=1)
