@@ -44,7 +44,7 @@ jobs:
           node-version: "22"
       - name: Install
         working-directory: web
-        run: npm ci --legacy-peer-deps
+        run: npm ci
       - name: Kept web tests
         working-directory: web
         run: npx vitest run --config vitest.config.mts

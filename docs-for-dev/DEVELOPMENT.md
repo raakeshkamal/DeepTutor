@@ -10,7 +10,7 @@ Install uv 0.11.29 or a later 0.11 release, then sync the locked project:
 
 ```bash
 uv sync --frozen
-( cd web && npm ci --legacy-peer-deps )
+( cd web && npm ci )
 ```
 
 `pyproject.toml` declares the complete runtime graph and the `dev` dependency

@@ -302,7 +302,7 @@ Use **Python 3.11–3.14** and **Node.js 22 LTS** to match CI and Docker.
 git clone --branch dev https://github.com/HKUDS/DeepTutor.git
 cd DeepTutor
 uv sync --frozen
-( cd web && npm ci --legacy-peer-deps )
+( cd web && npm ci )
 deeptutor init
 deeptutor start --dev
 ```
