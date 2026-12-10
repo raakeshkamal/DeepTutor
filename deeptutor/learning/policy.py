@@ -303,6 +303,25 @@ def next_objective(
 
     deferred_ids = set(progress.deferred_objectives)
     deferred_fallback: NextStep | None = None
+    locked_fallback: NextStep | None = None
+    by_id = {kp.id: kp for module in progress.modules for kp in module.knowledge_points}
+
+    def prerequisites_met(kp: object) -> bool:
+        # An objective stays locked until every prerequisite is mastered
+        # (LEAR-94). An unknown prerequisite id can never be mastered.
+        for prerequisite_id in kp.prerequisite_ids:
+            prerequisite = by_id.get(prerequisite_id)
+            if prerequisite is None or not is_mastered(progress, prerequisite):
+                return False
+        return True
+
+    def recent_misses(kp_id_value: str) -> bool:
+        recent = [
+            item
+            for item in progress.learning_evidence
+            if item.knowledge_point_id == kp_id_value and not item.voided
+        ][-2:]
+        return len(recent) == 2 and all(item.result != "correct" for item in recent)
     for module in sorted(progress.modules, key=lambda m: m.order):
         for kp in module.knowledge_points:
             if is_mastered(progress, kp):
@@ -320,6 +339,9 @@ def next_objective(
                 action = "assess"
             else:
                 action = "practice"
+            if status != "new" and recent_misses(kp.id):
+                # Two misses in a row: reteach before more practice (LEAR-94).
+                action = "reteach"
             step = NextStep(
                 action=action,
                 module_id=module.id,
@@ -338,17 +360,27 @@ def next_objective(
                         else "Untouched objective — probe first to let the learner test out."
                     )
                     if status == "new"
-                    else "Objective is below its mastery gate; keep working it until it clears."
+                    else (
+                        "Two misses in a row; reteach this objective before more practice."
+                        if action == "reteach"
+                        else "Objective is below its mastery gate; keep working it until it clears."
+                    )
                 ),
             )
             if kp.id in deferred_ids:
                 if deferred_fallback is None:
                     deferred_fallback = step
                 continue
+            if not prerequisites_met(kp):
+                if locked_fallback is None:
+                    locked_fallback = step
+                continue
             return step
 
     if deferred_fallback is not None:
         return deferred_fallback
+    if locked_fallback is not None:
+        return locked_fallback
 
     return NextStep(action="complete", reason="All objectives are mastered.")
 

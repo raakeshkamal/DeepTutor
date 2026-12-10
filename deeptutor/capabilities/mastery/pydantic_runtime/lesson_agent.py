@@ -287,6 +287,28 @@ async def run_lesson_agent(
     return output, chosen, passages
 
 
+def _recent_attempts(progress: Any, kp_id: str) -> list[dict[str, Any]]:
+    """The last three non-voided attempts on one objective, for the brief.
+
+    The lesson model teaches better when it can see what the learner
+    already tried and how those attempts were judged (LEAR-94). Text is
+    clipped so a long history cannot flood the preparation prompt.
+    """
+    recent = [
+        item
+        for item in progress.learning_evidence
+        if item.knowledge_point_id == kp_id and not item.voided
+    ][-3:]
+    return [
+        {
+            "result": item.result,
+            "answer": (item.learner_answer or "")[:500],
+            "feedback": (item.feedback or "")[:500],
+        }
+        for item in recent
+    ]
+
+
 async def prepare_lesson(
     store: Any,
     path_id: str,
@@ -393,6 +415,7 @@ async def prepare_lesson(
         **course_intent,
         "focus": focus,
         "learner_request": learner_request,
+        "recent_attempts": _recent_attempts(progress, kp_id),
     }
 
     await status("finding_sources")
