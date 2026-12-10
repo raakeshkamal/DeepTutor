@@ -81,6 +81,8 @@ _SCHEMA = (
         objective_fingerprint TEXT NOT NULL,
         status TEXT NOT NULL CHECK (status IN ('queued', 'writing', 'done', 'failed')),
         updated_at REAL NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at REAL NOT NULL DEFAULT 0,
         PRIMARY KEY (path_id, knowledge_point_id, objective_fingerprint)
     )""",
     """CREATE TABLE IF NOT EXISTS worker_state (
@@ -98,15 +100,42 @@ _SCHEMA = (
 
 
 def migrate_review_cards(conn: sqlite3.Connection) -> None:
-    name = "review_cards_v1"
-    if conn.execute("SELECT 1 FROM mastery_schema_migrations WHERE name = ?", (name,)).fetchone():
-        return
-    for statement in _SCHEMA:
-        conn.execute(statement)
-    conn.execute(
-        "INSERT OR IGNORE INTO mastery_schema_migrations(name, applied_at) VALUES (?, ?)",
-        (name, time.time()),
-    )
+    if not conn.execute("SELECT 1 FROM mastery_schema_migrations WHERE name = ?", ("review_cards_v1",)).fetchone():
+        for statement in _SCHEMA:
+            conn.execute(statement)
+        conn.execute(
+            "INSERT OR IGNORE INTO mastery_schema_migrations(name, applied_at) VALUES (?, ?)",
+            ("review_cards_v1", time.time()),
+        )
+    # Retry bookkeeping (LEAR-128): existing databases gain the columns.
+    if not conn.execute("SELECT 1 FROM mastery_schema_migrations WHERE name = ?", ("review_cards_v2_retry",)).fetchone():
+        columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(review_card_jobs)")
+        }
+        if "attempts" not in columns:
+            conn.execute(
+                "ALTER TABLE review_card_jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"
+            )
+        if "next_attempt_at" not in columns:
+            conn.execute(
+                "ALTER TABLE review_card_jobs ADD COLUMN next_attempt_at REAL NOT NULL DEFAULT 0"
+            )
+        conn.execute(
+            "INSERT OR IGNORE INTO mastery_schema_migrations(name, applied_at) VALUES (?, ?)",
+            ("review_cards_v2_retry", time.time()),
+        )
+
+
+# Failed card jobs retry with exponential backoff up to this many attempts
+# in total, then stay failed (LEAR-128). One writer failure must not leave
+# an objective without cards forever, and must not spin either.
+REVIEW_CARD_MAX_ATTEMPTS = 5
+_RETRY_BASE_SECONDS = 30.0
+_RETRY_MAX_SECONDS = 900.0
+
+
+def _retry_delay_seconds(attempts: int) -> float:
+    return min(_RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1)), _RETRY_MAX_SECONDS)
 
 
 def queue_review_card_jobs(
@@ -141,18 +170,64 @@ class ReviewCardStore:
             else:
                 conn.commit()
 
+    @staticmethod
+    def _fail_job(
+        conn: sqlite3.Connection,
+        key: tuple[str, str, str],
+        now: float,
+        *,
+        terminal: bool = False,
+    ) -> None:
+        """Mark one job failed; schedule its next attempt unless attempts ran out."""
+        row = conn.execute(
+            "SELECT attempts FROM review_card_jobs"
+            " WHERE path_id = ? AND knowledge_point_id = ? AND objective_fingerprint = ?",
+            key,
+        ).fetchone()
+        attempts = (int(row["attempts"]) if row is not None else 0) + 1
+        if terminal:
+            attempts = max(attempts, REVIEW_CARD_MAX_ATTEMPTS)
+        exhausted = terminal or attempts >= REVIEW_CARD_MAX_ATTEMPTS
+        next_attempt_at = now if exhausted else now + _retry_delay_seconds(attempts)
+        conn.execute(
+            """UPDATE review_card_jobs SET status = 'failed', attempts = ?,
+                 next_attempt_at = ?, updated_at = ?
+               WHERE path_id = ? AND knowledge_point_id = ? AND objective_fingerprint = ?""",
+            (attempts, next_attempt_at, now, *key),
+        )
+
     def claim(self) -> ReviewCardJob | None:
         now = time.time()
         with self._write() as conn:
-            # An interrupted writer is a failure, not a new model request.
-            conn.execute(
-                "UPDATE review_card_jobs SET status = 'failed' WHERE status = 'writing' AND updated_at < ?",
+            # An interrupted writer counts as a failed attempt with backoff,
+            # not as a terminal failure (LEAR-128).
+            stale = conn.execute(
+                "SELECT path_id, knowledge_point_id, objective_fingerprint"
+                " FROM review_card_jobs WHERE status = 'writing' AND updated_at < ?",
                 (now - 240,),
+            ).fetchall()
+            for stale_row in stale:
+                self._fail_job(
+                    conn,
+                    (
+                        stale_row["path_id"],
+                        stale_row["knowledge_point_id"],
+                        stale_row["objective_fingerprint"],
+                    ),
+                    now,
+                )
+            # Promote due retries back to queued; exhausted rows stay failed.
+            conn.execute(
+                """UPDATE review_card_jobs SET status = 'queued', updated_at = ?
+                   WHERE status = 'failed' AND attempts < ? AND next_attempt_at <= ?""",
+                (now, REVIEW_CARD_MAX_ATTEMPTS, now),
             )
             row = conn.execute(
                 """SELECT j.*, p.state_json
                    FROM review_card_jobs j JOIN mastery_paths p USING (path_id)
-                   WHERE j.status = 'queued' ORDER BY j.updated_at LIMIT 1"""
+                   WHERE j.status = 'queued' AND j.next_attempt_at <= ?
+                   ORDER BY j.updated_at LIMIT 1""",
+                (now,),
             ).fetchone()
             if row is None:
                 return None
@@ -165,11 +240,16 @@ class ReviewCardStore:
                 and objective_fingerprint(progress, objective_id) == fingerprint
                 and any(task.knowledge_point_id == objective_id for task in reviewable_tasks(progress))
             )
-            conn.execute(
-                """UPDATE review_card_jobs SET status = ?, updated_at = ?
-                   WHERE path_id = ? AND knowledge_point_id = ? AND objective_fingerprint = ?""",
-                ("writing" if valid else "failed", now, row["path_id"], objective_id, fingerprint),
-            )
+            if valid:
+                conn.execute(
+                    """UPDATE review_card_jobs SET status = 'writing', updated_at = ?
+                       WHERE path_id = ? AND knowledge_point_id = ? AND objective_fingerprint = ?""",
+                    (now, row["path_id"], objective_id, fingerprint),
+                )
+            else:
+                self._fail_job(
+                    conn, (row["path_id"], objective_id, fingerprint), now
+                )
             return ReviewCardJob(row["path_id"], objective_id, fingerprint, point.name) if valid else None
 
     def settle(self, job: ReviewCardJob, drafts: Sequence[CardDraft]) -> None:
@@ -208,11 +288,14 @@ class ReviewCardStore:
                         draft.question_kind, due_at, now,
                     ) for draft in drafts],
                 )
-            conn.execute(
-                """UPDATE review_card_jobs SET status = ?, updated_at = ?
-                   WHERE path_id = ? AND knowledge_point_id = ? AND objective_fingerprint = ?""",
-                ("done" if valid else "failed", now, *key),
-            )
+            if valid:
+                conn.execute(
+                    """UPDATE review_card_jobs SET status = 'done', updated_at = ?
+                       WHERE path_id = ? AND knowledge_point_id = ? AND objective_fingerprint = ?""",
+                    (now, *key),
+                )
+            else:
+                self._fail_job(conn, key, now)
 
     def make_due_available(self, leader_id: str) -> int:
         now = time.time()
@@ -257,8 +340,11 @@ class ReviewCardStore:
                 (path_id,),
             ).fetchone():
                 return {"ok": False, "reason": "Answer the open study question first."}
+            # Only this path's writing job blocks its pops (LEAR-128): one
+            # topic preparing cards must not freeze every other topic.
             if conn.execute(
-                "SELECT 1 FROM review_card_jobs WHERE status = 'writing' LIMIT 1"
+                "SELECT 1 FROM review_card_jobs WHERE status = 'writing' AND path_id = ? LIMIT 1",
+                (path_id,),
             ).fetchone():
                 return {"ok": False, "reason": "A review card is being prepared."}
             if conn.execute(
@@ -314,14 +400,25 @@ class ReviewCardStore:
         return cursor.rowcount == 1
 
     def cancel_preparation(self, path_id: str) -> int:
-        """Stop pending card-writing jobs without asking the model to repeat."""
+        """Stop pending card-writing jobs without asking the model to repeat.
+
+        Terminal by request: cancelled jobs do not retry (LEAR-128).
+        """
+        now = time.time()
         with self._write() as conn:
-            cursor = conn.execute(
-                """UPDATE review_card_jobs SET status = 'failed', updated_at = ?
+            rows = conn.execute(
+                """SELECT knowledge_point_id, objective_fingerprint FROM review_card_jobs
                    WHERE path_id = ? AND status IN ('queued', 'writing')""",
-                (time.time(), path_id),
-            )
-        return cursor.rowcount
+                (path_id,),
+            ).fetchall()
+            for row in rows:
+                self._fail_job(
+                    conn,
+                    (path_id, row["knowledge_point_id"], row["objective_fingerprint"]),
+                    now,
+                    terminal=True,
+                )
+        return len(rows)
 
     def answer_contract(self, session_id: str, path_id: str) -> dict | None:
         """The private grading contract for exactly the pinned card."""
