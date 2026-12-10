@@ -633,8 +633,123 @@ def _format_span(days: float) -> str:
 
 BaselineRetentionScheduler = SpacedRepetitionScheduler
 
+
+class FsrsRetentionScheduler(SpacedRepetitionScheduler):
+    """py-fsrs scheduling behind the same RetentionScheduler protocol (LEAR-93).
+
+    Ratings map incorrect to Again, partial to Hard, and correct to Good.
+    Learning steps (1m/10m, relearning 10m) handle same-session answers,
+    so a second miss inside a learning step is not another lapse. Fuzzing
+    stays off so replaying durable evidence reproduces stored states
+    exactly. Python keeps the inherited stdlib-tokenizer path for its
+    initial state only; scheduling itself is FSRS for every type.
+    `_scheduled_interval_days` stays inherited: the retention-change
+    rescale approximates the FSRS interval from stability, while exact
+    due times always come from `schedule_review`.
+    """
+
+    def _phase(self, state: RepetitionState) -> str:
+        if state.fsrs_phase in {"learning", "review", "relearning"}:
+            return state.fsrs_phase
+        if state.scheduled_after_failure:
+            return "relearning"
+        if state.review_count == 0 or state.learning_step > 0:
+            return "learning"
+        return "review"
+
+    def _to_fsrs_card(self, state: RepetitionState, moment: float):
+        from datetime import datetime, timezone
+
+        from fsrs import Card, State as FsrsState
+
+        card = Card()
+        card.stability = max(state.stability, 0.1)
+        card.difficulty = 1.0 + min(1.0, max(0.0, state.difficulty)) * 9.0
+        card.state = {
+            "learning": FsrsState.Learning,
+            "review": FsrsState.Review,
+            "relearning": FsrsState.Relearning,
+        }[self._phase(state)]
+        card.step = state.learning_step
+        if state.last_review_at is not None:
+            card.last_review = datetime.fromtimestamp(state.last_review_at, tz=timezone.utc)
+        card.due = datetime.fromtimestamp(state.next_review_at, tz=timezone.utc)
+        return card
+
+    def schedule_review(
+        self,
+        state: RepetitionState,
+        knowledge_type: KnowledgeType,
+        evidence: LearningEvidence,
+        *,
+        now: float | None = None,
+    ) -> RepetitionState:
+        from datetime import datetime, timedelta, timezone
+
+        from fsrs import Rating, Scheduler, State as FsrsState
+
+        self.hydrate(state, knowledge_type)
+        event_moment = evidence.timestamp if now is None else now
+        moment = (
+            max(event_moment, state.last_review_at)
+            if state.last_review_at is not None
+            else event_moment
+        )
+        quality = _resolved_quality(evidence)
+        if evidence.result == "incorrect" or (not evidence.result and quality < _FAIL_QUALITY):
+            rating = Rating.Again
+        elif evidence.result == "partial" or (not evidence.result and quality < 0.8):
+            rating = Rating.Hard
+        else:
+            rating = Rating.Good
+        previous_phase = self._phase(state)
+        scheduler = Scheduler(
+            desired_retention=state.desired_retention or DEFAULT_DESIRED_RETENTION,
+            learning_steps=(timedelta(minutes=1), timedelta(minutes=10)),
+            relearning_steps=(timedelta(minutes=10),),
+            enable_fuzzing=False,
+        )
+        card = self._to_fsrs_card(state, moment)
+        reviewed_at = datetime.fromtimestamp(moment, tz=timezone.utc)
+        card, _log = scheduler.review_card(card, rating, review_datetime=reviewed_at)
+        interval_days = max(0.0, (card.due - reviewed_at).total_seconds() / 86400.0)
+
+        state.stability = max(card.stability or _MIN_STABILITY_DAYS, _EPS)
+        if card.difficulty is not None:
+            state.difficulty = min(0.95, max(0.05, (card.difficulty - 1.0) / 9.0))
+        # A lapse is an Again from the review state only. Again inside
+        # learning or relearning steps (same-session misses) is not one.
+        if rating is Rating.Again and previous_phase == "review":
+            state.lapse_count += 1
+        if rating is Rating.Again:
+            state.consecutive_wrong += 1
+            state.consecutive_correct = 0
+            if state.consecutive_wrong >= 2:
+                state.consecutive_wrong = 0
+        else:
+            state.consecutive_wrong = 0
+            state.consecutive_correct += 1
+            if state.consecutive_correct >= 2:
+                state.consecutive_correct = 0
+        state.review_count += 1
+        state.last_review_at = moment
+        state.last_scheduled_at = moment
+        state.scheduled_after_failure = rating is Rating.Again
+        state.fsrs_phase = {
+            FsrsState.Learning: "learning",
+            FsrsState.Review: "review",
+            FsrsState.Relearning: "relearning",
+        }[card.state]
+        state.learning_step = card.step or 0
+        state.retrievability = 1.0
+        state.next_review_at = moment + interval_days * self._seconds_per_unit()
+        intervals = self._rounds(knowledge_type)
+        state.interval_index = _snap_interval_index(intervals, interval_days, len(intervals) - 1)
+        return state
+
 __all__ = [
     "BaselineRetentionScheduler",
+    "FsrsRetentionScheduler",
     "INTERVAL_SEQUENCES",
     "RetentionScheduler",
     "SpacedRepetitionScheduler",

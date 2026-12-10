@@ -141,6 +141,8 @@ frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
+fsrs==6.3.4
+    # via deeptutor
 fsspec==2026.9.0
     # via
     #   huggingface-hub
@@ -241,7 +243,9 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
     # via jsonschema
 litellm==1.112.0
-    # via pageindex
+    # via
+    #   deeptutor
+    #   pageindex
 llama-index==0.14.26
     # via deeptutor
 llama-index-core==0.14.26
@@ -428,7 +432,9 @@ pydantic-settings==2.16.3
     #   litellm
     #   mcp
 pygments==2.21.0
-    # via rich
+    # via
+    #   deeptutor
+    #   rich
 pyjwt==2.15.1
     # via
     #   mcp
@@ -589,6 +595,7 @@ typing-extensions==4.16.0
     #   anyio
     #   dashscope
     #   fastapi
+    #   fsrs
     #   httpx2
     #   huggingface-hub
     #   litellm

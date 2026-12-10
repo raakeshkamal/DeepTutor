@@ -79,6 +79,7 @@ dependencies = [
     # The gateway runs in this process as a library, so the version is part of
     # the application, not of a separately installed tool.
     "litellm>=1.112.0,<2.0.0",
+    "fsrs>=6.3.4",
 ]
 
 [dependency-groups]

@@ -129,7 +129,10 @@
       "stop": "deeptutor.capabilities.mastery.pydantic_runtime.card_writer:stop_review_worker"
     }
   ],
-  "requirements": [],
+  "requirements": [
+    "Pygments>=2.18",
+    "fsrs>=6.3.4"
+  ],
   "executables": [],
   "http_paths": []
 }

@@ -20,14 +20,19 @@ from deeptutor.learning.models import (
     LearningProgress,
     ReviewStrategyTemplate,
 )
-from deeptutor.learning.scheduler import INTERVAL_SEQUENCES, SpacedRepetitionScheduler
+from deeptutor.learning.scheduler import (
+    INTERVAL_SEQUENCES,
+    FsrsRetentionScheduler,
+    SpacedRepetitionScheduler,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from deeptutor.learning.storage import LearningStore
 
 #: The daily long-term preset is the historical fixed template. Paths without
-#: a binding and every aggregate persisted before strategies behave exactly
-#: like it, which is the compatibility guarantee for #1908.
+#: a binding schedule with the FSRS adapter (LEAR-93); only a binding whose
+#: intervals differ from the daily preset keeps the hand scheduler, so a
+#: custom strategy's rounds mean exactly what the learner chose.
 _DAILY_LONG_TERM_INTERVALS: dict[KnowledgeType, list[int]] = {
     knowledge_type: list(rounds) for knowledge_type, rounds in INTERVAL_SEQUENCES.items()
 }
@@ -124,10 +129,25 @@ BUILTIN_TEMPLATE_IDS: tuple[str, ...] = tuple(sorted(_builtin_templates()))
 
 
 def scheduler_for_progress(progress: LearningProgress) -> SpacedRepetitionScheduler:
-    """The scheduler a path schedules with: its bound strategy or the default."""
+    """The scheduler a path schedules with: its bound strategy or FSRS.
+
+    A binding whose intervals match the daily preset (or no binding) uses
+    the py-fsrs adapter; a custom interval strategy keeps the hand
+    scheduler so its rounds mean exactly what the learner chose
+    (LEAR-93).
+    """
     binding = progress.review_strategy
     if binding is None:
-        return SpacedRepetitionScheduler()
+        return FsrsRetentionScheduler()
+    bound = {
+        KnowledgeType(kt): [float(days) for days in rounds]
+        for kt, rounds in binding.intervals.items()
+    }
+    defaults = {
+        kt: [float(days) for days in rounds] for kt, rounds in INTERVAL_SEQUENCES.items()
+    }
+    if bound == defaults:
+        return FsrsRetentionScheduler()
     return SpacedRepetitionScheduler(interval_sequences=binding.intervals)
 
 
@@ -140,5 +160,5 @@ def scheduler_for_path(store: LearningStore, path_id: str) -> SpacedRepetitionSc
     """
     progress = store.load(path_id)
     if progress is None:
-        return SpacedRepetitionScheduler()
+        return FsrsRetentionScheduler()
     return scheduler_for_progress(progress)

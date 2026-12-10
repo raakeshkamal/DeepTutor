@@ -210,6 +210,11 @@ class RepetitionState(BaseModel):
     # changing the target cannot silently postpone a previously due review.
     last_scheduled_at: float | None = None
     scheduled_after_failure: bool = False
+    # FSRS learning-step index (LEAR-93); 0 outside learning steps.
+    learning_step: int = 0
+    # FSRS phase name (learning/review/relearning); empty derives it from
+    # review_count and scheduled_after_failure for legacy states.
+    fsrs_phase: str = ""
 
 
 class ReviewTask(BaseModel):
