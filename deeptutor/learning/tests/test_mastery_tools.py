@@ -281,8 +281,9 @@ async def test_status_missing_path_with_learner_message_id_never_crashes(path_id
 @pytest.mark.asyncio
 async def test_assess_grades_saved_pending_answer_not_current_message(path_id):
     # LEAR-133: after a non-final attempt the explanation waits as the
-    # saved pending answer. A later continuation message must not be
-    # graded in its place.
+    # saved pending answer. The service grades the saved text ahead of
+    # the current message, so a continuation completes the saved answer
+    # instead of replacing it (or grading the continuation alone).
     from deeptutor.learning.semantic_assessment import Verdict
 
     kp_id = await _build_two_concepts(path_id)
@@ -312,7 +313,7 @@ async def test_assess_grades_saved_pending_answer_not_current_message(path_id):
         _assessment_judge=judge,
     )
 
-    assert seen["answer"] == saved
+    assert seen["answer"].startswith(saved)
     assert json.loads(result.content)["result"] == "correct"
 
 

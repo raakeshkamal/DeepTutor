@@ -156,7 +156,7 @@ async def test_failed_assessment_retains_explanation_without_grading_or_duplicat
 
     service = LearningService()
     for _ in range(2):
-        with pytest.raises(MasteryInteractionError, match="timed out"):
+        with pytest.raises(MasteryInteractionError, match="answer is saved"):
             await service.assess_qualitative_semantic(
                 path_id,
                 kp,

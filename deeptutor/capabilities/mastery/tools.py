@@ -2472,13 +2472,13 @@ class MasteryAssessTool(BaseTool):
         from deeptutor.learning.service import MasteryInteractionError
 
         session_id = _resolve_session_id(kwargs)
-        # Grade the saved answer when one is pending (LEAR-133). After a
-        # non-final attempt the explanation waits in the store, and the
-        # current message may be a clarification exchange (or a plain
-        # continuation) rather than a new attempt. Grading the current
-        # message then marks that exchange text as the answer. The
-        # service skips its pending-prefix join when the answer already
-        # starts with the saved text, so no duplication follows.
+        # A saved pending explanation leads the graded bundle (LEAR-133):
+        # after a non-final attempt the saved text waits in the store, and
+        # the service prepends it ahead of the current message, so a
+        # continuation completes the saved answer instead of replacing
+        # it. When a saved answer waits, the prior-explanations bundle
+        # would only repeat it, so the current message travels alone and
+        # the service join puts the saved text first.
         saved_answer = ""
         if session_id:
             _, saved_answer = service.store.mutate(
@@ -2488,7 +2488,6 @@ class MasteryAssessTool(BaseTool):
                 ),
             )
         if saved_answer:
-            learner_answer = saved_answer
             recent_answer = ""
         else:
             recent_answer = _prior_objective_explanations(
