@@ -256,6 +256,8 @@ export interface ChatState {
   messages: MessageItem[];
   isStreaming: boolean;
   currentStage: string;
+  /** Latest live progress text for the running turn (LEAR-158). */
+  currentProgress: string;
   language: string;
   /** Explicit conversation choice; null follows the account reply language. */
   replyLanguageOverride: string | null;
@@ -586,6 +588,7 @@ function createSessionEntry(
     messages: [],
     isStreaming: false,
     currentStage: "",
+    currentProgress: "",
     language:
       typeof window === "undefined" ? "en" : readStoredResponseLanguage(),
     replyLanguageOverride: null,
@@ -1243,6 +1246,12 @@ function reduce(state: ProviderState, action: Action): ProviderState {
                 : action.event.type === "stage_end"
                   ? ""
                   : session.currentStage,
+            currentProgress:
+              action.event.type === "progress"
+                ? action.event.content || session.currentProgress
+                : action.event.type === "stage_end"
+                  ? ""
+                  : session.currentProgress,
             activeTurnId: action.event.turn_id || session.activeTurnId,
             lastSeq:
               action.event.turn_id &&
@@ -1299,6 +1308,7 @@ function reduce(state: ProviderState, action: Action): ProviderState {
                 messages,
                 isStreaming: false,
                 currentStage: "",
+                currentProgress: "",
                 status: action.status ?? "failed",
                 activeTurnId: null,
                 updatedAt: Date.now(),
@@ -1355,6 +1365,7 @@ function reduce(state: ProviderState, action: Action): ProviderState {
             messages: settled,
             isStreaming: false,
             currentStage: "",
+            currentProgress: "",
             // What the ended turn never read waits for the next one.
             queuedMessages: (ending?.queuedMessages ?? []).map((queued) =>
               queued.offeredTo ? { ...queued, offeredTo: null } : queued,
@@ -1483,6 +1494,7 @@ function reduce(state: ProviderState, action: Action): ProviderState {
             messages: action.messages,
             isStreaming: (action.status || "idle") === "running",
             currentStage: "",
+            currentProgress: "",
             activeTurnId: action.activeTurnId || null,
             // Loaded messages contain only a trace preview. Replay the live
             // turn from the start rather than trusting a cached cursor.
@@ -3908,6 +3920,7 @@ export function ChatStateAdapterProvider({
       messages: current.messages,
       isStreaming: current.isStreaming,
       currentStage: current.currentStage,
+      currentProgress: current.currentProgress,
       language: current.language,
       replyLanguageOverride: current.replyLanguageOverride,
       selectedBranches: current.selectedBranches,
