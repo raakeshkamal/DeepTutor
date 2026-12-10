@@ -52,7 +52,14 @@ const nodeOptions = /--max[-_]old[-_]space[-_]size/.test(inherited)
       Math.floor(memoryBudgetMB() * 0.5),
     )}`.trim();
 
-const child = spawn(process.execPath, [NEXT_BIN, "dev", ...process.argv.slice(2)], {
+const forwarded = process.argv.slice(2);
+// Loopback by default (LEAR-87): a bare `npm run dev` must not expose the
+// dev server on every interface. An explicit --hostname/-H always wins.
+if (!forwarded.includes("--hostname") && !forwarded.includes("-H")) {
+  forwarded.push("--hostname", "127.0.0.1");
+}
+
+const child = spawn(process.execPath, [NEXT_BIN, "dev", ...forwarded], {
   cwd: WEB_DIR,
   stdio: "inherit",
   env: { ...process.env, NODE_OPTIONS: nodeOptions },

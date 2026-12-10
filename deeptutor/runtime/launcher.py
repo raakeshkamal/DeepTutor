@@ -76,6 +76,20 @@ SOURCE_BUILD_EXCLUDED_DIRS = {
     "coverage",
 }
 LOOPBACK_HOSTS = ("127.0.0.1", "::1")
+
+
+def is_loopback_host(host: str) -> bool:
+    """True for bind addresses only this machine can reach (LEAR-87)."""
+    return host.strip().strip("[]").lower() in {"127.0.0.1", "localhost", "::1"}
+
+
+def require_loopback_or_auth(host: str, auth_enabled: bool) -> None:
+    """Fail fast on a non-loopback bind without auth (LEAR-87)."""
+    if not is_loopback_host(host) and not auth_enabled:
+        raise SystemExit(
+            f"Refusing to bind {host} without auth: a non-loopback address is "
+            "reachable from other machines. Enable auth or bind 127.0.0.1."
+        )
 DETACHED_WORKER_ENV = "DEEPTUTOR_DETACHED_WORKER"
 DETACHED_TOKEN_ENV = "DEEPTUTOR_DETACHED_TOKEN"
 DETACHED_RUNTIME_DIR = Path("data") / "user" / "runtime"
@@ -1061,6 +1075,7 @@ def _resolve_frontend(
     api_base: str,
     auth_enabled: bool,
     dev: bool = False,
+    host: str = "127.0.0.1",
 ) -> FrontendRuntime:
     packaged = _packaged_web_dir()
     node = shutil.which("node")
@@ -1099,7 +1114,9 @@ def _resolve_frontend(
                 standalone,
             )
         return FrontendRuntime(
-            "source", [npm, "run", "dev", "--", "--port", str(frontend_port)], source
+            "source",
+            [npm, "run", "dev", "--", "--port", str(frontend_port), "--hostname", host],
+            source,
         )
 
     raise SystemExit(
@@ -1298,6 +1315,7 @@ def _launch_detached(
     *,
     dev: bool,
     open_browser: bool,
+    host: str = "127.0.0.1",
 ) -> None:
     """Start a launcher outside the caller's console process group."""
 
@@ -1322,6 +1340,8 @@ def _launch_detached(
     ]
     if dev:
         command.append("--dev")
+    if host != "127.0.0.1":
+        command.extend(["--host", host])
     if not open_browser:
         command.append("--no-browser")
 
@@ -1523,6 +1543,7 @@ def start(
     dev: bool = False,
     detach: bool = False,
     open_browser: bool = True,
+    host: str = "127.0.0.1",
 ) -> None:
     _relax_console_encoding()
     runtime_home = get_runtime_home(home)
@@ -1536,7 +1557,7 @@ def start(
     language = resolve_language()
     _ACTIVE_LABELS = labels_for(language)
     if detach:
-        _launch_detached(runtime_home, dev=dev, open_browser=open_browser)
+        _launch_detached(runtime_home, dev=dev, open_browser=open_browser, host=host)
         return
 
     detached_token = os.getenv(DETACHED_TOKEN_ENV, "").strip()
@@ -1545,6 +1566,8 @@ def start(
     restart_argv = ["start", "--home", str(runtime_home.resolve())]
     if dev:
         restart_argv.append("--dev")
+    if host != "127.0.0.1":
+        restart_argv.extend(["--host", host])
     os.environ[DEEPTUTOR_HOME_ENV] = str(runtime_home)
     _reset_runtime_singletons()
 
@@ -1567,6 +1590,8 @@ def start(
     backend_workers = max(1, int(load_system_settings().get("backend_workers") or 1))
     runtime_env = export_runtime_settings_to_env(overwrite=True)
     auth_enabled = bool(load_auth_settings()["enabled"])
+    # One clear failure before anything binds (LEAR-87).
+    require_loopback_or_auth(host, auth_enabled)
 
     backend_port = settings.backend_port
     frontend_port = settings.frontend_port
@@ -1582,6 +1607,7 @@ def start(
         api_base=api_base,
         auth_enabled=auth_enabled,
         dev=dev,
+        host=host,
     )
     existing_frontend = _detect_existing_source_frontend(frontend)
     if existing_frontend is not None and not _http_ready(
@@ -1620,6 +1646,7 @@ def start(
             api_base=api_base,
             auth_enabled=auth_enabled,
             dev=dev,
+            host=host,
         )
 
     frontend_url = (
@@ -1643,7 +1670,7 @@ def start(
     common_env["BACKEND_PORT"] = str(backend_port)
     common_env["FRONTEND_PORT"] = str(frontend_port)
     common_env["PORT"] = str(frontend_port)
-    common_env["HOSTNAME"] = "0.0.0.0"
+    common_env["HOSTNAME"] = host
     common_env["NEXT_PUBLIC_API_BASE"] = api_base
     common_env["NEXT_PUBLIC_AUTH_ENABLED"] = "true" if auth_enabled else "false"
     # The Next.js middleware (web/proxy.ts) runs in the frontend's Node runtime
@@ -1695,7 +1722,7 @@ def start(
         "--app-dir",
         str(PACKAGE_ROOT),
         "--host",
-        "0.0.0.0",
+        host,
         "--port",
         str(backend_port),
         "--log-level",

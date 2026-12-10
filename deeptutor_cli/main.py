@@ -121,6 +121,7 @@ def run_capability(
 @app.command()
 def start(
     home: Path | None = typer.Option(None, "--home", help="Runtime workspace root."),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address."),
     dev: bool = typer.Option(
         False,
         "--dev",
@@ -145,7 +146,7 @@ def start(
     # separately installable module wheel any more.
     from deeptutor.runtime.launcher import start as start_web
 
-    start_web(home=home, dev=dev, detach=detach, open_browser=open_browser)
+    start_web(home=home, dev=dev, detach=detach, open_browser=open_browser, host=host)
 
 
 @app.command()
@@ -161,7 +162,7 @@ def stop(
 
 @app.command()
 def serve(
-    host: str = typer.Option("0.0.0.0", help="Bind address."),
+    host: str = typer.Option("127.0.0.1", help="Bind address."),
     port: int | None = typer.Option(None, help="Port number."),
     reload: bool = typer.Option(False, help="Enable auto-reload for development."),
 ) -> None:
@@ -196,8 +197,19 @@ def serve(
     from deeptutor.services.config import (
         HTTP_KEEP_ALIVE_TIMEOUT,
         get_ws_max_size,
+        load_auth_settings,
         load_system_settings,
     )
+
+    from deeptutor.runtime.launcher import is_loopback_host
+
+    if not is_loopback_host(host) and not bool(load_auth_settings()["enabled"]):
+        console.print(
+            f"[bold red]Error:[/] Refusing to bind {host} without auth: a "
+            "non-loopback address is reachable from other machines. "
+            "Enable auth or bind 127.0.0.1."
+        )
+        raise typer.Exit(code=2)
 
     backend_workers = max(1, int(load_system_settings().get("backend_workers") or 1))
     if reload and backend_workers > 1:
