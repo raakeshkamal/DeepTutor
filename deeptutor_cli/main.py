@@ -161,6 +161,14 @@ def stop(
 
 
 @app.command()
+def doctor() -> None:
+    """Report what a fresh install is missing: key, YAML, KB, ports."""
+    from deeptutor_cli.doctor import run_doctor
+
+    raise typer.Exit(code=run_doctor())
+
+
+@app.command()
 def serve(
     host: str = typer.Option("127.0.0.1", help="Bind address."),
     port: int | None = typer.Option(None, help="Port number."),
