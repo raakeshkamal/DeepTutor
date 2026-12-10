@@ -48,6 +48,7 @@ from .._turn_runtime_shared import (
 )
 from ..quote_attachments import is_quote, quote_block, read_quotes, with_quotes
 from .inbox import TurnInbox
+from .lifecycle import TurnPersistence
 
 if TYPE_CHECKING:
     from deeptutor.runtime.coordination import RuntimeCoordinator
@@ -1269,23 +1270,21 @@ class TurnExecutor:
             if payload.get("note_generation") or payload.get("note_document_id"):
                 logger.debug("Ignoring legacy note generation payload on a mastery-only build")
             # Commit all non-terminal events and the terminal row before DONE
-            # becomes visible. The DONE envelope itself is then appended and
-            # synchronously flushed, so a reconnect can never observe a
-            # terminal row with a missing durable event prefix.
-            await self._flush_buffered_events(execution)
-            transitioned = await self._transition_execution(
+            # becomes visible, through the one exception-safe finish
+            # (LEAR-120). A storage failure still publishes DONE; only a
+            # lost transition race counts as lease loss.
+            transitioned, storage_failed = await TurnPersistence(self).finish(
                 execution,
-                turn_status,
-                turn_error,
+                status=turn_status,
+                error=turn_error,
                 failure_code=failure_code,
                 retryable=retryable,
+                done_event=pending_done_event,
             )
-            if not transitioned:
+            if not transitioned and not storage_failed:
                 execution.lease_lost = True
                 raise asyncio.CancelledError
-            await self._publish_live_event(execution, pending_done_event)
             stream_done_sent = True
-            await self._flush_buffered_events(execution)
             if not is_regenerate and turn_status == "completed":
                 # Title generation is post-turn metadata. The turn is
                 # terminal and persisted, so release its leases FIRST and
@@ -1331,23 +1330,6 @@ class TurnExecutor:
             )
             failure_code = "server_shutdown" if execution.shutdown_requested else ""
             retryable = execution.shutdown_requested
-            if not stream_done_sent:
-                await self._publish_live_event(
-                    execution,
-                    StreamEvent(
-                        type=StreamEventType.ERROR,
-                        source=capability_name,
-                        content=terminal_error,
-                        metadata={
-                            "turn_terminal": True,
-                            "status": terminal_status,
-                            "error_code": failure_code,
-                            "retryable": retryable,
-                        },
-                    ),
-                )
-            with contextlib.suppress(Exception):
-                await self._flush_buffered_events(execution)
             # Best-effort: persist what the turn already produced (streamed
             # answer text, trace events, generated files) so cancelling a
             # turn does not erase visible work — files the model created are
@@ -1387,19 +1369,18 @@ class TurnExecutor:
                         await asyncio.shield(
                             self.store.link_turn_message(turn_id, assistant_message_id)
                         )
-            transitioned = False
-            with contextlib.suppress(Exception):
-                transitioned = await self._transition_execution(
-                    execution,
-                    terminal_status,
-                    terminal_error,
-                    failure_code=failure_code,
-                    retryable=retryable,
-                )
-            if not stream_done_sent and transitioned:
-                await self._publish_live_event(
-                    execution,
-                    StreamEvent(
+            # One exception-safe finish for the terminal state (LEAR-120):
+            # flush, transition, publish ERROR+DONE, flush again.
+            await TurnPersistence(self).finish(
+                execution,
+                status=terminal_status,
+                error=terminal_error,
+                failure_code=failure_code,
+                retryable=retryable,
+                done_event=(
+                    None
+                    if stream_done_sent
+                    else StreamEvent(
                         type=StreamEventType.DONE,
                         source=capability_name,
                         metadata={
@@ -1407,11 +1388,27 @@ class TurnExecutor:
                             "error_code": failure_code,
                             "retryable": retryable,
                         },
-                    ),
-                )
-                stream_done_sent = True
-                with contextlib.suppress(Exception):
-                    await self._flush_buffered_events(execution)
+                    )
+                ),
+                trailing_events=(
+                    ()
+                    if stream_done_sent
+                    else (
+                        StreamEvent(
+                            type=StreamEventType.ERROR,
+                            source=capability_name,
+                            content=terminal_error,
+                            metadata={
+                                "turn_terminal": True,
+                                "status": terminal_status,
+                                "error_code": failure_code,
+                                "retryable": retryable,
+                            },
+                        ),
+                    )
+                ),
+            )
+            stream_done_sent = True
             raise
         except Exception as exc:
             failure_code = str(getattr(exc, "error_code", "") or "")
@@ -1434,35 +1431,22 @@ class TurnExecutor:
                 # Suppress each step separately: a flush failure must not
                 # also skip the status update, or the turn stays "running"
                 # forever and gets mislabelled as a server-restart orphan.
-                with contextlib.suppress(Exception):
-                    await self._flush_buffered_events(execution)
-                with contextlib.suppress(Exception):
-                    await self._transition_execution(
-                        execution,
-                        "failed",
-                        learner_text,
-                        failure_code=resolved_failure_code,
-                        retryable=resolved_retryable,
-                    )
+                await TurnPersistence(self).finish(
+                    execution,
+                    status="failed",
+                    error=learner_text,
+                    failure_code=resolved_failure_code,
+                    retryable=resolved_retryable,
+                )
             else:
                 logger.error("Turn %s failed: %s", turn_id, exc, exc_info=True)
-                await self._publish_live_event(
+                await TurnPersistence(self).finish(
                     execution,
-                    StreamEvent(
-                        type=StreamEventType.ERROR,
-                        source=capability_name,
-                        content=learner_text,
-                        metadata={
-                            "turn_terminal": True,
-                            "status": "failed",
-                            "error_code": resolved_failure_code,
-                            "retryable": resolved_retryable,
-                        },
-                    ),
-                )
-                await self._publish_live_event(
-                    execution,
-                    StreamEvent(
+                    status="failed",
+                    error=learner_text,
+                    failure_code=resolved_failure_code,
+                    retryable=resolved_retryable,
+                    done_event=StreamEvent(
                         type=StreamEventType.DONE,
                         source=capability_name,
                         metadata={
@@ -1471,15 +1455,19 @@ class TurnExecutor:
                             "retryable": resolved_retryable,
                         },
                     ),
-                )
-                with contextlib.suppress(Exception):
-                    await self._flush_buffered_events(execution)
-                await self._transition_execution(
-                    execution,
-                    "failed",
-                    learner_text,
-                    failure_code=resolved_failure_code,
-                    retryable=resolved_retryable,
+                    trailing_events=(
+                        StreamEvent(
+                            type=StreamEventType.ERROR,
+                            source=capability_name,
+                            content=learner_text,
+                            metadata={
+                                "turn_terminal": True,
+                                "status": "failed",
+                                "error_code": resolved_failure_code,
+                                "retryable": resolved_retryable,
+                            },
+                        ),
+                    ),
                 )
         finally:
             if usage_token is not None:

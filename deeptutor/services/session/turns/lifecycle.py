@@ -31,6 +31,95 @@ logger = logging.getLogger(__name__)
 _SUBSCRIPTION_POLL_SECONDS = 5.0
 
 
+class TurnPersistence:
+    """Terminal persistence for one turn execution (LEAR-120).
+
+    ``finish`` is the single exception-safe path for success, cancel, and
+    error outcomes: flush, transition, publish, flush again — each step
+    shielded so a storage failure (for example a locked database in the
+    publish itself) still publishes terminal state to the client and
+    never leaves the turn with no DONE. A transition that loses its
+    race returns ``transitioned=False`` without publishing, preserving
+    lease-lost semantics; a transition that keeps raising storage
+    errors returns ``storage_failed=True`` after bounded retries and
+    still publishes, so the next message is not refused forever by a
+    row stuck at running.
+    """
+
+    def __init__(self, owner: Any) -> None:
+        self._owner = owner
+
+    async def finish(
+        self,
+        execution: _TurnExecution,
+        *,
+        status: str,
+        error: str = "",
+        failure_code: str = "",
+        retryable: bool = False,
+        done_event: StreamEvent | None = None,
+        trailing_events: tuple[StreamEvent, ...] = (),
+    ) -> tuple[bool, bool]:
+        """Returns ``(transitioned, storage_failed)``."""
+        owner = self._owner
+        for attempt in range(2):
+            try:
+                await owner._flush_buffered_events(execution)
+                break
+            except Exception:
+                logger.warning(
+                    "Terminal flush for turn %s failed (attempt %s).",
+                    execution.turn_id,
+                    attempt + 1,
+                    exc_info=True,
+                )
+                if attempt == 0:
+                    await asyncio.shield(asyncio.sleep(0.2))
+        transitioned = False
+        storage_failed = False
+        for attempt in range(3):
+            try:
+                transitioned = await owner._transition_execution(
+                    execution,
+                    status,
+                    error,
+                    failure_code=failure_code,
+                    retryable=retryable,
+                )
+                break
+            except Exception:
+                storage_failed = True
+                logger.warning(
+                    "Terminal transition for turn %s failed (attempt %s).",
+                    execution.turn_id,
+                    attempt + 1,
+                    exc_info=True,
+                )
+                if attempt < 2:
+                    await asyncio.shield(asyncio.sleep(0.2 * (attempt + 1)))
+        if transitioned or storage_failed:
+            for event in (*trailing_events, done_event):
+                if event is None:
+                    continue
+                try:
+                    await owner._publish_live_event(execution, event)
+                except Exception:
+                    logger.warning(
+                        "Terminal publish for turn %s failed.",
+                        execution.turn_id,
+                        exc_info=True,
+                    )
+            try:
+                await owner._flush_buffered_events(execution)
+            except Exception:
+                logger.warning(
+                    "Post-terminal flush for turn %s failed.",
+                    execution.turn_id,
+                    exc_info=True,
+                )
+        return transitioned, storage_failed
+
+
 class TurnLifecycle:
     def __init__(
         self,
