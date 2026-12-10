@@ -141,6 +141,20 @@ router:
     # fault, so it must not be retried down a different route.
     fallback_on_unsupported_params: false
 
+# Per-million-token USD prices by deployment alias (LEAR-117). Keys are
+# deployment model_name values; an alias without a row records no cost.
+# Verify against the provider page when a model changes.
+pricing:
+  models:
+    dt-main:
+      input_per_million: 1.0
+      output_per_million: 2.7
+      cache_read_per_million: 0.1
+    dt-fast:
+      input_per_million: 0.0498
+      output_per_million: 0.1992
+      cache_read_per_million: 0.000996
+
 # Capabilities are data that tests can assert, not assumptions in code.
 # Every alias names a deployment above; every deployment is named here.
 aliases:

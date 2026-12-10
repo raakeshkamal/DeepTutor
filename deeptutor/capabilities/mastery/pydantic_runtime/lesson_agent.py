@@ -229,8 +229,11 @@ async def run_lesson_agent(
     )
 
     try:
+        from deeptutor.capabilities.mastery.pydantic_runtime.usage import run_with_ttft
+
         with learning_source_access(list(knowledge_bases)):
-            result = await agent.run(
+            result, ttft_seconds, duration_seconds = await run_with_ttft(
+                agent,
                 prompt,
                 output_type=LessonAnswer,
                 usage_limits=budget.usage_limits,
@@ -247,6 +250,8 @@ async def run_lesson_agent(
             session_id=session_id,
             model=str(getattr(agent.model, "model_name", "") or ""),
             started_at=started,
+            ttft_seconds=ttft_seconds,
+            duration_seconds=duration_seconds,
         )
     except LessonUnavailable:
         raise

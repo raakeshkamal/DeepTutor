@@ -129,6 +129,8 @@ async def judge_saved_answers(
     import time
 
     started = time.time()
+    first_event_at: float | None = None
+    agent_model = ""
     ids = [item["question_id"] for item in items]
     if not 1 <= len(ids) <= 4 or len(ids) != len(set(ids)):
         raise AssessmentUnavailable(_NOT_GRADED)
@@ -147,6 +149,7 @@ async def judge_saved_answers(
             workspace_id=current_workspace_id(),
             instructions=_INSTRUCTIONS,
         )
+        agent_model = str(getattr(agent.model, "model_name", "") or "")
         searched = 0
         if knowledge_bases:
             @agent.tool_plain(retries=1)
@@ -185,6 +188,7 @@ async def judge_saved_answers(
         }, ensure_ascii=False)]
 
         async def run_once(note: str = "") -> dict[str, Verdict]:
+            nonlocal first_event_at
             sent = prompt if not note else [prompt[0] + "\n\n" + note]
             async with agent.run_stream_events(
                 sent,
@@ -196,6 +200,8 @@ async def judge_saved_answers(
             ) as events:
                 output = None
                 async for event in events:
+                    if first_event_at is None:
+                        first_event_at = time.time()
                     if isinstance(event, AgentRunResultEvent):
                         output = event.result.output
             if isinstance(output, Verdict):
@@ -264,7 +270,15 @@ async def judge_saved_answers(
     finally:
         from deeptutor.capabilities.mastery.pydantic_runtime.usage import record_agent_usage
 
-        record_agent_usage("assessor", usage, session_id=session_id, started_at=started)
+        record_agent_usage(
+            "assessor",
+            usage,
+            session_id=session_id,
+            started_at=started,
+            model=agent_model,
+            ttft_seconds=(first_event_at - started) if first_event_at is not None else None,
+            duration_seconds=time.time() - started,
+        )
         if shared_usage is not None:
             shared_usage.incr(usage)
 

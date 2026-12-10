@@ -17,6 +17,39 @@ from uuid import uuid4
 logger = logging.getLogger(__name__)
 
 
+async def run_with_ttft(agent: Any, prompt: Any, **kwargs: Any):
+    """Run an agent, measuring time to first streamed event (LEAR-117).
+
+    Returns ``(result, ttft_seconds, duration_seconds)``. Models that
+    cannot stream (a FunctionModel without a stream function, as tests
+    commonly inject) fall back to a plain run with no TTFT measured
+    rather than failing the call.
+    """
+    from pydantic_ai import AgentRunResultEvent
+    from pydantic_ai.models.function import FunctionModel
+
+    started = time.time()
+    model = getattr(agent, "model", None)
+    supports_stream = callable(getattr(agent, "run_stream_events", None)) and not (
+        isinstance(model, FunctionModel) and model.stream_function is None
+    )
+    if not supports_stream:
+        result = await agent.run(prompt, **kwargs)
+        return result, None, time.time() - started
+    first_event_at: float | None = None
+    result = None
+    async with agent.run_stream_events(prompt, **kwargs) as events:
+        async for event in events:
+            if first_event_at is None:
+                first_event_at = time.time()
+            if isinstance(event, AgentRunResultEvent):
+                result = event.result
+    if result is None:
+        raise ValueError("Streamed agent run produced no result.")
+    ttft = (first_event_at - started) if first_event_at is not None else None
+    return result, ttft, time.time() - started
+
+
 def usage_call(
     usage: Any,
     *,
@@ -24,6 +57,7 @@ def usage_call(
     provider: str = "",
     ttft_seconds: float | None = None,
     duration_seconds: float | None = None,
+    pricing: Any = None,
 ) -> dict[str, Any]:
     """Map a pydantic-ai ``RunUsage`` onto the ledger's call fields."""
     call = {
@@ -44,6 +78,19 @@ def usage_call(
     cost = getattr(usage, "cost", None)
     if cost is not None:
         call["cost"] = float(cost)
+    elif pricing is not None:
+        # YAML price table (LEAR-117): cache reads bill at the cache rate
+        # instead of the input rate, everything else at list price.
+        cached = call["cache_read_input_tokens"]
+        call["cost"] = round(
+            (
+                (call["prompt_tokens"] - cached) * float(pricing.input_per_million)
+                + cached * float(pricing.cache_read_per_million)
+                + call["completion_tokens"] * float(pricing.output_per_million)
+            )
+            / 1_000_000,
+            6,
+        )
     if ttft_seconds is not None:
         call["ttft_seconds"] = round(float(ttft_seconds), 3)
     if duration_seconds is not None:
@@ -65,11 +112,20 @@ def record_agent_usage(
     """Write one agent run to the usage ledger. Never raises."""
     if usage is None:
         return
+    pricing = None
+    if model:
+        try:
+            from deeptutor.inference_contract import get_inference_port
+
+            pricing = get_inference_port().contract.pricing.models.get(model)
+        except Exception:
+            pricing = None
     call = usage_call(
         usage,
         model=model,
         ttft_seconds=ttft_seconds,
         duration_seconds=duration_seconds,
+        pricing=pricing,
     )
     _attach_to_turn(call)
     try:
@@ -99,4 +155,4 @@ def _attach_to_turn(call: dict[str, Any]) -> None:
         logger.debug("Could not attach agent usage to the turn", exc_info=True)
 
 
-__all__ = ["record_agent_usage", "usage_call"]
+__all__ = ["record_agent_usage", "run_with_ttft", "usage_call"]

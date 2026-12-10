@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -55,6 +56,8 @@ async def _write_cards(job: ReviewCardJob) -> list[CardDraft]:
             return result.content if result.success else "No passage was retrieved."
 
     budget = factory.budget("card_writer")
+    started = time.time()
+    first_event_at: float | None = None
     with learning_source_access(knowledge_bases):
         async with agent.run_stream_events(
             json.dumps({"objective": job.objective, "knowledge_bases": knowledge_bases}),
@@ -64,6 +67,8 @@ async def _write_cards(job: ReviewCardJob) -> list[CardDraft]:
             timeout=budget.timeout,
         ) as events:
             async for event in events:
+                if first_event_at is None:
+                    first_event_at = time.time()
                 if isinstance(event, AgentRunResultEvent):
                     from deeptutor.capabilities.mastery.pydantic_runtime.usage import (
                         record_agent_usage,
@@ -74,6 +79,11 @@ async def _write_cards(job: ReviewCardJob) -> list[CardDraft]:
                         event.result.usage(),
                         session_id="review-card-writer",
                         model=str(getattr(agent.model, "model_name", "") or ""),
+                        started_at=started,
+                        ttft_seconds=(
+                            (first_event_at - started) if first_event_at is not None else None
+                        ),
+                        duration_seconds=time.time() - started,
                     )
                     return event.result.output.cards
     return []

@@ -8,6 +8,7 @@ or appends to the database directly.
 from __future__ import annotations
 
 import json
+import time
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,6 +62,7 @@ async def run_memory_compactor(
     """Run the no-thinking compactor and return its structured snapshot."""
 
     from deeptutor.capabilities.mastery.pydantic_runtime.factory import AgentFactory
+    from deeptutor.capabilities.mastery.pydantic_runtime.usage import run_with_ttft
 
     factory = AgentFactory()
     agent = factory.build(
@@ -69,7 +71,8 @@ async def run_memory_compactor(
         instructions=_instructions(language),
         max_output_tokens=max_output_tokens,
     )
-    result = await agent.run(material)
+    started = time.time()
+    result, ttft_seconds, duration_seconds = await run_with_ttft(agent, material)
     snapshot = result.output
     if not isinstance(snapshot, MemorySnapshot):
         snapshot = MemorySnapshot.model_validate(snapshot)
@@ -83,7 +86,15 @@ async def run_memory_compactor(
     if run_usage is not None:
         from deeptutor.capabilities.mastery.pydantic_runtime.usage import record_agent_usage
 
-        record_agent_usage("context_compactor", run_usage, session_id=session_id)
+        record_agent_usage(
+            "context_compactor",
+            run_usage,
+            session_id=session_id,
+            model=str(getattr(getattr(agent, "model", None), "model_name", "") or ""),
+            started_at=started,
+            ttft_seconds=ttft_seconds,
+            duration_seconds=duration_seconds,
+        )
         usage = {
             "prompt_tokens": getattr(run_usage, "input_tokens", None) or getattr(
                 run_usage, "prompt_tokens", None

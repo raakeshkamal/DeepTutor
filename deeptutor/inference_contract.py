@@ -79,6 +79,21 @@ class AttributionSpec(_Strict):
     title: str
 
 
+class ModelPriceSpec(_Strict):
+    """USD price per million tokens for one deployment alias (LEAR-117)."""
+
+    input_per_million: float = Field(ge=0)
+    output_per_million: float = Field(ge=0)
+    cache_read_per_million: float = Field(default=0.0, ge=0)
+
+
+class PricingSpec(_Strict):
+    """Per-alias price table used to cost ledger rows when the provider
+    response carries no cost of its own. Keyed by deployment model_name."""
+
+    models: dict[str, ModelPriceSpec] = Field(default_factory=dict)
+
+
 class SecretSource(_Strict):
     """One place a credential may come from. The first that yields wins."""
 
@@ -196,6 +211,9 @@ class InferenceContract(_Strict):
             title="DeepTutor",
         )
     )
+    # Optional for override files written before LEAR-117; deployments
+    # without a price simply record no cost.
+    pricing: PricingSpec = Field(default_factory=PricingSpec)
     secrets: tuple[SecretSpec, ...] = ()
     router: RouterSpec
     aliases: dict[str, AliasSpec]
@@ -261,6 +279,11 @@ class InferenceContract(_Strict):
                             "which is not a declared alias."
                         )
 
+        for alias in self.pricing.models:
+            if alias not in self.aliases:
+                raise ValueError(
+                    f"pricing.models names {alias!r}, which is not a declared alias."
+                )
         declared_secrets = {secret.env for secret in self.secrets}
         if self.rerank is not None and self.rerank.api_key_env not in declared_secrets:
             raise ValueError(

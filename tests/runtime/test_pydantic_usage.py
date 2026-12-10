@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
 from pydantic_ai.usage import RunUsage
 
 from deeptutor.capabilities.mastery.pydantic_runtime import usage as agent_usage
@@ -81,3 +82,92 @@ def test_record_agent_usage_never_raises(monkeypatch):
     monkeypatch.setattr(usage_ledger, "record_call", broken)
     # Measurement must never fail the lesson it is measuring.
     agent_usage.record_agent_usage("assessor", RunUsage(input_tokens=1))
+
+
+def test_usage_call_prices_from_the_table_when_provider_reports_no_cost():
+    from deeptutor.inference_contract import ModelPriceSpec
+
+    pricing = ModelPriceSpec(
+        input_per_million=1.0, output_per_million=2.7, cache_read_per_million=0.1
+    )
+    usage = RunUsage(input_tokens=1_000_000, cache_read_tokens=1000, output_tokens=500_000)
+
+    call = agent_usage.usage_call(usage, model="dt-main", pricing=pricing)
+
+    assert call["cost"] == 2.3491
+
+
+def test_record_agent_usage_resolves_shipped_pricing_by_alias(monkeypatch, tmp_path):
+    monkeypatch.setenv("DEEPTUTOR_ROUTER_PRIMARY_KEY", "dummy")
+    recorded = {}
+    monkeypatch.setattr(usage_ledger, "ledger_path", lambda: tmp_path / "usage.sqlite3")
+    monkeypatch.setattr(
+        usage_ledger,
+        "record_call",
+        lambda path, call, **kwargs: recorded.update(call=call, **kwargs),
+    )
+
+    agent_usage.record_agent_usage(
+        "tutor", RunUsage(input_tokens=1000, output_tokens=100), model="dt-main"
+    )
+
+    assert recorded["call"]["cost"] > 0
+
+
+@pytest.mark.asyncio
+async def test_assessor_records_ttft_and_model(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace as _NS
+
+    from deeptutor.capabilities.mastery.pydantic_runtime import assessor as assessor_module
+    from deeptutor.learning.semantic_assessment import Verdict
+
+    captured: dict = {}
+
+    class _Event:
+        def __init__(self, output):
+            self.result = _NS(output=output)
+
+    class _Agent:
+        model = _NS(model_name="dt-fast")
+
+        @asynccontextmanager
+        async def run_stream_events(self, _sent, **_kwargs):
+            async def stream():
+                yield _Event(Verdict(result="correct", confidence=0.9, feedback="ok"))
+
+            yield stream()
+
+    class _Factory:
+        def budget(self, _role):
+            return _NS(timeout=5.0, usage_limits=None)
+
+        def build(self, _role, **_kwargs):
+            return _Agent()
+
+    monkeypatch.setattr(assessor_module, "AgentFactory", _Factory)
+    monkeypatch.setattr(assessor_module, "AgentRunResultEvent", _Event)
+    monkeypatch.setattr(
+        agent_usage,
+        "record_agent_usage",
+        lambda role, usage, **kwargs: captured.update(role=role, **kwargs),
+    )
+
+    await assessor_module.judge_saved_answers(
+        [
+            {
+                "question_id": "q1",
+                "knowledge_point_id": "kp1",
+                "question_type": "open",
+                "prompt": "Explain it.",
+                "answer": "Because reasons.",
+            }
+        ],
+        session_id="session-1",
+        knowledge_bases=(),
+    )
+
+    assert captured["role"] == "assessor"
+    assert captured["model"] == "dt-fast"
+    assert captured["ttft_seconds"] is not None and captured["ttft_seconds"] >= 0
+    assert captured["duration_seconds"] is not None
