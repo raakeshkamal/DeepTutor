@@ -116,9 +116,28 @@ def resolve_answer(answer: str, options: dict[str, str]) -> str:
     return contained[0] if len(contained) == 1 else ""
 
 
+_WRAPPER_CHARS = "`*_$"
+
+
+def _strip_wrappers(value: str) -> str:
+    """Strip Markdown code/emphasis/math wrappers from both ends.
+
+    `` `C` ``, ``*B*``, ``__A__``, ``$D$`` and nested mixes all reduce to
+    the bare text, so a learner who writes the label with formatting
+    still picks exactly one option (LEAR-132). Applied symmetrically by
+    ``_squeezed`` on both sides of every comparison.
+    """
+    text = str(value or "").strip()
+    previous = None
+    while previous != text:
+        previous = text
+        text = text.strip().strip(_WRAPPER_CHARS).strip()
+    return text
+
+
 def _squeezed(value: str) -> str:
-    """Case-folded with all whitespace removed, for comparing formulas."""
-    return "".join(str(value or "").split()).casefold()
+    """Case-folded with wrappers stripped and all whitespace removed."""
+    return "".join(_strip_wrappers(value).split()).casefold()
 
 
 def _mentioned_labels(text: str, labels: Iterable[str]) -> list[str]:
@@ -149,7 +168,7 @@ def resolve_choice_submission(answer: str, options: dict[str, str]) -> str:
     Registration stays separately forgiving of a model-supplied body fragment
     through :func:`resolve_answer`.
     """
-    candidate = str(answer or "").strip()
+    candidate = _strip_wrappers(answer)
     if not candidate:
         return ""
     key = candidate.upper()

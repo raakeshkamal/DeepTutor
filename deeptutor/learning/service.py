@@ -302,6 +302,56 @@ def assign_objective_identities(
     }
 
 
+def _local_choice_verdict(item: dict[str, Any]):
+    """Local verdict for a labelled tap, or None to let the assessor decide.
+
+    The stored key is verified by deriving its label: exactly one option
+    body must match the expected answer after wrapper stripping and
+    whitespace folding (LEAR-132). Ambiguous or unverifiable keys stay
+    unresolved and fall through to the assessor untouched.
+    """
+    from deeptutor.learning import semantic_assessment as semantic
+    from deeptutor.learning.pending import _squeezed, resolve_choice_submission
+
+    options = item.get("options")
+    if not isinstance(options, dict) or not options:
+        return None
+    picked = resolve_choice_submission(str(item.get("answer") or ""), options)
+    if not picked:
+        return None
+    key = _squeezed(str(item.get("expected_answer") or ""))
+    if not key:
+        return None
+    matches = [label for label, body in options.items() if _squeezed(body) == key]
+    if len(matches) != 1:
+        return None
+    correct = picked == matches[0]
+    return semantic.Verdict(
+        result="correct" if correct else "incorrect",
+        confidence=1.0,
+        feedback="Correct." if correct else "Incorrect.",
+    )
+
+
+def _local_first_choice_judge(judge: Any) -> Any:
+    """Wrap a semantic judge so labelled taps grade locally first (LEAR-132)."""
+
+    async def wrapped(config: Any, items: list[dict[str, Any]]) -> dict[str, Any]:
+        verdicts: dict[str, Any] = {}
+        remaining: list[dict[str, Any]] = []
+        for item in items:
+            local = _local_choice_verdict(item)
+            if local is None:
+                remaining.append(item)
+            else:
+                verdicts[item["question_id"]] = local
+        if remaining:
+            verdicts.update(await judge(config, remaining))
+        return verdicts
+
+    return wrapped
+
+
 class MasteryInteractionError(RuntimeError):
     """Base error for invalid durable question lifecycle transitions."""
 
@@ -2910,7 +2960,9 @@ class LearningService:
                     }
                 )
             if items:
-                decisions = await judge(config, items)
+                # Labelled taps grade locally against the verified key;
+                # anything unresolved still goes to the assessor (LEAR-132).
+                decisions = await _local_first_choice_judge(judge)(config, items)
                 verdicts.update({key: value.receipt() for key, value in decisions.items()})
         except (semantic.AssessmentUnavailable, LessonUnavailable) as exc:
             raise MasteryInteractionError(GRADING_UNAVAILABLE_MESSAGE) from exc
