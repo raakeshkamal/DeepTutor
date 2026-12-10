@@ -62,6 +62,15 @@ router:
         allowed_openai_params: [reasoning_effort]
         timeout: 600
         max_retries: 0
+        # Prompt-cache breakpoints (LEAR-119): inert on non-Anthropic
+        # models today, active the moment an alias serves one.
+        cache_control_injection_points:
+          - location: message
+            role: system
+            index: null
+          - location: message
+            index: -1
+          - location: tool_config
         extra_headers:
           HTTP-Referer: *openrouter_referer
           X-OpenRouter-Title: *openrouter_title
@@ -84,6 +93,15 @@ router:
         allowed_openai_params: [reasoning_effort]
         timeout: 600
         max_retries: 0
+        # Prompt-cache breakpoints (LEAR-119): inert on non-Anthropic
+        # models today, active the moment an alias serves one.
+        cache_control_injection_points:
+          - location: message
+            role: system
+            index: null
+          - location: message
+            index: -1
+          - location: tool_config
         extra_headers:
           HTTP-Referer: *openrouter_referer
           X-OpenRouter-Title: *openrouter_title

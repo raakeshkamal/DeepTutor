@@ -90,8 +90,25 @@ def _stub() -> ThreadingHTTPServer:
     return server
 
 
-def _contract(tmp_path: Path, primary: str, secondary: str, *, settings=None) -> Path:
+def _contract(tmp_path: Path, primary: str, secondary: str, *, settings=None, cache_points=False) -> Path:
     """One schema-2 contract with two deployments aimed at the given stubs."""
+    primary_params = {
+        "model": "openai/primary",
+        "api_base": primary,
+        "api_key": "${DT_TEST_KEY}",
+        "timeout": 5,
+        "max_retries": 0,
+        "extra_headers": {
+            "X-Trace": "unit",
+            "x-test-session": "__placeholder__",
+        },
+    }
+    if cache_points:
+        primary_params["cache_control_injection_points"] = [
+            {"location": "message", "role": "system", "index": None},
+            {"location": "message", "index": -1},
+            {"location": "tool_config"},
+        ]
     document = {
         "schema_version": 2,
         "session": {"header": "x-test-session", "placeholder": "__placeholder__"},
@@ -100,17 +117,7 @@ def _contract(tmp_path: Path, primary: str, secondary: str, *, settings=None) ->
             "deployments": [
                 {
                     "model_name": "primary",
-                    "litellm_params": {
-                        "model": "openai/primary",
-                        "api_base": primary,
-                        "api_key": "${DT_TEST_KEY}",
-                        "timeout": 5,
-                        "max_retries": 0,
-                        "extra_headers": {
-                            "X-Trace": "unit",
-                            "x-test-session": "__placeholder__",
-                        },
-                    },
+                    "litellm_params": primary_params,
                     "model_info": {"id": "primary-1", "mode": "chat"},
                 },
                 {
@@ -148,13 +155,14 @@ def contract_env(tmp_path, monkeypatch):
     servers: list[ThreadingHTTPServer] = []
     paths: list[Path] = []
 
-    def build(**settings):
+    def build(cache_points=False, **settings):
         primary, secondary = _stub(), _stub()
         servers.extend([primary, secondary])
         path = _contract(
             tmp_path,
             f"http://127.0.0.1:{primary.server_port}/v1",
             f"http://127.0.0.1:{secondary.server_port}/v1",
+            cache_points=cache_points,
             **settings,
         )
         paths.append(path)
@@ -290,6 +298,20 @@ def test_error_payload_preserves_cause_chain_without_messages() -> None:
     assert payload["cause"] == "RuntimeError"
     assert payload["causes"] == ["RuntimeError"]
     assert "secret" not in json.dumps(payload)
+
+
+def test_cache_injection_points_are_inert_for_plain_openai_models(contract_env) -> None:
+    # LEAR-119: breakpoints ship on the real deployments for Anthropic
+    # models. On a plain OpenAI-dialect model LiteLLM must accept the
+    # param and pass the request through untouched.
+    primary, secondary = contract_env(cache_points=True)
+    response = _post(
+        "/v1/chat/completions",
+        {"model": "primary", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "hello"
+    assert len(primary.calls) == 1
 
 
 def test_unknown_router_setting_is_rejected(contract_env) -> None:
