@@ -29,6 +29,10 @@ jobs:
           uv run --frozen deeptutor module list
           uv run --frozen deeptutor plugin list
       - name: Kept Python tests
+        env:
+          # Dummy fixture credential only: expansion happens at first
+          # model use, and no test may require a real-looking key (LEAR-84).
+          DEEPTUTOR_ROUTER_PRIMARY_KEY: dummy-fixture-key
         run: uv run --frozen pytest -q
 
   web:

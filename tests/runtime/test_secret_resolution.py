@@ -8,7 +8,12 @@ from pathlib import Path
 
 import yaml
 
-from deeptutor.inference_contract import load_contract, resolve_secrets, secret_value
+from deeptutor.inference_contract import (
+    expanded_model_list,
+    load_contract,
+    resolve_secrets,
+    secret_value,
+)
 from deeptutor.services.llm import inference_router
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,8 +71,13 @@ def test_file_sourced_secret_expands_without_entering_environ(tmp_path, monkeypa
 
     contract = load_contract(_minimal_contract(tmp_path))
 
+    # Credentials stay literal until first model use (LEAR-84).
     deployment = contract.router.deployments[0]
-    assert deployment.litellm_params["api_key"] == "file-value"
+    assert deployment.litellm_params["api_key"] == "${DT_FILE_KEY}"
+    assert "DT_FILE_KEY" not in os.environ
+
+    expanded = expanded_model_list(contract)
+    assert expanded[0]["litellm_params"]["api_key"] == "file-value"
     assert "DT_FILE_KEY" not in os.environ
 
 

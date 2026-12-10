@@ -34,6 +34,7 @@ except ImportError:  # pragma: no cover
 
 from deeptutor.inference_contract import (
     InferenceContract,
+    expanded_model_list,
     get_inference_port,
 )
 from deeptutor.services.llm.error_mapping import retry_after_seconds
@@ -83,14 +84,7 @@ def build_router(contract: InferenceContract) -> Any:
             f"Known keys include: {sorted(accepted)[:12]}..."
         )
 
-    model_list = [
-        {
-            "model_name": deployment.model_name,
-            "litellm_params": dict(deployment.litellm_params),
-            "model_info": dict(deployment.model_info),
-        }
-        for deployment in contract.router.deployments
-    ]
+    model_list = expanded_model_list(contract)
     if not model_list:
         from deeptutor.inference_contract import ContractError
 

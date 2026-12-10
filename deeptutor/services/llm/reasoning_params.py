@@ -8,36 +8,81 @@ from deeptutor.inference_contract import get_inference_port
 
 # Every model-family decision is declared in inference.yaml. Only the wire
 # shapes (how a style name becomes a provider payload) stay as code below.
-_TABLES = get_inference_port().contract.provider_thinking
+# The tables load lazily on first use (LEAR-84): importing this module
+# must not load the contract or resolve any secret, so test collection
+# works with no router key set. External importers still get plain
+# module constants through __getattr__ below.
+_TABLES = None
+_TABLES_LOADED = False
+RETRY_REASONING_EFFORT: str
+_THINKING_OFF_EFFORTS: frozenset[str]
+_EFFORT_LEVELS: frozenset[str]
+_PROVIDER_THINKING_STYLES: dict[str, str]
+_PROVIDER_REASONING_PATTERNS: dict[str, tuple[str, ...]]
+_PROVIDER_DEFAULT_OFF_PATTERNS: dict[str, tuple[str, ...]]
+_MINIMAL_NOT_OFF_PATTERNS: dict[str, tuple[str, ...]]
+_CUSTOM_MODEL_THINKING_STYLES: tuple[tuple[tuple[str, ...], str], ...]
+_THINKING_DISABLED_BY_DEFAULT_MODELS: tuple[str, ...]
+_THINKING_DISABLED_BY_DEFAULT: tuple[tuple[str, str], ...]
 
-#: Reasoning level to ask for on a second attempt, after a first one spent its
-#: whole ``max_tokens`` budget thinking and returned no answer.
-RETRY_REASONING_EFFORT = _TABLES.retry_reasoning_effort
+_LAZY_CONSTANTS = frozenset({
+    "RETRY_REASONING_EFFORT",
+    "_THINKING_OFF_EFFORTS",
+    "_EFFORT_LEVELS",
+    "_PROVIDER_THINKING_STYLES",
+    "_PROVIDER_REASONING_PATTERNS",
+    "_PROVIDER_DEFAULT_OFF_PATTERNS",
+    "_MINIMAL_NOT_OFF_PATTERNS",
+    "_CUSTOM_MODEL_THINKING_STYLES",
+    "_THINKING_DISABLED_BY_DEFAULT_MODELS",
+    "_THINKING_DISABLED_BY_DEFAULT",
+})
+
+
+def _load_tables() -> None:
+    global _TABLES, _TABLES_LOADED
+    global RETRY_REASONING_EFFORT, _THINKING_OFF_EFFORTS, _EFFORT_LEVELS
+    global _PROVIDER_THINKING_STYLES, _PROVIDER_REASONING_PATTERNS
+    global _PROVIDER_DEFAULT_OFF_PATTERNS, _MINIMAL_NOT_OFF_PATTERNS
+    global _CUSTOM_MODEL_THINKING_STYLES, _THINKING_DISABLED_BY_DEFAULT_MODELS
+    global _THINKING_DISABLED_BY_DEFAULT
+    if _TABLES_LOADED:
+        return
+    _TABLES = get_inference_port().contract.provider_thinking
+    RETRY_REASONING_EFFORT = _TABLES.retry_reasoning_effort
+    _THINKING_OFF_EFFORTS = frozenset(_TABLES.off_efforts)
+    _EFFORT_LEVELS = frozenset(_TABLES.effort_levels)
+    _PROVIDER_THINKING_STYLES = dict(_TABLES.provider_styles)
+    _PROVIDER_REASONING_PATTERNS = {
+        name: tuple(patterns) for name, patterns in _TABLES.provider_reasoning_patterns.items()
+    }
+    _PROVIDER_DEFAULT_OFF_PATTERNS = {
+        name: tuple(patterns) for name, patterns in _TABLES.default_off_patterns.items()
+    }
+    _MINIMAL_NOT_OFF_PATTERNS = {
+        name: tuple(patterns) for name, patterns in _TABLES.minimal_not_off_patterns.items()
+    }
+    _CUSTOM_MODEL_THINKING_STYLES = tuple(
+        (tuple(entry.patterns), entry.style) for entry in _TABLES.custom_model_thinking_styles
+    )
+    _THINKING_DISABLED_BY_DEFAULT_MODELS = tuple(_TABLES.disabled_by_default_models)
+    _THINKING_DISABLED_BY_DEFAULT = tuple(
+        (provider, model) for provider, model in _TABLES.disabled_by_default
+    )
+    _TABLES_LOADED = True
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_CONSTANTS:
+        _load_tables()
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 _THINKING_STYLE_MAP = {
     "thinking_type": lambda enabled: {"thinking": {"type": "enabled" if enabled else "disabled"}},
     "enable_thinking": lambda enabled: {"enable_thinking": enabled},
     "reasoning_split": lambda enabled: {"reasoning_split": enabled},
 }
-_THINKING_OFF_EFFORTS = frozenset(_TABLES.off_efforts)
-_EFFORT_LEVELS = frozenset(_TABLES.effort_levels)
-_PROVIDER_THINKING_STYLES = dict(_TABLES.provider_styles)
-_PROVIDER_REASONING_PATTERNS = {
-    name: tuple(patterns) for name, patterns in _TABLES.provider_reasoning_patterns.items()
-}
-_PROVIDER_DEFAULT_OFF_PATTERNS: dict[str, tuple[str, ...]] = {
-    name: tuple(patterns) for name, patterns in _TABLES.default_off_patterns.items()
-}
-_MINIMAL_NOT_OFF_PATTERNS: dict[str, tuple[str, ...]] = {
-    name: tuple(patterns) for name, patterns in _TABLES.minimal_not_off_patterns.items()
-}
-_CUSTOM_MODEL_THINKING_STYLES: tuple[tuple[tuple[str, ...], str], ...] = tuple(
-    (tuple(entry.patterns), entry.style) for entry in _TABLES.custom_model_thinking_styles
-)
-_THINKING_DISABLED_BY_DEFAULT_MODELS = tuple(_TABLES.disabled_by_default_models)
-_THINKING_DISABLED_BY_DEFAULT = tuple(
-    (provider, model) for provider, model in _TABLES.disabled_by_default
-)
 
 
 def minimax_reasoning_kwargs(
@@ -48,6 +93,7 @@ def minimax_reasoning_kwargs(
     See https://platform.minimax.io/docs/api-reference/text-openai-api and
     https://platform.minimax.io/docs/api-reference/text-anthropic-api.
     """
+    _load_tables()
     name = model.lower()
     if name not in set(_TABLES.minimax_models):
         return None
@@ -106,6 +152,7 @@ def _disable_thinking_by_default(provider_name: str, model_name: str) -> bool:
 
 
 def default_reasoning_effort_for(provider: str | None, model: str | None) -> str | None:
+    _load_tables()
     """Return the implicit ``reasoning_effort`` for ``provider``/``model``, if any.
 
     Used by callers that don't go through :func:`build_openai_compatible_reasoning_kwargs`.
@@ -125,6 +172,7 @@ def default_reasoning_effort_for(provider: str | None, model: str | None) -> str
 
 
 def thinking_off_effort_for(provider: str | None, model: str | None) -> str:
+    _load_tables()
     """The lowest effort *model* actually accepts as "thinking off".
 
     ``"none"`` for almost everything, ``"minimal"`` for the families that
@@ -156,6 +204,7 @@ def build_openai_compatible_reasoning_kwargs(
     ``custom`` bindings need model-family inference because their endpoint is
     user supplied and therefore cannot be identified by provider name alone.
     """
+    _load_tables()
     provider_name = _spec_name(spec, binding)
     model_name = model or ""
     # Declared in inference.yaml: providers that take a neutral `reasoning`

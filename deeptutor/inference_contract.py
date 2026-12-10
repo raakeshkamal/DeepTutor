@@ -377,13 +377,21 @@ class ContractInferencePort:
         return max(lower, key=lambda level: _EFFORT_ORDER.index(level))
 
 
-def _expand(value: Any, secrets: Mapping[str, str] | None = None, path: str = "") -> Any:
+def _expand(
+    value: Any,
+    secrets: Mapping[str, str] | None = None,
+    path: str = "",
+    defer_names: frozenset[str] = frozenset(),
+) -> Any:
     """Expand ${NAME} recursively. A missing variable is a loud failure.
 
     Lookup order is the process environment first, then the resolved
     secret values from resolve_secrets. Nothing is copied into
     os.environ (LEAR-105); expansion is where file-sourced credentials
-    enter deployment params, as literal values.
+    enter deployment params, as literal values. Names in ``defer_names``
+    that resolve nowhere stay literal: deployment credentials expand
+    only when a model is first used (LEAR-84), so loading the contract
+    for its shape never needs a key present.
     """
     if isinstance(value, str):
         def replace(match: re.Match[str]) -> str:
@@ -392,14 +400,16 @@ def _expand(value: Any, secrets: Mapping[str, str] | None = None, path: str = ""
                 return os.environ[name]
             if secrets and name in secrets:
                 return secrets[name]
+            if name in defer_names:
+                return match.group(0)
             raise ContractError(
                 f"inference.yaml needs environment variable {name!r} at {path or 'root'}."
             )
         return _ENV_REF.sub(replace, value)
     if isinstance(value, dict):
-        return {key: _expand(item, secrets, f"{path}.{key}" if path else str(key)) for key, item in value.items()}
+        return {key: _expand(item, secrets, f"{path}.{key}" if path else str(key), defer_names) for key, item in value.items()}
     if isinstance(value, list):
-        return [_expand(item, secrets, f"{path}[{index}]") for index, item in enumerate(value)]
+        return [_expand(item, secrets, f"{path}[{index}]", defer_names) for index, item in enumerate(value)]
     return value
 
 
@@ -522,11 +532,44 @@ def _load_path(path: str, stamp: tuple[int, int]) -> InferenceContract:
         raise ContractError(f"Cannot read inference contract {file}: {exc}") from exc
     if not isinstance(raw, dict):
         raise ContractError(f"Inference contract {file} must be a YAML mapping.")
-    secrets = resolve_secrets(raw)
+    declared_secrets = frozenset(
+        str(entry.get("env"))
+        for entry in raw.get("secrets") or ()
+        if isinstance(entry, dict) and entry.get("env")
+    )
     try:
-        return InferenceContract.model_validate(_expand(raw, secrets))
+        # Declared credentials stay literal until first model use
+        # (LEAR-84): loading the contract reads no secret files and
+        # needs no key present. expanded_model_list resolves them when
+        # the router is built.
+        return InferenceContract.model_validate(
+            _expand(raw, None, defer_names=declared_secrets)
+        )
     except ValueError as exc:
         raise ContractError(f"Invalid inference contract {file}: {exc}") from exc
+
+
+def expanded_model_list(contract: InferenceContract) -> list[dict[str, Any]]:
+    """Router model_list with credentials substituted at first use (LEAR-84).
+
+    Secret-backed references stay literal in the loaded contract so
+    importing and reading configuration never needs a key. Building the
+    router is the first model use, so expansion — and the loud failure
+    for a missing credential — happens here instead.
+    """
+    secrets: dict[str, str] = {}
+    for spec in contract.secrets:
+        value = _resolve_secret_sources([source.model_dump() for source in spec.sources])
+        if value:
+            secrets[spec.env] = value
+    return [
+        {
+            "model_name": deployment.model_name,
+            "litellm_params": _expand(dict(deployment.litellm_params), secrets),
+            "model_info": dict(deployment.model_info),
+        }
+        for deployment in contract.router.deployments
+    ]
 
 
 def load_contract(path: str | Path | None = None) -> InferenceContract:
