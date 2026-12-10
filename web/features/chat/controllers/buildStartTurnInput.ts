@@ -9,8 +9,6 @@ import type {
 
 const RUNTIME_ONLY_CONFIG_KEYS = new Set([
   "_persist_user_message",
-  "_regenerate",
-  "_regenerated_from_message_id",
   "_superseded_turn_id",
   "auto_route",
   "followup_question_context",
@@ -116,8 +114,6 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
       ? { parent_message_id: input.parentMessageId }
       : {}),
     persist_user_message: input.persistUserMessage ?? true,
-    regenerate: input.regenerate ?? false,
-    regenerated_from_message_id: input.regeneratedFromMessageId ?? null,
     superseded_turn_id: input.supersededTurnId ?? null,
     followup_question_context: input.followupQuestionContext ?? null,
     selection_tutor_context: input.selectionTutorContext ?? null,

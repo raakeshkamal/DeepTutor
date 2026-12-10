@@ -197,15 +197,6 @@ class DeepTutorApp:
             return await self.turns.submit_user_reply(turn_id, text=text, answers=answers)
 
     @_in_app_workspace
-    async def regenerate_last_turn(
-        self,
-        session_id: str,
-        overrides: dict[str, Any] | None = None,
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        await self.container.start()
-        return await self.turns.regenerate_last_turn(session_id, overrides=overrides)
-
-    @_in_app_workspace
     async def list_sessions(self, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
         await self.container.start()
         return await self.turns.list_sessions(limit=limit, offset=offset)

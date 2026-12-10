@@ -1927,7 +1927,6 @@ export const ChatMessageList = memo(function ChatMessageList({
   sessionId,
   language,
   onCopyAssistantMessage,
-  onRegenerateMessage,
   canResendLastTurn = false,
   onResendLastTurn,
   onRetryTurn,
@@ -1960,7 +1959,6 @@ export const ChatMessageList = memo(function ChatMessageList({
   sessionId?: string | null;
   language?: string;
   onCopyAssistantMessage: CopyHandler;
-  onRegenerateMessage: () => void;
   /** True when the last turn failed (not cancelled) and streaming has
    *  stopped. Drives the Resend affordance on the trailing assistant. */
   canResendLastTurn?: boolean;
@@ -2026,7 +2024,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   /** A surface's own actions on a finished reply, after the shared ones —
    *  the note companion's "add to the page" lives here. */
   assistantActions?: (message: ChatMessageItem) => ReactNode;
-  /** A narrow side surface keeps only copy, regenerate and its own actions:
+  /** A narrow side surface keeps only copy and its own actions:
    *  read-aloud, delete and the usage line belong to the full chat. */
   compactActions?: boolean;
   /** Little Tutor threads opened from a message, keyed by that message id
@@ -2342,13 +2340,6 @@ export const ChatMessageList = memo(function ChatMessageList({
             ?.retryable,
         );
         const isLastAssistant = i === lastRenderedAssistantIndex;
-        const showRegenerate =
-          !isStreaming &&
-          isLastAssistant &&
-          Boolean(pairedUserMessage) &&
-          (!pairedUserMessage?.capability ||
-            pairedUserMessage?.capability === "chat") &&
-          (showActions || terminalErrorRetryable);
         const showResend =
           !isStreaming &&
           isLastAssistant &&
@@ -2359,7 +2350,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         // sibling of this one, under the same parent.
         const retryTarget =
           onRetryTurn &&
-          (showRegenerate || showResend) &&
+          showResend &&
           pairedUserMessage?.id != null &&
           pairedUserMessage.id > 0 &&
           !pairedUserMessage.failedSubmission
@@ -2430,16 +2421,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                       ? t("The turn was interrupted.")
                       : t("No response was generated. Please try again."))}
                   </span>
-                  {showRegenerate ? (
-                    <button
-                      type="button"
-                      onClick={() => onRegenerateMessage()}
-                      className="shrink-0 rounded-md px-2 py-1 text-[11.5px] font-medium text-[var(--destructive)] hover:bg-[var(--destructive)]/10"
-                    >
-                      {t("Retry")}
-                    </button>
-                  ) : null}
-                  {showResend && !showRegenerate ? (
+                  {showResend ? (
                     <button
                       type="button"
                       onClick={() => onResendLastTurn?.()}
@@ -2463,20 +2445,13 @@ export const ChatMessageList = memo(function ChatMessageList({
                     )}
                     {/* One way to try a turn again. Where the surface can
                         take the turn back into its composer, Retry does that
-                        and the learner edits before sending; elsewhere it
-                        reruns the turn as it was. Regenerate and Resend were
-                        two identical icons offered side by side. */}
+                        and the learner edits before sending; elsewhere Resend
+                        reruns the turn as it was. */}
                     {retryTarget ? (
                       <RoughActionButton
                         icon={RotateCcw}
                         label={t("Retry")}
                         onClick={() => onRetryTurn?.(retryTarget)}
-                      />
-                    ) : showActions && showRegenerate ? (
-                      <RoughActionButton
-                        icon={RefreshCcw}
-                        label={t("Regenerate")}
-                        onClick={() => onRegenerateMessage()}
                       />
                     ) : showResend ? (
                       <RoughActionButton

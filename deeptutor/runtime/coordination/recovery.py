@@ -89,7 +89,7 @@ class TurnRecoveryService:
             TurnStatus.FAILED.value,
             expected_status=str(turn["status"]),
             fencing_token=token,
-            error="The worker executing this turn was lost; regenerate to retry",
+            error="The worker executing this turn was lost; retry the turn",
             failure_code=TurnFailureCode.WORKER_LOST.value,
             retryable=True,
         )
@@ -104,7 +104,7 @@ class TurnRecoveryService:
                     "type": "error",
                     "source": "turn_recovery",
                     "stage": "recovery",
-                    "content": "The worker executing this turn was lost; regenerate to retry",
+                    "content": "The worker executing this turn was lost; retry the turn",
                     "metadata": {
                         "turn_terminal": True,
                         "status": TurnStatus.FAILED.value,

@@ -1147,26 +1147,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/knowledge-bases/{kb_name}/sync-web": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Sync Web Sources
-     * @description Run one bounded crawl-and-sync pass for every enabled web source.
-     */
-    readonly post: operations["sync_web_sources_api_knowledge_bases__kb_name__sync_web_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/knowledge-bases/{kb_name}/upload": {
     readonly parameters: {
       readonly query?: never;
@@ -1222,142 +1202,6 @@ export interface paths {
     };
     /** Kb Visual Coverage */
     readonly get: operations["kb_visual_coverage_api_knowledge_bases__kb_name__visual_coverage_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /** Add Web Source */
-    readonly post: operations["add_web_source_api_knowledge_bases__kb_name__web_source_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source-sync": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Get Web Source Sync Jobs */
-    readonly get: operations["get_web_source_sync_jobs_api_knowledge_bases__kb_name__web_source_sync_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source/{source_id}": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    readonly post?: never;
-    /** Remove Web Source */
-    readonly delete: operations["remove_web_source_api_knowledge_bases__kb_name__web_source__source_id__delete"];
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source/{source_id}/cancel": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /** Cancel Web Source Sync */
-    readonly post: operations["cancel_web_source_sync_api_knowledge_bases__kb_name__web_source__source_id__cancel_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source/{source_id}/pairings": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Get Web Source Pairings */
-    readonly get: operations["get_web_source_pairings_api_knowledge_bases__kb_name__web_source__source_id__pairings_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source/{source_id}/retry": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /** Retry Web Source Sync */
-    readonly post: operations["retry_web_source_sync_api_knowledge_bases__kb_name__web_source__source_id__retry_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-source/{source_id}/schedule": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /** Update Web Source Schedule */
-    readonly put: operations["update_web_source_schedule_api_knowledge_bases__kb_name__web_source__source_id__schedule_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/web-sources": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Get Web Sources */
-    readonly get: operations["get_web_sources_api_knowledge_bases__kb_name__web_sources_get"];
     readonly put?: never;
     readonly post?: never;
     readonly delete?: never;
@@ -1831,9 +1675,10 @@ export interface paths {
      * Rename Progress
      * @description Rename a path — the only edit that is the learner's rather than the tutor's.
      *
-     *     Guarded like every other path mutation so a rename cannot interleave with a
-     *     tutoring turn's own commit, and emitted as an event so the activity feed
-     *     records who called it what.
+     *     Label-only and non-structural, so it never cancels a live turn
+     *     (LEAR-125): the store transaction serializes the rename against turn
+     *     commits. Emitted as an event so the activity feed records who called
+     *     it what.
      */
     readonly patch: operations["rename_progress_api_mastery_paths_progress__book_id__patch"];
     readonly trace?: never;
@@ -4513,21 +4358,6 @@ export interface components {
       /** Repo */
       readonly repo: string;
     };
-    /** AddWebSourceRequest */
-    readonly AddWebSourceRequest: {
-      /**
-       * Max Depth
-       * @default 3
-       */
-      readonly max_depth: number;
-      /**
-       * Max Pages
-       * @default 200
-       */
-      readonly max_pages: number;
-      /** Url */
-      readonly url: string;
-    };
     /**
      * AdminBatchDeleteRequest
      * @description Usernames for an admin-initiated batch deletion.
@@ -4593,45 +4423,6 @@ export interface components {
       readonly user_id?: string | null;
       /** Username */
       readonly username?: string | null;
-    };
-    /** BilingualPairingInfo */
-    readonly BilingualPairingInfo: {
-      /** Pairing Id */
-      readonly pairing_id: string;
-      /**
-       * Pairing Method
-       * @default hreflang
-       */
-      readonly pairing_method: string;
-      /**
-       * Source File
-       * @default
-       */
-      readonly source_file: string;
-      /**
-       * Source Lang
-       * @default
-       */
-      readonly source_lang: string;
-      /** Source Url */
-      readonly source_url: string;
-      /**
-       * Target File
-       * @default
-       */
-      readonly target_file: string;
-      /**
-       * Target Lang
-       * @default
-       */
-      readonly target_lang: string;
-      /** Target Url */
-      readonly target_url: string;
-      /**
-       * Updated At
-       * @default 0
-       */
-      readonly updated_at: number;
     };
     /** Body_admin_import_users_api_auth_users_import_post */
     readonly Body_admin_import_users_api_auth_users_import_post: {
@@ -5287,21 +5078,9 @@ export interface components {
     readonly LanguageUpdate: {
       /**
        * Language
-       * @enum {string}
+       * @constant
        */
-      readonly language:
-        | "en"
-        | "zh"
-        | "fr"
-        | "de"
-        | "uk"
-        | "pl"
-        | "pt"
-        | "vi"
-        | "ja"
-        | "tr"
-        | "it"
-        | "hu";
+      readonly language: "en";
     };
     /** LearnerOverrideRequest */
     readonly LearnerOverrideRequest: {
@@ -5332,10 +5111,7 @@ export interface components {
     readonly LearningPageCustomization: {
       /** Hidden Features */
       readonly hidden_features?: readonly (
-        | "books"
-        | "mastery"
-        | "practice"
-        | "reading"
+        "books" | "mastery" | "practice" | "reading"
       )[];
     };
     /**
@@ -5358,8 +5134,7 @@ export interface components {
        */
       readonly mode: "disabled" | "enabled";
       readonly selection?:
-        | components["schemas"]["LightRagModelSelection"]
-        | null;
+        components["schemas"]["LightRagModelSelection"] | null;
     };
     /**
      * LightRagModelSelection
@@ -6259,8 +6034,7 @@ export interface components {
       readonly pinned?: boolean | null;
       /** Session Kind */
       readonly session_kind?:
-        | ("chat" | "selection_tutor" | "immersive_reading")
-        | null;
+        ("chat" | "selection_tutor" | "immersive_reading") | null;
       /** Tutor Source Message Id */
       readonly tutor_source_message_id?: number | string | null;
       /** Workspace Id */
@@ -6630,8 +6404,7 @@ export interface components {
       readonly llm_selection: components["schemas"]["LLMSelection"] | null;
       /** @default null */
       readonly mastery_answer:
-        | components["schemas"]["MasteryCardAnswer"]
-        | null;
+        components["schemas"]["MasteryCardAnswer"] | null;
       /**
        * Mastery Path Id
        * @default null
@@ -6653,11 +6426,7 @@ export interface components {
       readonly mcp?: readonly string[];
       /** Memory References */
       readonly memory_references?: readonly (
-        | "recent"
-        | "profile"
-        | "scope"
-        | "preferences"
-        | "summary"
+        "recent" | "profile" | "scope" | "preferences" | "summary"
       )[];
       /**
        * Note Document Id
@@ -6713,23 +6482,12 @@ export interface components {
       readonly reading_references?: readonly components["schemas"]["ReadingReference"][];
       /** @default null */
       readonly reading_viewport:
-        | components["schemas"]["ReadingViewport"]
-        | null;
+        components["schemas"]["ReadingViewport"] | null;
       /**
        * Reading Workspace Id
        * @default null
        */
       readonly reading_workspace_id: string | null;
-      /**
-       * Regenerate
-       * @default false
-       */
-      readonly regenerate: boolean;
-      /**
-       * Regenerated From Message Id
-       * @default null
-       */
-      readonly regenerated_from_message_id: number | string | null;
       /**
        * Reply Language Override
        * @default null
@@ -6766,8 +6524,7 @@ export interface components {
       readonly timed_media_id: string | null;
       /** @default null */
       readonly timed_media_viewport:
-        | components["schemas"]["TimedMediaViewport"]
-        | null;
+        components["schemas"]["TimedMediaViewport"] | null;
       /**
        * Tools
        * @default null
@@ -6872,22 +6629,7 @@ export interface components {
        */
       readonly content_line_spacing: "compact" | "normal" | "relaxed";
       /** Language */
-      readonly language?:
-        | (
-            | "en"
-            | "zh"
-            | "fr"
-            | "de"
-            | "uk"
-            | "pl"
-            | "pt"
-            | "vi"
-            | "ja"
-            | "tr"
-            | "it"
-            | "hu"
-          )
-        | null;
+      readonly language?: "en" | null;
       /** Response Language */
       readonly response_language?:
         | (
@@ -6915,8 +6657,7 @@ export interface components {
       /** Sidebar Description */
       readonly sidebar_description?: string | null;
       readonly sidebar_nav_order?:
-        | components["schemas"]["SidebarNavOrder"]
-        | null;
+        components["schemas"]["SidebarNavOrder"] | null;
       /** Theme */
       readonly theme?: ("system" | "light" | "dark" | "glass" | "snow") | null;
     };
@@ -7116,105 +6857,6 @@ export interface components {
       /** Backend */
       readonly backend: string;
     };
-    /** WebSourceInfo */
-    readonly WebSourceInfo: {
-      /**
-       * Added At
-       * @default
-       */
-      readonly added_at: string;
-      /**
-       * Auto Sync Enabled
-       * @default true
-       */
-      readonly auto_sync_enabled: boolean;
-      /** Bilingual Pairings */
-      readonly bilingual_pairings?: readonly {
-        readonly [key: string]: unknown;
-      }[];
-      /**
-       * Enabled
-       * @default true
-       */
-      readonly enabled: boolean;
-      /** Id */
-      readonly id: string;
-      /** Last Sync Error */
-      readonly last_sync_error?: string | null;
-      /**
-       * Last Sync Status
-       * @default pending
-       */
-      readonly last_sync_status: string;
-      /**
-       * Last Synced At
-       * @default
-       */
-      readonly last_synced_at: string;
-      /**
-       * Max Depth
-       * @default 3
-       */
-      readonly max_depth: number;
-      /**
-       * Max Pages
-       * @default 200
-       */
-      readonly max_pages: number;
-      /** Navigation */
-      readonly navigation?: {
-        readonly [key: string]: unknown;
-      } | null;
-      /**
-       * Page Count
-       * @default 0
-       */
-      readonly page_count: number;
-      /**
-       * Sync Interval Hours
-       * @default 24
-       */
-      readonly sync_interval_hours: number;
-      /** Url */
-      readonly url: string;
-    };
-    /** WebSourceScheduleUpdate */
-    readonly WebSourceScheduleUpdate: {
-      /** Auto Sync Enabled */
-      readonly auto_sync_enabled: boolean;
-      /**
-       * Sync Interval Hours
-       * @default 24
-       */
-      readonly sync_interval_hours: number;
-    };
-    /** WebSourceSyncJobInfo */
-    readonly WebSourceSyncJobInfo: {
-      /**
-       * Attempt
-       * @default 0
-       */
-      readonly attempt: number;
-      /**
-       * Cancel Requested
-       * @default false
-       */
-      readonly cancel_requested: boolean;
-      /** Error */
-      readonly error?: string | null;
-      /** Kb Name */
-      readonly kb_name: string;
-      /** Last Run At */
-      readonly last_run_at?: number | null;
-      /** Next Run At */
-      readonly next_run_at: number;
-      /** Owner Id */
-      readonly owner_id: string;
-      /** Source Id */
-      readonly source_id: string;
-      /** State */
-      readonly state: string;
-    };
   };
   responses: never;
   parameters: never;
@@ -7226,8 +6868,6 @@ export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
 export type SchemaAddGitHubSourceRequest =
   components["schemas"]["AddGitHubSourceRequest"];
-export type SchemaAddWebSourceRequest =
-  components["schemas"]["AddWebSourceRequest"];
 export type SchemaAdminBatchDeleteRequest =
   components["schemas"]["AdminBatchDeleteRequest"];
 export type SchemaAdminCreateUserRequest =
@@ -7236,8 +6876,6 @@ export type SchemaAdminResetPasswordRequest =
   components["schemas"]["AdminResetPasswordRequest"];
 export type SchemaAuthStatusResponse =
   components["schemas"]["AuthStatusResponse"];
-export type SchemaBilingualPairingInfo =
-  components["schemas"]["BilingualPairingInfo"];
 export type SchemaBodyAdminImportUsersApiAuthUsersImportPost =
   components["schemas"]["Body_admin_import_users_api_auth_users_import_post"];
 export type SchemaBodyCreateKnowledgeBaseApiKnowledgeBasesPost =
@@ -7473,11 +7111,6 @@ export type SchemaVoicePreviewPayload =
   components["schemas"]["VoicePreviewPayload"];
 export type SchemaWebFetchSettingsUpdate =
   components["schemas"]["WebFetchSettingsUpdate"];
-export type SchemaWebSourceInfo = components["schemas"]["WebSourceInfo"];
-export type SchemaWebSourceScheduleUpdate =
-  components["schemas"]["WebSourceScheduleUpdate"];
-export type SchemaWebSourceSyncJobInfo =
-  components["schemas"]["WebSourceSyncJobInfo"];
 export type $defs = Record<string, never>;
 export interface operations {
   readonly root__get: {
@@ -9777,41 +9410,6 @@ export interface operations {
       };
     };
   };
-  readonly sync_web_sources_api_knowledge_bases__kb_name__sync_web_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly upload_files_api_knowledge_bases__kb_name__upload_post: {
     readonly parameters: {
       readonly query?: never;
@@ -9913,299 +9511,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly add_web_source_api_knowledge_bases__kb_name__web_source_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["AddWebSourceRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["WebSourceInfo"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_web_source_sync_jobs_api_knowledge_bases__kb_name__web_source_sync_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly components["schemas"]["WebSourceSyncJobInfo"][];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly remove_web_source_api_knowledge_bases__kb_name__web_source__source_id__delete: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-        readonly source_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly cancel_web_source_sync_api_knowledge_bases__kb_name__web_source__source_id__cancel_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-        readonly source_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_web_source_pairings_api_knowledge_bases__kb_name__web_source__source_id__pairings_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-        readonly source_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly components["schemas"]["BilingualPairingInfo"][];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly retry_web_source_sync_api_knowledge_bases__kb_name__web_source__source_id__retry_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-        readonly source_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_web_source_schedule_api_knowledge_bases__kb_name__web_source__source_id__schedule_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-        readonly source_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["WebSourceScheduleUpdate"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["WebSourceInfo"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_web_sources_api_knowledge_bases__kb_name__web_sources_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly components["schemas"]["WebSourceInfo"][];
         };
       };
       /** @description Validation Error */
@@ -13320,8 +12625,7 @@ export interface operations {
     readonly requestBody?: {
       readonly content: {
         readonly "application/json":
-          | components["schemas"]["CatalogPayload"]
-          | null;
+          components["schemas"]["CatalogPayload"] | null;
       };
     };
     readonly responses: {
@@ -15499,8 +14803,7 @@ export interface operations {
     readonly requestBody?: {
       readonly content: {
         readonly "application/json":
-          | components["schemas"]["CatalogPayload"]
-          | null;
+          components["schemas"]["CatalogPayload"] | null;
       };
     };
     readonly responses: {
@@ -15608,8 +14911,7 @@ export interface operations {
     readonly requestBody?: {
       readonly content: {
         readonly "application/json":
-          | components["schemas"]["TourCompletePayload"]
-          | null;
+          components["schemas"]["TourCompletePayload"] | null;
       };
     };
     readonly responses: {

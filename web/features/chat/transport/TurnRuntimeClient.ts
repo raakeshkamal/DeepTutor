@@ -285,7 +285,7 @@ export class TurnRuntimeClient {
     const starts = this.pending.filter(
       (item) =>
         typeof item.command.type === "string" &&
-        ["start_turn", "message", "regenerate"].includes(item.command.type),
+        ["start_turn", "message"].includes(item.command.type),
     );
     if (!this.turnId && !starts.some((item) => item.sentGeneration >= 0)) {
       this.pending = this.pending.filter((item) => !starts.includes(item));

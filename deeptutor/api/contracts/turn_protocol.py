@@ -112,13 +112,6 @@ class CancelTurnCommand(WireModel):
     protocol_version: Literal["2.0"]
 
 
-class RegenerateCommand(WireModel):
-    type: Literal["regenerate"] = "regenerate"
-    session_id: str = Field(min_length=1)
-    overrides: dict[str, Any] = Field(default_factory=dict)
-    protocol_version: Literal["2.0"]
-
-
 class UserAnswer(WireModel):
     questionId: str = Field(min_length=1)
     text: str = ""
@@ -169,7 +162,6 @@ ClientCommand = Annotated[
     | ResumeTurnCommand
     | UnsubscribeCommand
     | CancelTurnCommand
-    | RegenerateCommand
     | SubmitUserReplyCommand
     | UserInputCommand
     | CheckActiveTurnCommand

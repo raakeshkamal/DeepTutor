@@ -978,17 +978,6 @@ def _extract_persist_user_message(config: dict[str, Any] | None) -> bool:
     return bool(raw)
 
 
-def _extract_regenerate_flag(config: dict[str, Any] | None) -> bool:
-    if not isinstance(config, dict):
-        return False
-    raw = config.pop("_regenerate", False)
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, str):
-        return raw.strip().lower() in {"true", "1", "yes"}
-    return bool(raw)
-
-
 def _format_followup_question_context(context: dict[str, Any], language: str = "en") -> str:
     options = context.get("options") or {}
     option_lines = []

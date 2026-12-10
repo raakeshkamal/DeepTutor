@@ -40,7 +40,6 @@ class TurnApplicationService:
         if (
             not request.client_submission_id
             or not request.persist_user_message
-            or request.regenerate
         ):
             raise RuntimeError("An edited submission requires a new user message identity.")
         from deeptutor.services.workspace.context import get_workspace_scope, workspace_context
@@ -133,7 +132,6 @@ class TurnApplicationService:
         if (
             request.client_submission_id
             and request.persist_user_message
-            and not request.regenerate
             and callable(reserve)
             and callable(submission_turn)
         ):
@@ -235,19 +233,6 @@ class TurnApplicationService:
             if active is not None or time.monotonic() >= deadline:
                 return None
             await asyncio.sleep(self._SUBMISSION_ADMISSION_POLL_SECONDS)
-
-    async def regenerate_last_turn(
-        self,
-        session_id: str,
-        overrides: dict[str, Any] | None = None,
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        _store, runtime = self._resolve()
-        try:
-            return await runtime.regenerate_last_turn(session_id, overrides=overrides)
-        except ActiveTurnConflict:
-            if not await self._reclaim_unowned_active_turn(session_id):
-                raise
-            return await runtime.regenerate_last_turn(session_id, overrides=overrides)
 
     # How long to keep reading after DONE before closing the stream.
     #

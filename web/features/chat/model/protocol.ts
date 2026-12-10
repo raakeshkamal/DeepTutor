@@ -10,7 +10,6 @@ import type {
   CancelTurnCommand,
   ClientCommand as GeneratedClientCommand,
   LLMSelection as GeneratedLLMSelection,
-  RegenerateCommand,
   ResumeTurnCommand,
   ServerEvent as GeneratedServerEvent,
   StartTurnCommand,
@@ -68,10 +67,6 @@ export type CancelTurnMessage = Omit<
   UnversionedCommand<CancelTurnCommand, "cancel_turn">,
   "command_id"
 > & { command_id?: string };
-export type RegenerateMessage = UnversionedCommand<
-  RegenerateCommand,
-  "regenerate"
->;
 export type SubmitUserReplyMessage = Omit<
   UnversionedCommand<SubmitUserReplyCommand, "submit_user_reply">,
   "command_id"
@@ -84,5 +79,4 @@ export type ChatMessage =
   | ResumeTurnMessage
   | UnsubscribeMessage
   | CancelTurnMessage
-  | RegenerateMessage
   | SubmitUserReplyMessage;

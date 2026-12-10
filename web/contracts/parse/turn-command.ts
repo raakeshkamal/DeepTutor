@@ -2,7 +2,6 @@ import type {
   CancelTurnCommand,
   CheckActiveTurnCommand,
   PingCommand,
-  RegenerateCommand,
   ResumeTurnCommand,
   StartTurnCommand,
   SubmitUserReplyCommand,
@@ -122,18 +121,6 @@ export function buildCancelTurn(
     type: "cancel_turn",
     turn_id: id(turnId, "turn_id"),
     command_id: commandId(stableCommandId),
-    protocol_version: PROTOCOL_VERSION,
-  };
-}
-
-export function buildRegenerate(input: {
-  sessionId: string;
-  overrides?: Record<string, unknown>;
-}): RegenerateCommand {
-  return {
-    type: "regenerate",
-    session_id: id(input.sessionId, "session_id"),
-    overrides: input.overrides ?? {},
     protocol_version: PROTOCOL_VERSION,
   };
 }

@@ -581,38 +581,6 @@
       "title": "ReadingViewport",
       "type": "object"
     },
-    "RegenerateCommand": {
-      "additionalProperties": false,
-      "properties": {
-        "overrides": {
-          "additionalProperties": true,
-          "title": "Overrides",
-          "type": "object"
-        },
-        "protocol_version": {
-          "const": "2.0",
-          "title": "Protocol Version",
-          "type": "string"
-        },
-        "session_id": {
-          "minLength": 1,
-          "title": "Session Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "regenerate",
-          "default": "regenerate",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "session_id",
-        "protocol_version"
-      ],
-      "title": "RegenerateCommand",
-      "type": "object"
-    },
     "ResumeTurnCommand": {
       "additionalProperties": false,
       "properties": {
@@ -1258,26 +1226,6 @@
           "default": null,
           "title": "Reading Workspace Id"
         },
-        "regenerate": {
-          "default": false,
-          "title": "Regenerate",
-          "type": "boolean"
-        },
-        "regenerated_from_message_id": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Regenerated From Message Id"
-        },
         "reply_language_override": {
           "anyOf": [
             {
@@ -1909,7 +1857,6 @@
           "check_active_turn": "#/$defs/CheckActiveTurnCommand",
           "message": "#/$defs/StartTurnCommand",
           "ping": "#/$defs/PingCommand",
-          "regenerate": "#/$defs/RegenerateCommand",
           "resume_from": "#/$defs/ResumeTurnCommand",
           "start_turn": "#/$defs/StartTurnCommand",
           "submit_user_reply": "#/$defs/SubmitUserReplyCommand",
@@ -1938,9 +1885,6 @@
         },
         {
           "$ref": "#/$defs/CancelTurnCommand"
-        },
-        {
-          "$ref": "#/$defs/RegenerateCommand"
         },
         {
           "$ref": "#/$defs/SubmitUserReplyCommand"

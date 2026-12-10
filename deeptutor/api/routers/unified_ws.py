@@ -336,25 +336,6 @@ async def unified_websocket(ws: WebSocket) -> None:
                     await send_command_ack(msg, accepted=True)
                 continue
 
-            if msg_type == "regenerate":
-                session_id = str(msg.get("session_id") or "").strip()
-                if not session_id:
-                    await send_error("Missing session_id.", error_code="missing_session_id")
-                    continue
-                overrides = msg.get("overrides") if isinstance(msg.get("overrides"), dict) else None
-                try:
-                    _, turn = await turns.regenerate_last_turn(session_id, overrides=overrides)
-                except (RuntimeError, WorkspaceError) as exc:
-                    await send_error(
-                        str(exc),
-                        error_code="regenerate_rejected",
-                        session_id=session_id,
-                        terminal=True,
-                    )
-                    continue
-                await subscribe_turn(turn["id"])
-                continue
-
             if msg_type == "user_input":
                 turn_id = str(msg.get("turn_id") or "").strip()
                 if not turn_id:

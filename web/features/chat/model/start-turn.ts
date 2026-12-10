@@ -56,8 +56,6 @@ export interface StartTurnInput {
   timedMediaViewport?: TimedMediaViewport | null;
   parentMessageId?: number | null;
   persistUserMessage?: boolean;
-  regenerate?: boolean;
-  regeneratedFromMessageId?: number | null;
   supersededTurnId?: string | null;
   followupQuestionContext?: Record<string, unknown> | null;
   selectionTutorContext?: Record<string, unknown> | null;

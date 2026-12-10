@@ -188,7 +188,6 @@ export function MasteryStudy({
     state,
     sendMessage,
     submitUserReply,
-    regenerateLastMessage,
     resendLastMessage,
     deleteTurn,
     discardFailedSubmission,
@@ -790,7 +789,6 @@ export function MasteryStudy({
                       sessionId={state.sessionId}
                       language={state.language}
                       onCopyAssistantMessage={copyAssistantMessage}
-                      onRegenerateMessage={regenerateLastMessage}
                       canResendLastTurn={state.lastTurnFailed}
                       onResendLastTurn={resendLastMessage}
                       onDeleteTurn={deleteTurn}

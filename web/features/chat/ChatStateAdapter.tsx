@@ -170,7 +170,7 @@ export interface SendMessageOptions {
   masterySkip?: { question_id: string } | null;
   /** Run this one turn in another mode (a reading "Quiz me" asks the quiz
    *  engine) without switching the conversation's own mode. Recorded in the
-   *  turn's snapshot, so a regenerate runs in it again. */
+   *  turn's snapshot, so a retry runs in it again. */
   capability?: string;
   /** The note page's learning block this turn fills in (note companion). */
   noteGeneration?: { block_id: string; kind?: string } | null;
@@ -1078,7 +1078,7 @@ function reduce(state: ProviderState, action: Action): ProviderState {
     }
     case "RESTORE_ASSISTANT": {
       // Revert an optimistic POP_LAST_ASSISTANT when the server rejects a
-      // regenerate request (e.g. ``regenerate_busy``), so the user doesn't
+      // retry request (e.g. ``start_turn_rejected``), so the user doesn't
       // silently lose their last reply.
       const session = state.sessions[action.key];
       if (!session) return state;
@@ -1270,7 +1270,7 @@ function reduce(state: ProviderState, action: Action): ProviderState {
       // reply that errored, and flag the optimistic user row as unsent
       // instead. The connection error surfaces next to the composer, retry
       // rides on the flagged row's request snapshot. Only this submission's
-      // own optimistic row qualifies — a regenerate or ask_user reply that
+      // own optimistic row qualifies — a retry or ask_user reply that
       // cannot connect falls through to the standard failed handling below,
       // where its user row is a row the server already holds.
       if (action.submissionFailed && ending) {
@@ -1845,11 +1845,10 @@ interface ChatContextValue {
           answers?: Array<{ questionId: string; text: string }>;
         },
   ) => Promise<boolean>;
-  regenerateLastMessage: () => void;
   /** Re-send the last user message after a failed turn, preserving the
    *  original request context (attachments, capability, tools, KB, etc.)
    *  so the new turn runs with the same context as the failed one. A saved
-   *  failed turn is regenerated with the model and reply language selected
+   *  failed turn is re-sent with the model and reply language selected
    *  now; an unconfirmed submission is replayed with its own parameters so
    *  its idempotency key still matches. */
   resendLastMessage: () => void;
@@ -2164,10 +2163,6 @@ export function ChatStateAdapterProvider({
   >(new Map());
   const draftCounterRef = useRef(0);
   const retryTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  // Tracks in-flight regenerate requests so we can restore the popped
-  // assistant message if the server rejects the request (e.g. ``regenerate_busy``
-  // or ``nothing_to_regenerate``). Keyed by session entry key.
-  const pendingRegenerateRef = useRef<Map<string, MessageItem>>(new Map());
   const pendingResendRef = useRef<Map<string, MessageItem>>(new Map());
   const pendingSubmissionIdsRef = useRef<
     Map<string, { storageKey: string; sourceStorageKey?: string; submissionId: string; visibleSubmissionIds: string[] }>
@@ -2207,7 +2202,6 @@ export function ChatStateAdapterProvider({
         traceRequestsRef.current.clear();
         traceCacheRef.current.clear();
         pendingSubmissionIdsRef.current.clear();
-        pendingRegenerateRef.current.clear();
         pendingResendRef.current.clear();
         resolvingResendRef.current.clear();
         resumedParkedTurnsRef.current.clear();
@@ -2450,7 +2444,6 @@ export function ChatStateAdapterProvider({
           status: (status as SessionRuntimeStatus) || "completed",
           turnId: event.turn_id || null,
         });
-        pendingRegenerateRef.current.delete(effectiveKey);
         pendingResendRef.current.delete(effectiveKey);
         const runner = runnersRef.current.get(effectiveKey);
         // Hold the WS open briefly so post-turn ``session_meta`` events
@@ -2542,19 +2535,11 @@ export function ChatStateAdapterProvider({
         notify(event.content, { tone: "error", durationMs: 10_000 });
       }
       if (terminalError) {
-        // Pre-flight regenerate rejections never mutate server state, so we
-        // roll back the optimistic POP_LAST_ASSISTANT/STREAM_START placeholder
-        // to keep the transcript in sync with the server.
-        if (
-          reason === "regenerate_busy" ||
-          reason === "regenerate_rejected" ||
-          reason === "nothing_to_regenerate" ||
-          reason === "start_turn_rejected" ||
-          submissionNoLlmAccess
-        ) {
-          const stash =
-            pendingRegenerateRef.current.get(effectiveKey) ??
-            pendingResendRef.current.get(effectiveKey);
+        // Pre-flight rejections never mutate server state, so we roll
+        // back the optimistic placeholder to keep the transcript in sync
+        // with the server.
+        if (reason === "start_turn_rejected" || submissionNoLlmAccess) {
+          const stash = pendingResendRef.current.get(effectiveKey);
           if (stash) {
             dispatch({
               type: "RESTORE_ASSISTANT",
@@ -2563,7 +2548,6 @@ export function ChatStateAdapterProvider({
             });
           }
         }
-        pendingRegenerateRef.current.delete(effectiveKey);
         pendingResendRef.current.delete(effectiveKey);
         // start_turn_rejected happens before the server creates a turn or
         // user row. Other terminal errors are not causal proof that the user
@@ -3269,7 +3253,7 @@ export function ChatStateAdapterProvider({
                     replaySnapshot.readingMaterialRevision,
                 }
               : {}),
-            // A regenerate answers the same passage, not whatever the reader
+            // A retry answers the same passage, not whatever the reader
             // happens to have selected now.
             ...(replaySelection
               ? {
@@ -3514,7 +3498,7 @@ export function ChatStateAdapterProvider({
         masteryPathId: effectiveMasteryPathId || null,
         masterySessionMode: effectiveMasterySessionMode || null,
         // A note companion's conversation stays bound to its page for every
-        // turn, regenerations included: the binding is the session's, not the
+        // turn, retries included: the binding is the session's, not the
         // request's.
         noteDocumentId: session.noteDocumentId || null,
         // Always sent, string or null — the wire contract for create mode.
@@ -3711,48 +3695,6 @@ export function ChatStateAdapterProvider({
     [ensureRunner, sendThroughRunner],
   );
 
-  const regenerateLastMessage = useCallback((replaySnapshot = false) => {
-    const currentState = stateRef.current;
-    const key = currentState.selectedKey;
-    if (!key) return;
-    const session = currentState.sessions[key];
-    if (!session || !session.sessionId) return;
-    if (session.isStreaming) return;
-    const lastUser = [...session.messages]
-      .reverse()
-      .find((m) => m.role === "user");
-    if (!lastUser) return;
-    // Snapshot the trailing assistant (if any) so we can put it back when the
-    // server rejects the request. We intentionally keep events/attachments so
-    // the restored bubble round-trips identically.
-    const lastMessage = session.messages[session.messages.length - 1];
-    if (lastMessage && lastMessage.role === "assistant") {
-      pendingRegenerateRef.current.set(key, { ...lastMessage });
-    } else {
-      pendingRegenerateRef.current.delete(key);
-    }
-    dispatch({ type: "POP_LAST_ASSISTANT", key });
-    dispatch({
-      type: "STREAM_START", key, startedAt: Date.now() / 1000,
-      capability: lastUser.requestSnapshot?.capability ?? lastUser.capability ?? null,
-    });
-    sendThroughRunner(key, {
-      type: "regenerate",
-      session_id: session.sessionId,
-      overrides: replaySnapshot
-        ? {
-            replay_snapshot: true,
-            // The failed turn's context is replayed, but the model and the
-            // reply language are the ones selected right now (#2105). The
-            // reasoning-effort override is validated like a live send
-            // (#641): unsupported values are omitted, not forwarded.
-            llm_selection: sanitizeOutgoingLLMSelection(session.llmSelection),
-            language: session.replyLanguageOverride ?? readStoredResponseLanguage(),
-          }
-        : { language: readStoredResponseLanguage() },
-    });
-  }, [sendThroughRunner]);
-
   const resendLastMessage = useCallback(async () => {
     const currentState = stateRef.current;
     const key = currentState.selectedKey;
@@ -3835,7 +3777,7 @@ export function ChatStateAdapterProvider({
     }
     // A dropped socket can hide a successfully persisted user row before its
     // DONE ids reach this tab. Query the server before deciding whether this
-    // is a regenerate or a genuinely unsaved first attempt.
+    // is a saved failed turn or a genuinely unsaved first attempt.
     if (resolvingResendRef.current.has(key)) return;
     resolvingResendRef.current.add(key);
     let remote: Awaited<ReturnType<typeof getSession>>;
@@ -3874,7 +3816,7 @@ export function ChatStateAdapterProvider({
       void loadSessionRef.current?.(session.sessionId);
       return;
     }
-    if (decision.kind === "reconcile_regenerate") {
+    if (decision.kind === "reconcile_retry") {
       dispatch({
         type: "RECONCILE_TURN",
         key,
@@ -3885,13 +3827,16 @@ export function ChatStateAdapterProvider({
         assistantMessageId: null,
       });
     }
-    if (decision.kind === "regenerate" || decision.kind === "reconcile_regenerate") {
-      regenerateLastMessage(true);
+    if (decision.kind === "retry" || decision.kind === "reconcile_retry") {
+      // Saved failed turn: re-send the snapshot as a new turn. The server
+      // submission dedupe replays the saved user row for the same
+      // submission id, so no duplicate user message lands (LEAR-124).
+      retryUnsavedTail();
       return;
     }
     // The first attempt failed before the user row reached storage.
     retryUnsavedTail();
-  }, [regenerateLastMessage, sendMessage]);
+  }, [sendMessage]);
 
   const derivedState = useMemo<ChatState>(() => {
     const current = ensureSelectedSession(state);
@@ -4458,7 +4403,6 @@ export function ChatStateAdapterProvider({
       withdrawQueuedMessage,
       cancelStreamingTurn,
       submitUserReply,
-      regenerateLastMessage,
       resendLastMessage,
       deleteTurn,
       discardFailedSubmission,
@@ -4496,7 +4440,6 @@ export function ChatStateAdapterProvider({
       withdrawQueuedMessage,
       cancelStreamingTurn,
       submitUserReply,
-      regenerateLastMessage,
       resendLastMessage,
       deleteTurn,
       discardFailedSubmission,

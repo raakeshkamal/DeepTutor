@@ -125,7 +125,6 @@ function conversation(
         isStreaming={isStreaming}
         onSubmitUserReply={onSubmitUserReply}
         onCopyAssistantMessage={async () => undefined}
-        onRegenerateMessage={() => undefined}
       />
 
   );

@@ -74,7 +74,7 @@ describe("grouped mastery assessment", () => {
       { id: 2, role: "assistant", content: "", parentMessageId: 1, capability: "mastery_path",
         events: [uncertain, ...(rejected ? [event({ mastery_answer_rejected: { question_id: "part-b" } })] : [])] }]}
       isStreaming={false} onCopyAssistantMessage={async () => undefined}
-      onRegenerateMessage={() => undefined} onAnswerMasteryQuestion={() => true} />;
+      onAnswerMasteryQuestion={() => true} />;
     const { rerender } = render(conversation(false));
     await user.clear(await screen.findByRole("textbox"));
     await user.type(screen.getByRole("textbox"), "Explicit revised explanation");
@@ -208,7 +208,7 @@ describe("grouped mastery assessment", () => {
     expect(restored.get("group-1")?.complete).toBe(false);
     expect(JSON.stringify([...restored.values()])).not.toContain("PRIVATE_");
     render(<ChatMessageList messages={messages} isStreaming={false}
-      onCopyAssistantMessage={async () => undefined} onRegenerateMessage={() => undefined}
+      onCopyAssistantMessage={async () => undefined}
       onAnswerMasteryQuestion={onAnswer} />);
     expect(screen.getByRole("button", { name: /Matching description/ })).toBeDisabled();
     expect(screen.getByText("First part already confirmed.")).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe("grouped mastery assessment", () => {
     const conversation = (events: StreamEvent[]) => <ChatMessageList messages={[posed,
       { id: 2, role: "assistant", content: "", parentMessageId: 1, capability: "mastery_path", events }]}
       isStreaming={false} onCopyAssistantMessage={async () => undefined}
-      onRegenerateMessage={() => undefined} onAnswerMasteryQuestion={onAnswer} />;
+      onAnswerMasteryQuestion={onAnswer} />;
     const { rerender } = render(conversation([partial]));
     expect(screen.getByRole("textbox")).toBeEnabled();
     await user.type(screen.getByRole("textbox"), "Keep this after rejection");
@@ -329,7 +329,7 @@ describe("grouped mastery assessment", () => {
       { id: 2, role: "assistant", content: "", parentMessageId: 1,
         capability: "mastery_path", events }]}
       isStreaming={false} onCopyAssistantMessage={async () => undefined}
-      onRegenerateMessage={() => undefined} onAnswerMasteryQuestion={onAnswer} />;
+      onAnswerMasteryQuestion={onAnswer} />;
     const { rerender } = render(conversation([]));
     await user.click(screen.getByRole("button", { name: /Matching description/ }));
     await user.type(screen.getByRole("textbox"), "Preserved despite rejection");

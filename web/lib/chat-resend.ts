@@ -58,8 +58,8 @@ interface RemoteSession {
 
 type ReplayDecision =
   | { kind: "refresh" }
-  | { kind: "regenerate" }
-  | { kind: "reconcile_regenerate"; userId: MessageId }
+  | { kind: "retry" }
+  | { kind: "reconcile_retry"; userId: MessageId }
   | { kind: "resend" };
 
 function isPersistedId(id: unknown): id is MessageId {
@@ -88,7 +88,7 @@ export function decideFailedTurnReplay(
   if (isPersistedId(lastUser.id)) {
     return newRows.length > 0 || remote.status === "completed"
       ? { kind: "refresh" }
-      : { kind: "regenerate" };
+      : { kind: "retry" };
   }
 
   if (lastUser.failedSubmissionId) {
@@ -99,14 +99,14 @@ export function decideFailedTurnReplay(
     );
     if (ownRowIndex < 0) return { kind: "resend" };
     const ownRow = rows[ownRowIndex];
-    // Regenerate operates on the server's latest user turn. Another tab may
+    // Retry operates on the server's latest user turn. Another tab may
     // have submitted a newer turn after this one's row was persisted.
     if (rows.slice(ownRowIndex + 1).some((message) => message.role === "user")) {
       return { kind: "refresh" };
     }
     return ["failed", "rejected", "cancelled"].includes(remote.status ?? "") &&
       sameParent(ownRow.parent_message_id, lastUser.parentMessageId)
-      ? { kind: "reconcile_regenerate", userId: ownRow.id }
+      ? { kind: "reconcile_retry", userId: ownRow.id }
       : { kind: "refresh" };
   }
 
@@ -115,7 +115,7 @@ export function decideFailedTurnReplay(
     return ["failed", "rejected", "cancelled"].includes(remote.status ?? "") &&
       persistedUser.content === lastUser.requestSnapshot.content &&
       sameParent(persistedUser.parent_message_id, lastUser.parentMessageId)
-      ? { kind: "reconcile_regenerate", userId: persistedUser.id }
+      ? { kind: "reconcile_retry", userId: persistedUser.id }
       : { kind: "refresh" };
   }
   return newRows.length > 0 ? { kind: "refresh" } : { kind: "resend" };

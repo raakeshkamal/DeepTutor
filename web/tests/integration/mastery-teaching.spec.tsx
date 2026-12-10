@@ -61,7 +61,6 @@ function conversation(events: StreamEvent[], isStreaming: boolean) {
         messages={[{ id: 1, role: 'assistant', content: preamble + teaching, parentMessageId: null, events }]}
         isStreaming={isStreaming}
         onCopyAssistantMessage={async () => undefined}
-        onRegenerateMessage={() => undefined}
       />
 
   )

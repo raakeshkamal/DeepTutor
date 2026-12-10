@@ -12,7 +12,6 @@ export type ClientCommand =
   | ResumeTurnCommand
   | UnsubscribeCommand
   | CancelTurnCommand
-  | RegenerateCommand
   | SubmitUserReplyCommand
   | UserInputCommand
   | CheckActiveTurnCommand
@@ -55,11 +54,7 @@ export type MasterySessionMode = string | null;
 export type QuestionId1 = string;
 export type Mcp = string[];
 export type MemoryReferences = (
-  | "recent"
-  | "profile"
-  | "scope"
-  | "preferences"
-  | "summary"
+  "recent" | "profile" | "scope" | "preferences" | "summary"
 )[];
 export type NoteDocumentId = string | null;
 export type BlockId = string;
@@ -87,8 +82,6 @@ export type Locator = number | null;
 export type Selection = string | null;
 export type TimeSeconds = number | null;
 export type ReadingWorkspaceId = string | null;
-export type Regenerate = boolean;
-export type RegeneratedFromMessageId = number | string | null;
 export type ReplyLanguageOverride = string | null;
 export type SelectionTutorContext = {
   [k: string]: unknown;
@@ -123,41 +116,38 @@ export type CommandId = string;
 export type ProtocolVersion5 = "2.0";
 export type TurnId3 = string;
 export type Type6 = "cancel_turn";
-export type ProtocolVersion6 = "2.0";
-export type SessionId3 = string;
-export type Type7 = "regenerate";
 export type Answers1 = UserAnswer[] | null;
 export type Questionid = string;
 export type Text1 = string;
 export type CommandId1 = string;
-export type ProtocolVersion7 = "2.0";
+export type ProtocolVersion6 = "2.0";
 export type Text2 = string | null;
 export type TurnId4 = string;
-export type Type8 = "submit_user_reply";
+export type Type7 = "submit_user_reply";
 export type CommandId2 = string;
 export type Content1 = string;
-export type ProtocolVersion8 = "2.0";
+export type ProtocolVersion7 = "2.0";
 export type TurnId5 = string;
-export type Type9 = "user_input";
+export type Type8 = "user_input";
 export type Withdraw = string | null;
+export type ProtocolVersion8 = "2.0";
+export type SessionId3 = string;
+export type Type9 = "check_active_turn";
 export type ProtocolVersion9 = "2.0";
-export type SessionId4 = string;
-export type Type10 = "check_active_turn";
-export type ProtocolVersion10 = "2.0";
-export type Type11 = "ping";
+export type Type10 = "ping";
 export type CorrelationId = string | null;
 export type ErrorCode = string;
 export type Message = string;
 export type Retryable = boolean;
 export type MinimumWebProtocolVersion = "2.0";
-export type ProtocolVersion11 = "2.0";
+export type ProtocolVersion10 = "2.0";
 export type CoordinationMode = "memory" | "redis";
 export type LeaderHealthy = boolean | null;
 export type LeaderId = string | null;
 export type LeaseTtlSeconds = number;
 export type MinimumWebProtocolVersion1 = "2.0";
 export type OwnerTurnCount = number;
-export type ProtocolVersion12 = "2.0";
+export type ProtocolVersion11 = "2.0";
 export type RecoveryBacklog = number;
 export type RecoveryIntervalSeconds = number;
 export type RedisConfigured = boolean;
@@ -172,9 +162,9 @@ export type ServerEvent =
   | CommandAckEvent
   | ProtocolErrorEvent;
 export type Content2 = string;
-export type ProtocolVersion13 = "2.0";
+export type ProtocolVersion12 = "2.0";
 export type Seq1 = number;
-export type SessionId5 = string;
+export type SessionId4 = string;
 export type Source = string;
 export type Stage = string;
 export type Timestamp = number;
@@ -200,7 +190,7 @@ export type StreamEventType =
   | "wait_for_input"
   | "done";
 export type OwnerId = string;
-export type ProtocolVersion14 = "2.0";
+export type ProtocolVersion13 = "2.0";
 export type Status = TurnQueryState | "none";
 /**
  * Client observation state, including server-side recovery windows.
@@ -217,24 +207,24 @@ export type TurnQueryState =
   | "failed"
   | "cancelled";
 export type TurnId7 = string;
-export type Type12 = "active_turn_info";
-export type ProtocolVersion15 = "2.0";
-export type Type13 = "pong";
+export type Type11 = "active_turn_info";
+export type ProtocolVersion14 = "2.0";
+export type Type12 = "pong";
 export type Accepted = boolean;
 export type CommandId3 = string;
 export type CommandType = "cancel_turn" | "submit_user_reply" | "user_input";
 export type ErrorCode1 = string;
 export type Message1 = string;
-export type ProtocolVersion16 = "2.0";
+export type ProtocolVersion15 = "2.0";
 export type TurnId8 = string;
-export type Type14 = "command_ack";
+export type Type13 = "command_ack";
 export type ErrorCode2 = string;
 export type Message2 = string;
-export type ProtocolVersion17 = "2.0";
+export type ProtocolVersion16 = "2.0";
 export type Retryable1 = boolean;
-export type SessionId6 = string;
+export type SessionId5 = string;
 export type TurnId9 = string;
-export type Type15 = "protocol_error";
+export type Type14 = "protocol_error";
 export type Capability1 = string;
 export type CreatedAt = number | null;
 export type Error = string;
@@ -254,18 +244,13 @@ export type Id1 = string;
 export type LastSeq = number;
 export type OwnerId1 = string;
 export type Retryable2 = boolean;
-export type SessionId7 = string;
+export type SessionId6 = string;
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "TurnStatus".
  */
 export type TurnStatus =
-  | "queued"
-  | "running"
-  | "waiting_input"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled";
 export type UpdatedAt = number | null;
 export type CreatedAt1 = number | null;
 export type Id2 = string;
@@ -283,7 +268,7 @@ export interface TurnProtocolDocument {
   client_command: ClientCommand;
   error: ErrorEnvelope;
   minimum_web_protocol_version?: MinimumWebProtocolVersion;
-  protocol_version?: ProtocolVersion11;
+  protocol_version?: ProtocolVersion10;
   runtime_status: RuntimeStatus;
   server_event: ServerEvent;
   session_detail: SessionDetail;
@@ -333,8 +318,6 @@ export interface StartTurnCommand {
   reading_references?: ReadingReferences;
   reading_viewport?: ReadingViewport | null;
   reading_workspace_id?: ReadingWorkspaceId;
-  regenerate?: Regenerate;
-  regenerated_from_message_id?: RegeneratedFromMessageId;
   reply_language_override?: ReplyLanguageOverride;
   selection_tutor_context?: SelectionTutorContext;
   session_id?: SessionId;
@@ -514,28 +497,15 @@ export interface CancelTurnCommand {
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
- * via the `definition` "RegenerateCommand".
- */
-export interface RegenerateCommand {
-  overrides?: Overrides;
-  protocol_version: ProtocolVersion6;
-  session_id: SessionId3;
-  type?: Type7;
-}
-export interface Overrides {
-  [k: string]: unknown;
-}
-/**
- * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "SubmitUserReplyCommand".
  */
 export interface SubmitUserReplyCommand {
   answers?: Answers1;
   command_id: CommandId1;
-  protocol_version: ProtocolVersion7;
+  protocol_version: ProtocolVersion6;
   text?: Text2;
   turn_id: TurnId4;
-  type?: Type8;
+  type?: Type7;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
@@ -554,9 +524,9 @@ export interface UserAnswer {
 export interface UserInputCommand {
   command_id: CommandId2;
   content: Content1;
-  protocol_version: ProtocolVersion8;
+  protocol_version: ProtocolVersion7;
   turn_id: TurnId5;
-  type?: Type9;
+  type?: Type8;
   withdraw?: Withdraw;
 }
 /**
@@ -564,17 +534,17 @@ export interface UserInputCommand {
  * via the `definition` "CheckActiveTurnCommand".
  */
 export interface CheckActiveTurnCommand {
-  protocol_version: ProtocolVersion9;
-  session_id: SessionId4;
-  type?: Type10;
+  protocol_version: ProtocolVersion8;
+  session_id: SessionId3;
+  type?: Type9;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "PingCommand".
  */
 export interface PingCommand {
-  protocol_version: ProtocolVersion10;
-  type?: Type11;
+  protocol_version: ProtocolVersion9;
+  type?: Type10;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
@@ -597,7 +567,7 @@ export interface RuntimeStatus {
   lease_ttl_seconds: LeaseTtlSeconds;
   minimum_web_protocol_version?: MinimumWebProtocolVersion1;
   owner_turn_count?: OwnerTurnCount;
-  protocol_version?: ProtocolVersion12;
+  protocol_version?: ProtocolVersion11;
   recovery_backlog?: RecoveryBacklog;
   recovery_interval_seconds: RecoveryIntervalSeconds;
   redis_configured: RedisConfigured;
@@ -613,9 +583,9 @@ export interface RuntimeStatus {
 export interface StreamEvent {
   content?: Content2;
   metadata?: Metadata;
-  protocol_version?: ProtocolVersion13;
+  protocol_version?: ProtocolVersion12;
   seq?: Seq1;
-  session_id?: SessionId5;
+  session_id?: SessionId4;
   source?: Source;
   stage?: Stage;
   timestamp: Timestamp;
@@ -631,18 +601,18 @@ export interface Metadata {
  */
 export interface ActiveTurnInfo {
   owner_id?: OwnerId;
-  protocol_version?: ProtocolVersion14;
+  protocol_version?: ProtocolVersion13;
   status?: Status;
   turn_id?: TurnId7;
-  type?: Type12;
+  type?: Type11;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "PongEvent".
  */
 export interface PongEvent {
-  protocol_version?: ProtocolVersion15;
-  type?: Type13;
+  protocol_version?: ProtocolVersion14;
+  type?: Type12;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
@@ -654,9 +624,9 @@ export interface CommandAckEvent {
   command_type: CommandType;
   error_code?: ErrorCode1;
   message?: Message1;
-  protocol_version?: ProtocolVersion16;
+  protocol_version?: ProtocolVersion15;
   turn_id?: TurnId8;
-  type?: Type14;
+  type?: Type13;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
@@ -665,11 +635,11 @@ export interface CommandAckEvent {
 export interface ProtocolErrorEvent {
   error_code: ErrorCode2;
   message: Message2;
-  protocol_version?: ProtocolVersion17;
+  protocol_version?: ProtocolVersion16;
   retryable?: Retryable1;
-  session_id?: SessionId6;
+  session_id?: SessionId5;
   turn_id?: TurnId9;
-  type?: Type15;
+  type?: Type14;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
@@ -698,7 +668,7 @@ export interface TurnSummary {
   owner_id?: OwnerId1;
   query_state?: TurnQueryState | null;
   retryable?: Retryable2;
-  session_id: SessionId7;
+  session_id: SessionId6;
   status: TurnStatus;
   updated_at?: UpdatedAt;
 }

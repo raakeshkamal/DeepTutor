@@ -12,8 +12,6 @@ from deeptutor.core.response_languages import validate_reply_language_override
 
 _LEGACY_RUNTIME_CONFIG_KEYS: dict[str, str] = {
     "_persist_user_message": "persist_user_message",
-    "_regenerate": "regenerate",
-    "_regenerated_from_message_id": "regenerated_from_message_id",
     "_superseded_turn_id": "superseded_turn_id",
     "followup_question_context": "followup_question_context",
     "selection_tutor_context": "selection_tutor_context",
@@ -237,16 +235,12 @@ class TurnRequest(BaseModel):
 
     # Runtime options are explicit and never passed to a capability schema.
     persist_user_message: bool = True
-    regenerate: bool = False
     # A saved failed-turn Resend repeats the old request without changing the
     # conversation's current settings for future turns.
     preserve_session_preferences: bool = False
     # This turn runs in `capability` without making it the conversation's mode
     # (a reading "Quiz me" asks the quiz engine once; the next message is chat).
     capability_once: bool = False
-    # SQLite message rowids are integers; PocketBase message record ids are
-    # opaque strings. Preserve either form in the SESSION event for clients.
-    regenerated_from_message_id: int | str | None = None
     superseded_turn_id: str | None = None
     followup_question_context: dict[str, Any] | None = None
     selection_tutor_context: dict[str, Any] | None = None

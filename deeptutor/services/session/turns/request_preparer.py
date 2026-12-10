@@ -171,7 +171,6 @@ class TurnRequestPreparer:
         self,
         payload: dict[str, Any],
         *,
-        replace_assistant_message_id: int | str | None = None,
         persist_llm_selection_only: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         await self._ensure_accepting_turns()
@@ -720,7 +719,7 @@ class TurnRequestPreparer:
                 await self.coordinator.release_turn(lease)
             return session, turn
         user_message_id = turn.pop(SUBMISSION_USER_FIELD, None)
-        prior_assistant_id = turn.pop(SUBMISSION_ASSISTANT_FIELD, None)
+        turn.pop(SUBMISSION_ASSISTANT_FIELD, None)
         prior_turn_id = turn.pop(SUBMISSION_PREVIOUS_TURN_FIELD, None)
         if user_message_id is not None:
             payload = {
@@ -730,8 +729,6 @@ class TurnRequestPreparer:
                 "regenerated_from_message_id": user_message_id,
                 "superseded_turn_id": prior_turn_id,
             }
-            if replace_assistant_message_id is None:
-                replace_assistant_message_id = prior_assistant_id
         execution = _TurnExecution(
             turn_id=turn["id"],
             session_id=session["id"],
@@ -819,8 +816,6 @@ class TurnRequestPreparer:
         superseded_turn_id = payload.get("superseded_turn_id")
         if superseded_turn_id:
             session_metadata["superseded_turn_id"] = str(superseded_turn_id)
-        if payload.get("regenerate"):
-            session_metadata["regenerate"] = True
         if capability_route is not None:
             session_metadata["capability_route"] = capability_route.as_metadata()
         try:
@@ -832,14 +827,6 @@ class TurnRequestPreparer:
                     metadata=session_metadata,
                 ),
             )
-            # Regenerate must remove the old answer before the new task reads
-            # conversation history. Do it only after the new turn has passed
-            # admission (including workspace, capability, and model access),
-            # while no execution task has been scheduled yet. A rejected replay
-            # must leave the original assistant row and its id intact.
-            if replace_assistant_message_id is not None:
-                if not await self.store.delete_message(replace_assistant_message_id):
-                    raise RuntimeError("Unable to replace the previous assistant message")
             async with self._lock:
                 from deeptutor.services.workspace.activity import acquire_activity
 
@@ -873,244 +860,3 @@ class TurnRequestPreparer:
                     await self.coordinator.release_turn(lease)
             raise
         return session, turn
-
-    async def regenerate_last_turn(
-        self,
-        session_id: str,
-        overrides: dict[str, Any] | None = None,
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Re-run the prior user message in ``session_id``.
-
-        Deletes the trailing assistant message (if any), then dispatches a new
-        turn with ``persist_user_message=False`` and ``regenerate=True`` so
-        the runtime knows not to duplicate the user row or refresh long-term
-        memory a second time. The original user message stays in place.
-
-        ``overrides.replay_snapshot`` opts into restoring the saved per-turn
-        request for a persisted failed-turn Resend. Without it, Regenerate
-        retains its session-preference behavior. Explicit overrides win over
-        saved fields, including empty lists and strings.
-        """
-        session_id = str(session_id or "").strip()
-        if not session_id:
-            raise RuntimeError("nothing_to_regenerate")
-
-        session = await self.store.get_session(session_id)
-        if session is None:
-            raise RuntimeError("nothing_to_regenerate")
-
-        active = await self.store.get_active_turn(session_id)
-        if active is not None:
-            raise RuntimeError("regenerate_busy")
-
-        last_user = await self.store.get_last_message(session_id, role="user")
-        if last_user is None:
-            raise RuntimeError("nothing_to_regenerate")
-
-        last_message = await self.store.get_last_message(session_id)
-        previous_turn_id: str | None = None
-        if last_message is not None and last_message.get("role") == "assistant":
-            for event in last_message.get("events") or []:
-                turn_id = str((event or {}).get("turn_id") or "")
-                if turn_id:
-                    previous_turn_id = turn_id
-                    break
-
-        preferences = session.get("preferences") or {}
-        overrides = dict(overrides or {})
-        replay_snapshot = overrides.pop("replay_snapshot", False) is True
-        snapshot = {}
-        metadata = last_user.get("metadata") or {}
-        if isinstance(metadata, dict):
-            candidate = metadata.get("request_snapshot") or metadata.get("requestSnapshot")
-            if isinstance(candidate, dict):
-                snapshot = candidate
-
-        capability = str(
-            overrides.get("capability")
-            or last_user.get("capability")
-            or preferences.get("capability")
-            or "chat"
-        )
-        tools = list(
-            overrides.get("tools")
-            if overrides.get("tools") is not None
-            else preferences.get("tools") or []
-        )
-        knowledge_bases = list(
-            overrides.get("knowledge_bases")
-            if overrides.get("knowledge_bases") is not None
-            else preferences.get("knowledge_bases") or []
-        )
-        skills = list(
-            overrides.get("skills")
-            if overrides.get("skills") is not None
-            else preferences.get("skills") or []
-        )
-        mcp = list(
-            overrides.get("mcp")
-            if overrides.get("mcp") is not None
-            else preferences.get("mcp") or []
-        )
-        language = str(overrides.get("language") or preferences.get("language") or "en")
-
-        config: dict[str, Any] = dict(overrides.get("config") or {})
-        consultation_fields = {}
-        snapshot_config = snapshot.get("config") or {}
-        for field, snapshot_key in (
-            ("consult_partner_id", "consultPartnerId"),
-            ("partner_discussion_group_id", "partnerDiscussionGroupId"),
-            ("answer_by", "answerBy"),
-        ):
-            consultation_fields[field] = (
-                overrides[field]
-                if field in overrides
-                else config.get(field, snapshot.get(snapshot_key, snapshot_config.get(field)))
-            )
-
-        llm_selection = (
-            overrides.get("llm_selection")
-            if overrides.get("llm_selection") is not None
-            else snapshot.get("llmSelection") or preferences.get("llm_selection")
-        )
-        mastery_path_id = _mastery_path_id(
-            overrides.get("mastery_path_id")
-            if "mastery_path_id" in overrides
-            else snapshot.get("masteryPathId") or preferences.get("mastery_path_id")
-        )
-        workspace_mode = _workspace_mode(
-            overrides.get("workspace_mode")
-            if "workspace_mode" in overrides
-            else snapshot.get("workspaceMode") or preferences.get("workspace_mode"),
-            capability=capability,
-        )
-
-        payload: dict[str, Any] = {
-            "session_id": session_id,
-            "capability": capability,
-            # A turn asked in another mode once (a reading "Quiz me") is
-            # regenerated in it once, too — not adopted as the chat's mode.
-            "capability_once": "capability" not in overrides
-            and snapshot.get("capabilityOnce") is True,
-            "workspace_mode": workspace_mode,
-            "content": str(last_user.get("content", "") or ""),
-            "tools": tools,
-            "knowledge_bases": knowledge_bases,
-            "skills": skills,
-            "mcp": mcp,
-            "language": language,
-            "attachments": [
-                {
-                    key: att.get(key)
-                    for key in ("type", "url", "base64", "filename", "mime_type", "id")
-                    if isinstance(att, dict) and key in att
-                }
-                for att in (last_user.get("attachments") or [])
-                if isinstance(att, dict)
-            ],
-            # The persisted message-row attachments carry upload-time extras
-            # (``id``, ``extracted_text``, ``extracted_chars``) that the wire
-            # contract ``OutgoingAttachment`` forbids; project to the allowed
-            # fields so start_turn's TurnRequest validation passes on retry
-            # (#1484 — otherwise the WS closed with no terminal event and the
-            # UI hung on "Thinking..." forever).
-            "notebook_references": list(
-                overrides.get("notebook_references")
-                if overrides.get("notebook_references") is not None
-                else preferences.get("notebook_references") or []
-            ),
-            "history_references": list(
-                overrides.get("history_references")
-                if overrides.get("history_references") is not None
-                else preferences.get("history_references") or []
-            ),
-            "partner_group_references": _partner_group_references(
-                overrides.get("partner_group_references")
-                if overrides.get("partner_group_references") is not None
-                else snapshot.get("partnerGroupReferences")
-                or preferences.get("partner_group_references")
-                or []
-            ),
-            "book_references": list(
-                overrides.get("book_references")
-                if overrides.get("book_references") is not None
-                else snapshot.get("bookReferences") or []
-            ),
-            "mastery_path_id": mastery_path_id,
-            # A regenerate must run as the same kind of conversation the turn
-            # originally ran as, or it would be handed a different tool surface
-            # than the answer it is replacing.
-            "mastery_session_mode": (
-                overrides.get("mastery_session_mode")
-                if "mastery_session_mode" in overrides
-                else preferences.get("mastery_session_mode")
-            ),
-            # The create-mode chip is a durable session preference like
-            # persona, but — unlike persona — ordinary chat turns always send
-            # it explicitly, so an un-set key here would read as "leave it to
-            # start_turn's own fallback" and silently drop it. Restore it
-            # explicitly so a plain Regenerate keeps authoring the same draft.
-            "create_target": (
-                overrides.get("create_target")
-                if "create_target" in overrides
-                else snapshot.get("createTarget") or preferences.get("create_target")
-            )
-            or None,
-            # Recovered from the original turn's snapshot so the regenerate runs
-            # against the same document. An explicit override wins (the reader
-            # may have moved on), and the viewport is deliberately not restored —
-            # "where the user was looking" is stale by definition on a retry.
-            "note_document_id": (
-                overrides.get("note_document_id")
-                if "note_document_id" in overrides
-                else snapshot.get("noteDocumentId") or preferences.get("note_document_id")
-            )
-            or None,
-            "note_generation": _note_generation(
-                overrides.get("note_generation")
-                if "note_generation" in overrides
-                else snapshot.get("noteGeneration")
-            ),
-            "config": config,
-            **consultation_fields,
-            "persist_user_message": False,
-            "regenerate": True,
-            "regenerated_from_message_id": last_user["id"],
-        }
-        if previous_turn_id:
-            payload["superseded_turn_id"] = previous_turn_id
-        if llm_selection:
-            payload["llm_selection"] = llm_selection
-
-        if replay_snapshot:
-            payload["preserve_session_preferences"] = True
-            # The ordinary Regenerate path intentionally uses current session
-            # preferences for many fields. Resend instead repeats the failed
-            # message's saved request. Keys absent from an older snapshot keep
-            # the legacy fallback, while explicit overrides always take
-            # precedence, even when they clear a field.
-            for field, snapshot_key in _REPLAY_SNAPSHOT_FIELDS.items():
-                if field in overrides:
-                    payload[field] = overrides[field]
-                elif snapshot_key in snapshot:
-                    payload[field] = snapshot[snapshot_key]
-
-        # Validate the complete replay request before removing the answer it
-        # supersedes. A malformed stored snapshot or override must leave the
-        # visible conversation intact so the learner can retry safely.
-        TurnRequest.model_validate(payload)
-        replace_assistant_message_id = (
-            last_message["id"]
-            if last_message is not None and last_message.get("role") == "assistant"
-            else None
-        )
-        # A Resend runs with the model the user has selected now, so that one
-        # choice is written back to the conversation. The failed turn's other
-        # preferences are not (#2105).
-        if replace_assistant_message_id is None:
-            return await self.start_turn(payload, persist_llm_selection_only=replay_snapshot)
-        return await self.start_turn(
-            payload,
-            replace_assistant_message_id=replace_assistant_message_id,
-            persist_llm_selection_only=replay_snapshot,
-        )
