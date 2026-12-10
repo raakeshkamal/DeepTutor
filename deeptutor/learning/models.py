@@ -186,6 +186,10 @@ class LearningEvidence(BaseModel):
     response_time: float | None = None
     session_id: str = ""
     turn_id: str = ""
+    # Set when an edited graded reply supersedes this evidence (LEAR-130);
+    # voided evidence is excluded from mastery and repetition replay.
+    voided: bool = False
+    void_reason: str = ""
 
 
 class RepetitionState(BaseModel):

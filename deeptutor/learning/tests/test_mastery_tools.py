@@ -345,6 +345,65 @@ async def test_assess_timeout_says_saved_and_retry_not_raw_error(path_id):
 
 
 @pytest.mark.asyncio
+async def test_edited_graded_reply_voids_prior_attempts_and_counts_once(path_id):
+    # LEAR-130: editing a graded reply voids its prior attempts and
+    # evidence, recomputes the objective, and the re-grade counts once.
+    await _build_basic(path_id)
+    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    kp_id = status["next"]["knowledge_point_id"]
+    posed = tool_payload(
+        (
+            await MasteryQuizTool().execute(
+                _mastery_path_id=path_id,
+                knowledge_point_id=kp_id,
+                question="2+2?",
+                expected_answer="4",
+                question_type="short",
+            )
+        )
+    )
+    graded = json.loads(
+        (await MasteryGradeTool().execute(_mastery_path_id=path_id, answer="4")).content
+    )
+    assert graded["is_correct"] is True
+    from deeptutor.learning.service import LearningService
+
+    progress = LearningStore().load(path_id)
+    assert progress is not None
+    assert len([a for a in progress.quiz_attempts if not a.voided]) == 1
+
+    LearningService().record_question_answer(
+        path_id, "5", interaction_id=posed["question_id"]
+    )
+
+    progress = LearningStore().load(path_id)
+    assert progress is not None
+    assert progress.quiz_attempts and all(a.voided for a in progress.quiz_attempts)
+    assert all(
+        item.voided
+        for item in progress.learning_evidence
+        if item.question_id == posed["question_id"]
+    )
+    assert progress.mastery_levels.get(kp_id, 0.0) == 0.0
+
+    result = json.loads(
+        (await MasteryGradeTool().execute(_mastery_path_id=path_id, answer="5")).content
+    )
+    assert result["is_correct"] is False
+    progress = LearningStore().load(path_id)
+    assert progress is not None
+    live_attempts = [a for a in progress.quiz_attempts if not a.voided]
+    assert len(live_attempts) == 1
+    live_evidence = [
+        e
+        for e in progress.learning_evidence
+        if e.question_id == posed["question_id"] and not e.voided
+    ]
+    assert len(live_evidence) == 1
+    assert live_evidence[0].attempt_count == 1
+
+
+@pytest.mark.asyncio
 async def test_status_points_at_first_objective(path_id):
     await _build_basic(path_id)
     payload = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)

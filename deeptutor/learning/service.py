@@ -1110,6 +1110,39 @@ class LearningService:
         """Durably record a reply before the LLM gets another reasoning round."""
 
         def record(tx):
+            def void_prior_attempts(question_ids: set[str]) -> list[str]:
+                """Void superseded attempts/evidence and recompute (LEAR-130)."""
+                from deeptutor.learning.review_strategy import scheduler_for_progress
+                affected: list[str] = []
+                for attempt in tx.progress.quiz_attempts:
+                    if attempt.question_id in question_ids and not attempt.voided:
+                        attempt.voided = True
+                        attempt.void_reason = "edited_answer"
+                        if attempt.knowledge_point_id not in affected:
+                            affected.append(attempt.knowledge_point_id)
+                for item in tx.progress.learning_evidence:
+                    if item.question_id in question_ids and not item.voided:
+                        item.voided = True
+                        item.void_reason = "edited_answer"
+                        if item.knowledge_point_id not in affected:
+                            affected.append(item.knowledge_point_id)
+                for affected_kp in affected:
+                    self._recompute_objective_state(
+                        tx.progress,
+                        affected_kp,
+                        scheduler_for_progress(tx.progress),
+                    )
+                    remaining_qualitative_correct = any(
+                        ev.knowledge_point_id == affected_kp
+                        and ev.assessment_type == "qualitative"
+                        and ev.result == "correct"
+                        and not ev.voided
+                        for ev in tx.progress.learning_evidence
+                    )
+                    if not remaining_qualitative_correct:
+                        tx.progress.qualitative_mastery.pop(affected_kp, None)
+                return affected
+
             interaction = (
                 tx.get_interaction(interaction_id) if interaction_id else tx.active_interaction()
             )
@@ -1130,6 +1163,10 @@ class LearningService:
                 submitted = self._merge_group_answers(interaction, answers)
                 if submitted == interaction.answers:
                     return interaction
+                if interaction.status == InteractionStatus.GRADED:
+                    void_prior_attempts(
+                        {child.question_id for child in interaction.question.questions}
+                    )
                 interaction.answers = submitted
                 complete = len(submitted) == len(interaction.question.questions)
                 interaction.status = (
@@ -1179,6 +1216,10 @@ class LearningService:
                     session_id=session_id,
                     turn_id=turn_id,
                 )
+                # Void the superseded attempts and recompute the objective
+                # from what remains (LEAR-130): the edited answer counts
+                # once, not once per edit.
+                void_prior_attempts({interaction.interaction_id})
                 interaction.status = InteractionStatus.ANSWERED
                 interaction.user_answer = str(answer or "")
                 interaction.result = {}
@@ -2347,7 +2388,9 @@ class LearningService:
             if attempt.knowledge_point_id == kp_id and not attempt.voided
         ]
         events = [
-            event for event in progress.learning_evidence if event.knowledge_point_id == kp_id
+            event
+            for event in progress.learning_evidence
+            if event.knowledge_point_id == kp_id and not event.voided
         ]
         if kp_type is None or (not attempts and not events):
             progress.repetition_states.pop(kp_id, None)

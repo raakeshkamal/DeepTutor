@@ -579,6 +579,8 @@ class SpacedRepetitionScheduler:
         desired_retention: float | None = None,
         initial_state: RepetitionState | None = None,
     ) -> RepetitionState:
+        # Voided evidence (edited graded replies, LEAR-130) never replays.
+        evidence = [event for event in evidence if not event.voided]
         if initial_state is not None:
             if desired_retention is not None:
                 raise ValueError("initial_state already contains desired_retention")
