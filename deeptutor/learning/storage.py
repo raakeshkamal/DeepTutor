@@ -213,6 +213,7 @@ class LearningTransaction:
         base: str,
         session_id: str,
         turn_id: str,
+        reference_answer: str = "",
     ) -> None:
         """Keep an explanation that needs clarification, without a new revision.
 
@@ -231,6 +232,7 @@ class LearningTransaction:
                         "knowledge_point_id": knowledge_point_id,
                         "explanation": explanation,
                         "base": base,
+                        "reference_answer": reference_answer,
                     },
                     ensure_ascii=False,
                     allow_nan=False,
@@ -241,15 +243,10 @@ class LearningTransaction:
             ),
         )
 
-    def pending_explanation(self, knowledge_point_id: str, *, session_id: str, turn_id: str) -> str:
-        """The explanation still awaiting clarification in this session, if any.
-
-        Nothing is pending once the request has expired, or once the path
-        moved on after it: a final assessment (of this or another objective),
-        a deferral, a question posed on another objective, or a reset or
-        revision of the path. Ordering uses event ids rather than timestamps,
-        so the final ``partial`` that recorded the request does not cancel it.
-        """
+    def _pending_payload(
+        self, knowledge_point_id: str, *, session_id: str
+    ) -> tuple[sqlite3.Row, dict] | None:
+        """The live clarification row and payload, or None once it expires."""
         row = self._conn.execute(
             """SELECT id, payload_json, turn_id, created_at FROM mastery_events
                WHERE path_id = ? AND session_id = ?
@@ -259,9 +256,9 @@ class LearningTransaction:
             (self.progress.book_id, session_id, knowledge_point_id),
         ).fetchone()
         if row is None:
-            return ""
+            return None
         if time.time() - float(row["created_at"]) > PENDING_EXPLANATION_TTL_SECONDS:
-            return ""
+            return None
         moved_on = self._conn.execute(
             """SELECT 1 FROM mastery_events
                WHERE path_id = ? AND id > ?
@@ -273,8 +270,30 @@ class LearningTransaction:
             (self.progress.book_id, int(row["id"]), knowledge_point_id),
         ).fetchone()
         if moved_on is not None:
+            return None
+        return row, json.loads(row["payload_json"] or "{}")
+
+    def pending_grading_target(self, knowledge_point_id: str, *, session_id: str) -> str:
+        """The reference answer frozen by the first verdict in this episode."""
+        found = self._pending_payload(knowledge_point_id, session_id=session_id)
+        if found is None:
             return ""
-        payload = json.loads(row["payload_json"] or "{}")
+        _, payload = found
+        return str(payload.get("reference_answer") or "")
+
+    def pending_explanation(self, knowledge_point_id: str, *, session_id: str, turn_id: str) -> str:
+        """The explanation still awaiting clarification in this session, if any.
+
+        Nothing is pending once the request has expired, or once the path
+        moved on after it: a final assessment (of this or another objective),
+        a deferral, a question posed on another objective, or a reset or
+        revision of the path. Ordering uses event ids rather than timestamps,
+        so the final ``partial`` that recorded the request does not cancel it.
+        """
+        found = self._pending_payload(knowledge_point_id, session_id=session_id)
+        if found is None:
+            return ""
+        row, payload = found
         if turn_id and (row["turn_id"] or "") == turn_id:
             return str(payload.get("base") or "")
         return str(payload.get("explanation") or "")

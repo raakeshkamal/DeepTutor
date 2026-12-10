@@ -93,7 +93,9 @@ def test_wrong_card_answer_moves_mastery_and_records_evidence(tmp_path):
     progress = learning.load("book-a")
     assert progress is not None
     assert progress.mastery_levels.get("kp1", 0.0) < 0.95
-    assert progress.mastery_levels.get("kp1", 0.0) == 0.0
+    # A wrong card answer lowers the BKT posterior without zeroing it: one miss
+    # is evidence against knowledge, not proof that none exists (LEAR-95).
+    assert 0.0 < progress.mastery_levels.get("kp1", 0.0) < 0.1
     evidence = [
         item for item in progress.learning_evidence if item.question_id == card_id
     ]

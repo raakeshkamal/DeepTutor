@@ -7,6 +7,7 @@
     "typecheck": "node ./scripts/typecheck.mjs",
     "contracts:generate": "node ./scripts/generate-contracts.mjs",
     "contracts:check": "node ./scripts/generate-contracts.mjs --check",
+    "perf:check": "node ./scripts/route_budgets.mjs",
     "build": "node ./scripts/build.mjs",
     "lockfile:check": "node ./scripts/check-lockfile-registry.mjs",
     "start": "next start",

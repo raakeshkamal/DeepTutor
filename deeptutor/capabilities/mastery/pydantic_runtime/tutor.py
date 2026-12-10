@@ -31,12 +31,27 @@ from deeptutor.capabilities.mastery.pydantic_runtime.tutor_tools import (
     MasteryTools,
 )
 from deeptutor.core.context import UnifiedContext
+from deeptutor.inference_contract import get_inference_port
 from deeptutor.runtime.stream_bus import StreamBus
 from deeptutor.services.session.scope import current_owner_id
 from deeptutor.services.workspace.context import current_workspace_id
 from deeptutor.services.workspace.knowledge import learning_source_access
 
 logger = logging.getLogger(__name__)
+
+
+def tutor_role_supports_vision() -> bool:
+    """Whether the alias serving the tutor role declares the vision capability.
+
+    The declarative contract is the only source (LEAR-90): a hardcoded True
+    sent page images to whatever model happened to be configured.
+    """
+    try:
+        return "vision" in get_inference_port().resolve("tutor").capabilities
+    except Exception:  # noqa: BLE001 - an unresolved contract must not send pixels
+        logger.warning("Could not resolve the tutor role; treating it as text only")
+        return False
+
 
 _INSTRUCTIONS = """You are the mastery tutor. Answer the learner's current request only.
 Use current mastery state, not an older snapshot, for the objective and pending question.
@@ -266,7 +281,13 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
         stream.public_content_snapshot(source=SOURCE, stage=STAGE)
     )
     token = CancellationToken()
-    tools = MasteryTools(context, stream, mastery, cancellation_token=token)
+    tools = MasteryTools(
+        context,
+        stream,
+        mastery,
+        cancellation_token=token,
+        vision_supported=tutor_role_supports_vision(),
+    )
     factory = AgentFactory()
     budget = factory.budget("tutor")
     adapter = PydanticStreamAdapter(stream, source=SOURCE, stage=STAGE)
@@ -335,7 +356,9 @@ async def _run_agent(context: UnifiedContext, stream: StreamBus) -> None:
         await stream.content(result.output.response, source=SOURCE, stage=STAGE)
     if tools.sources:
         await stream.sources(tools.sources, source=SOURCE, stage=STAGE)
-    public_text = "".join(text for _, _, text in stream.public_content_snapshot(source=SOURCE, stage=STAGE))
+    public_text = "".join(
+        text for _, _, text in stream.public_content_snapshot(source=SOURCE, stage=STAGE)
+    )
     await _record_teaching(context, stream, mastery, tools, brief)
     await stream.result(
         {"completed": True, "response": public_text, "engine": "pydantic_ai"}, source=SOURCE

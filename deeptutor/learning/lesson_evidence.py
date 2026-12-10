@@ -214,9 +214,7 @@ def objective_fingerprint(progress: Any, kp_id: str) -> str:
     identity = kp.model_dump()
     identity["prerequisite_ids"] = sorted(identity["prerequisite_ids"])
     identity["topic_source_ids"] = sorted(identity["topic_source_ids"])
-    return _fingerprint(
-        {"kp": identity, "module_objective": module.objective, "module_name": module.name}
-    )
+    return _fingerprint({"kp": identity, "module_objective": module.objective})
 
 
 def selected_scope(topic: Any, progress: Any, kp_id: str) -> dict[str, list[str] | None]:

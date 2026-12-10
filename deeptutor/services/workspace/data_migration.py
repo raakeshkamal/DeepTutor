@@ -191,36 +191,6 @@ def _sqlite_sessions(paths) -> list[dict]:
 
 
 def _sessions(paths) -> list[dict]:
-    if _backend() == "pocketbase":
-        from deeptutor.services.session.pocketbase_store import (
-            _current_user_id,
-            _in_workspace,
-            _pb,
-            _workspace_filter,
-        )
-
-        records = (
-            _pb()
-            .collection("sessions")
-            .get_full_list(
-                query_params={"filter": _workspace_filter(f'user_id="{_current_user_id()}"')}
-            )
-        )
-        remote = [
-            {
-                "id": row.session_id,
-                "title": row.title,
-                "preferences_json": json.dumps(getattr(row, "preferences_json", {}) or {}),
-                "record_id": row.id,
-            }
-            for row in records
-            if _in_workspace(row)
-        ]
-        # Quizzes and older learning sessions still use the local SQLite
-        # repository when conversations use PocketBase. Preserve both.
-        merged = {row["id"]: row for row in _sqlite_sessions(paths)}
-        merged.update({row["id"]: row for row in remote})
-        return list(merged.values())
     return _sqlite_sessions(paths)
 
 
@@ -278,9 +248,8 @@ def discover(workspace_id: str = "") -> dict:
 
 
 def _backend() -> str:
-    from deeptutor.services.pocketbase_client import is_pocketbase_enabled
-
-    return "pocketbase" if is_pocketbase_enabled() else "sqlite"
+    # SQLite is the only session backend (LEAR-98).
+    return "sqlite"
 
 
 def _shared_source_blockers(source_id: str, selected: set[str]) -> list[str]:
@@ -366,21 +335,6 @@ def preview(
                         blockers.append("Wait for active conversations before migrating data.")
         if source_id == target_id:
             blockers.append("Choose a different destination workspace.")
-        if _backend() == "pocketbase" and session_ids:
-            from deeptutor.services.session.pocketbase_store import _pb
-
-            for sid in session_ids:
-                turns = (
-                    _pb()
-                    .collection("turns")
-                    .get_full_list(query_params={"filter": f"session_id={json.dumps(sid)}"})
-                )
-                if any(
-                    getattr(row, "status", "") in {"queued", "running", "waiting_input"}
-                    for row in turns
-                ):
-                    blockers.append("Wait for active conversations before migrating data.")
-                    break
         artifacts = _selected_artifact_files(source, session_ids)
         # An explicitly selected artifact store includes orphaned outputs too.
         for feature in set(features) & {"outputs", "presentations", "attachments"}:
@@ -439,17 +393,6 @@ def _selected_artifact_files(paths, session_ids: set[str]) -> dict[str, list[str
 
     identifiers = set(session_ids)
     referenced_urls = set()
-    if _backend() == "pocketbase" and session_ids:
-        snapshot = _pocketbase_snapshot(sorted(session_ids))
-        identifiers.update(row.get("turn_id", "") for row in snapshot["turns"])
-        for table in ("messages", "turn_events"):
-            for row in snapshot[table]:
-                referenced_urls.update(
-                    re.findall(
-                        r'/files/(?:outputs|workspace-items)/[^\s"\'<>\\)\]]+',
-                        json.dumps(row, ensure_ascii=False),
-                    )
-                )
     db = paths.get_chat_history_db()
     if db.exists():
         with closing(sqlite3.connect(db)) as conn, conn:
@@ -531,10 +474,6 @@ def export_data(source_id: str, features: list[str], *, include_historical: bool
             database = root / "snapshot" / "sessions" / paths.get_chat_history_db().name
             _prune_session_snapshot(database, set(plan["session_ids"]))
             manifests["sessions"][database.name] = _hash(database)
-        if _backend() == "pocketbase":
-            atomic_write_json(
-                root / "snapshot" / "pocketbase.json", _pocketbase_snapshot(plan["session_ids"])
-            )
         if include_historical:
             for index, row in enumerate(discover(source_id)["historical"]):
                 manifests[f"historical-{index}"] = _snapshot(
@@ -611,11 +550,6 @@ def migrate_data(
                 )
             if target.get_chat_history_db().exists():
                 _snapshot(target.get_chat_history_db(), root / "target-sessions")
-            if _backend() == "pocketbase":
-                with workspace_context(source_id):
-                    atomic_write_json(
-                        root / "pocketbase.json", _pocketbase_snapshot(plan["session_ids"])
-                    )
             atomic_write_json(root / "manifest.json", manifests)
             result["status"] = "copying"
             atomic_write_json(journal, result)
@@ -656,8 +590,6 @@ def migrate_data(
             result["status"] = "transferring"
             atomic_write_json(journal, result)
             if plan["session_ids"]:
-                if _backend() == "pocketbase":
-                    _pocketbase_rebind(root / "pocketbase.json", target_id)
                 local_ids = set(plan["session_ids"]) & {
                     row["id"] for row in _sqlite_sessions(source)
                 }
@@ -720,84 +652,6 @@ def migrate_data(
             result["error"] = str(exc)
             atomic_write_json(journal, result)
             raise
-
-
-def _pocketbase_snapshot(session_ids: list[str]) -> dict:
-    from deeptutor.services.session.pocketbase_store import (
-        _current_user_id,
-        _find_session_record,
-        _pb,
-    )
-
-    pb = _pb()
-    result: dict[str, list[dict]] = {"sessions": [], "messages": [], "turns": [], "turn_events": []}
-
-    def serialize(row):
-        # PocketBase Record exports public collection fields in __dict__.
-        return {
-            key: value
-            for key, value in vars(row).items()
-            if not key.startswith("_") and key != "expand"
-        }
-
-    for sid in session_ids:
-        session = _find_session_record(pb, sid, _current_user_id())
-        if session is None:
-            if sid in {row["id"] for row in _sqlite_sessions(get_path_service())}:
-                continue
-            raise WorkspaceError("A source conversation changed during export.")
-        result["sessions"].append(serialize(session))
-        for table in ("messages", "turns"):
-            rows = pb.collection(table).get_full_list(
-                query_params={"filter": f"session_id={json.dumps(sid)}"}
-            )
-            result[table].extend(serialize(row) for row in rows)
-            if table == "turns":
-                for row in rows:
-                    events = pb.collection("turn_events").get_full_list(
-                        query_params={"filter": f"turn_id={json.dumps(row.turn_id)}"}
-                    )
-                    result["turn_events"].extend(serialize(event) for event in events)
-    # Normalize dates/record values without including client credentials.
-    return json.loads(json.dumps(result, default=str))
-
-
-def _pocketbase_rebind(snapshot: Path, target_id: str | None) -> None:
-    from deeptutor.services.session.pocketbase_store import _json_loads, _pb
-    from deeptutor.services.workspace.references import rebind_local_urls
-
-    saved = json.loads(read_text(snapshot))
-    collection = _pb().collection("sessions")
-    for row in saved["sessions"]:
-        prefs = _json_loads(row.get("preferences_json"), {})
-        if target_id is not None:
-            prefs["workspace_id"] = target_id
-        collection.update(
-            row["id"],
-            {"preferences_json": prefs, "session_updated_at": row.get("session_updated_at", 0)},
-        )
-        current = collection.get_one(row["id"])
-        if _json_loads(getattr(current, "preferences_json", None), {}) != prefs:
-            raise WorkspaceError("PocketBase conversation migration could not be verified.")
-    for table in ("messages", "turn_events"):
-        collection = _pb().collection(table)
-        for row in saved[table]:
-            fields = {
-                key: value
-                for key, value in row.items()
-                if key in {"content", "attachments_json", "metadata_json", "events_json"}
-            }
-            if target_id is not None:
-                fields = {
-                    key: rebind_local_urls(value, target_id)
-                    if isinstance(value, str)
-                    else json.loads(rebind_local_urls(json.dumps(value), target_id))
-                    for key, value in fields.items()
-                }
-            collection.update(row["id"], fields)
-            current = collection.get_one(row["id"])
-            if any(getattr(current, key, None) != value for key, value in fields.items()):
-                raise WorkspaceError("PocketBase file references could not be verified.")
 
 
 def _rebind_feature_urls(root: Path, target_id: str, *, included: set[str] | None = None) -> None:
@@ -895,8 +749,6 @@ def _prune_session_snapshot(database: Path, session_ids: set[str]) -> None:
 
 
 def _restore_sessions(root: Path, source, target) -> None:
-    if (root / "pocketbase.json").exists():
-        _pocketbase_rebind(root / "pocketbase.json", None)
     _restore_database(
         root / "snapshot" / "sessions" / source.get_chat_history_db().name,
         source.get_chat_history_db(),

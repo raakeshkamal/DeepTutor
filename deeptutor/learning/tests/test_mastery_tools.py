@@ -545,8 +545,10 @@ async def test_grade_on_a_qualitative_objective_sends_the_tutor_to_assess(path_i
     assert payload["mastered"] is False
     assert payload["gate"] == "qualitative"
     # Which is only an interpretable reading next to the gate it is read
-    # against: on its own, mastery 1.0 against threshold 1.0 says "cleared".
-    assert payload["mastery"] == payload["threshold"] == 1.0
+    # against: a near-full BKT posterior against the qualitative gate's 1.0
+    # threshold still says "cleared", while the gate stays shut.
+    assert payload["mastery"] >= 0.98
+    assert payload["threshold"] == 1.0
     # ``next`` is the path-wide cursor, not a verdict on the objective just
     # graded — here it still points at the untouched memory objective ahead of
     # this one. Which is exactly why the instruction has to carry the way

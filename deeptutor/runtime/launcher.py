@@ -31,7 +31,6 @@ from deeptutor.runtime.home import (
 )
 from deeptutor.runtime.memory_probe import SUPERVISOR_PID_ENV
 from deeptutor.runtime.process import is_process_alive
-from deeptutor.services.app_update import LAUNCHER_PID_ENV
 from deeptutor.utils.console_encoding import relax_console_encoding as _relax_console_encoding
 
 BACKEND_READY_TIMEOUT_ENV = "DEEPTUTOR_BACKEND_READY_TIMEOUT"
@@ -679,7 +678,7 @@ def _owned_orphan_started_at(
         home = env.get(DEEPTUTOR_HOME_ENV)
         if not home or Path(home).resolve() != runtime_home.resolve():
             return None
-        supervisor = int(env.get(LAUNCHER_PID_ENV) or env.get(SUPERVISOR_PID_ENV) or "0")
+        supervisor = int(env.get(SUPERVISOR_PID_ENV) or "0")
         if supervisor <= 0 or _is_pid_alive(supervisor):
             return None
         if role == "start.backend":
@@ -1447,96 +1446,6 @@ def stop(home: str | Path | None = None, *, timeout: float = 15) -> bool:
     raise SystemExit(_t("stop.timeout", pid=pid, log=paths.log))
 
 
-def _handoff_pending_update(
-    runtime_home: Path,
-    *,
-    restart_argv: list[str],
-    parent_pid: int | None = None,
-    worker_launcher: Callable[[Path], None] | None = None,
-) -> bool:
-    """Hand a pending Web update to a detached worker before shutdown."""
-
-    from deeptutor.services.app_update import (
-        SYSTEMD_UPDATE_REASON,
-        UpdateJobStore,
-        launch_update_worker,
-        running_under_systemd_service,
-        update_store_root,
-    )
-
-    store = UpdateJobStore(update_store_root(runtime_home))
-    try:
-        job = store.load()
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
-        return False
-    if job.status != "pending":
-        return False
-    # A pending job from an older backend can reach this launcher despite the
-    # API guard. Keep the service alive: setsid does not leave its cgroup.
-    if running_under_systemd_service():
-        try:
-            store.mark_failed(job.id, SYSTEMD_UPDATE_REASON)
-        except Exception as exc:
-            _log(f"Could not record rejected systemd update: {exc}")
-        return False
-    try:
-        store.prepare_handoff(
-            job.id,
-            home=runtime_home,
-            restart_argv=restart_argv,
-        )
-        if worker_launcher is not None:
-            worker_launcher(store.root)
-        else:
-            launch_update_worker(store.root, parent_pid=parent_pid or os.getpid())
-    except Exception as exc:
-        try:
-            store.mark_failed(job.id, f"Launcher handoff failed: {exc}")
-        except Exception as mark_exc:
-            _log(
-                f"Launcher handoff failed for update {job.id}: {exc} "
-                f"(could not record failure: {mark_exc})"
-            )
-        return False
-    return True
-
-
-def _complete_restarted_update(runtime_home: Path) -> bool:
-    """Mark an update successful only after both managed servers are ready."""
-
-    from deeptutor.services.app_update import UpdateJobStore, update_store_root
-
-    store = UpdateJobStore(update_store_root(runtime_home))
-    try:
-        job = store.load()
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
-        return False
-    if job.status != "restarting" or job.restart_home != str(runtime_home.resolve()):
-        return False
-    store.mark_succeeded(job.id)
-    return True
-
-
-def _fail_restarted_update(runtime_home: Path, error: str) -> bool:
-    """Record a restart that will not reach readiness, so clients stop waiting.
-
-    Without this, a launcher that exits before ``_complete_restarted_update``
-    leaves the job in ``restarting`` while nothing listens (see #2330).
-    """
-
-    from deeptutor.services.app_update import UpdateJobStore, update_store_root
-
-    store = UpdateJobStore(update_store_root(runtime_home))
-    try:
-        job = store.load()
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
-        return False
-    if job.status != "restarting" or job.restart_home != str(runtime_home.resolve()):
-        return False
-    store.mark_failed(job.id, error)
-    return True
-
-
 def start(
     home: str | Path | None = None,
     *,
@@ -1687,7 +1596,6 @@ def start(
     # the tree that is "DeepTutor". Without it the probe can only measure the
     # backend itself.
     common_env[SUPERVISOR_PID_ENV] = str(os.getpid())
-    common_env[LAUNCHER_PID_ENV] = str(os.getpid())
     common_env.pop(DETACHED_WORKER_ENV, None)
     common_env.pop(DETACHED_TOKEN_ENV, None)
     _apply_single_user_allocator_env(common_env)
@@ -1836,7 +1744,6 @@ def start(
             )
         if should_stop():
             return
-        _complete_restarted_update(runtime_home)
         if detached_paths is not None:
             _mark_detached_ready(
                 detached_paths,
@@ -1850,9 +1757,6 @@ def start(
             _open_frontend_in_browser(frontend_url)
 
         while not should_stop():
-            if _handoff_pending_update(runtime_home, restart_argv=restart_argv):
-                shutdown_requested = True
-                break
             for proc in processes:
                 if proc.process.poll() is not None:
                     _log(_t("start.exited", name=proc.name, code=proc.process.returncode))
@@ -1862,17 +1766,10 @@ def start(
             shutdown_wake.wait(1)
     except KeyboardInterrupt:
         request_shutdown("SIGINT")
-    except Exception as exc:
-        _fail_restarted_update(runtime_home, f"Restart failed: {exc}")
+    except Exception:
         raise
     finally:
         cleanup()
-        # A clean stop before readiness is still an incomplete update; leave a
-        # durable failure instead of a job that polls forever.
-        _fail_restarted_update(
-            runtime_home,
-            "DeepTutor stopped before the update restart completed.",
-        )
 
     if exit_code:
         raise SystemExit(exit_code)

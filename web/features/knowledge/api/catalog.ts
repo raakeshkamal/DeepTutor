@@ -1,7 +1,6 @@
 export {
   connectImaKnowledgeBase,
   connectKiwix,
-  connectLinkedFolder,
   connectMarginNote4Library,
   connectObsidianVault,
   connectWeKnora,
@@ -14,7 +13,6 @@ export {
   listRagProviders,
   probeImaKnowledgeBase,
   probeKiwix,
-  probeLinkedFolder,
   probeWeKnora,
   readErrorDetail,
   reindexKnowledgeBase,
@@ -35,7 +33,6 @@ export type {
   KnowledgeBaseSummary,
   KnowledgeTaskResponse,
   KnowledgeUploadPolicy,
-  LinkedFolderProbe,
   RagProviderSummary,
   WeKnoraProbe,
 } from "../model/types";

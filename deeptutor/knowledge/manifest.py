@@ -319,14 +319,13 @@ _NOTE_TEXT: dict[str, str] = {
     ),
     "empty": "no documents yet",
     "total": "{count} document{plural}",
-    "omitted": "and {count} more, use kb_files for the full list",
+    "omitted": "and {count} more",
     "authority": (
         "Answer questions about document counts, file names, and whether a "
         "given file is present from this inventory — it is authoritative. "
         "Retrieved passages only show what a search happened to match and "
         "must never be used to infer how many documents a knowledge base "
-        "holds or whether one exists in it. Call kb_files for the full list "
-        "or to filter by name."
+        "holds or whether one exists in it."
     ),
 }
 

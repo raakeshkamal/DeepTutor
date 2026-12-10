@@ -9,29 +9,23 @@ const NEXT_OUTPUT_DIR = path.join(WEB_ROOT, ".next");
 const BUILD_MANIFEST_PATH = path.join(NEXT_OUTPUT_DIR, "build-manifest.json");
 const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "next");
 
-// Preview redesign baseline (2026-10-26, raw production JS): chat 1072KB,
-// notebook home 450KB, reading 1342KB, mastery 1063KB. These measurements
-// are identical on preview before the Edge TTS change; retain ~2–4% headroom.
+// Mastery-only budgets (raw production JS). Measure with `npm run perf:check`
+// after a build, then keep each budget within ~5% of the measured size.
 const ROUTE_TARGETS = [
-  { route: "/chat", requestPath: "/chat", budgetKb: 1_100 },
-  { route: "/chat/[sessionId]", requestPath: "/chat/perf-budget", budgetKb: 1_100 },
-  { route: "/settings", requestPath: "/settings", budgetKb: 840 },
-  { route: "/knowledge-bases", requestPath: "/knowledge-bases", budgetKb: 550 },
-  { route: "/co-writer", requestPath: "/co-writer", budgetKb: 470 },
-  { route: "/co-writer/[docId]", requestPath: "/co-writer/perf-budget", budgetKb: 515 },
+  { route: "/learning/mastery", requestPath: "/learning/mastery", budgetKb: 390 },
   {
-    route: "/learning/reading/[workspaceId]/sessions/[sessionId]",
-    requestPath: "/learning/reading/perf-budget/sessions/perf-session",
-    budgetKb: 1_370,
+    route: "/learning/mastery/[pathId]",
+    requestPath: "/learning/mastery/perf-budget",
+    budgetKb: 420,
   },
   {
     route: "/learning/mastery/[pathId]/sessions/[sessionId]",
     requestPath: "/learning/mastery/perf-budget/sessions/perf-session",
-    budgetKb: 1_090,
+    budgetKb: 835,
   },
 ];
 
-const ROOT_SHELL_BUDGET_KB = 390;
+const ROOT_SHELL_BUDGET_KB = 150;
 const SERVER_TIMEOUT_MS = 20_000;
 
 function assertBuildPresent() {
@@ -124,9 +118,9 @@ async function assertRootRedirect(baseUrl) {
   if (
     ![307, 308].includes(response.status) ||
     destination?.origin !== baseUrl ||
-    destination.pathname !== "/chat"
+    destination.pathname !== "/learning/mastery"
   ) {
-    throw new Error(`/ must redirect to /chat, got HTTP ${response.status} to ${location || "(none)"}`);
+    throw new Error(`/ must redirect to /learning/mastery, got HTTP ${response.status} to ${location || "(none)"}`);
   }
 }
 

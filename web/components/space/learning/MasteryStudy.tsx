@@ -842,20 +842,11 @@ export function MasteryStudy({
                   onPutBack={() => void review.putBack()}
                 />
               ) : null}
-              {state.isStreaming && (state.currentProgress || state.currentStage) ? (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 px-4 pb-2 text-[12px] text-[var(--muted-foreground)]"
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                  <span>
-                    {state.currentProgress ||
-                      (state.currentStage === "grading"
-                        ? t("Grading your answer…")
-                        : t("Working on your reply…"))}
-                  </span>
-                </div>
-              ) : null}
+              {/* Turn status ("Finding sources for this teaching step", …)
+                  renders in the assistant message's own activity header, not
+                  in a detached row above the composer: the header travels
+                  with the message, sits beside the orb and the elapsed
+                  clock, and settles to "responded." when the turn ends. */}
               <MasteryComposer
                 placeholder={t("Ask your tutor about “{{waypoint}}”…", {
                   waypoint: waypoint.name,

@@ -25,7 +25,6 @@ from .inbox import TurnInbox
 
 if TYPE_CHECKING:
     from deeptutor.runtime.coordination import RuntimeCoordinator
-    from deeptutor.services.app_update import UpdateJob
 
 logger = logging.getLogger(__name__)
 _SUBSCRIPTION_POLL_SECONDS = 5.0
@@ -221,50 +220,8 @@ class TurnLifecycle:
                 for execution in self._executions.values()
             )
 
-    async def reserve_managed_update(
-        self,
-        reserve: Callable[[], UpdateJob],
-    ) -> UpdateJob | None:
-        """Atomically reserve an update only while this process is idle.
-
-        The same lock publishes new turn ownership. Once ``reserve`` creates
-        the durable update marker, later turns are rejected until the launcher
-        replaces this process. A failed handoff removes that marker, allowing
-        the next turn request to thaw the runtime automatically.
-        """
-        async with self._lock:
-            if any(
-                execution.task is None or not execution.task.done()
-                for execution in self._executions.values()
-            ):
-                return None
-            job = reserve()
-            self._accepting_turns = False
-            return job
-
-    @staticmethod
-    def _managed_update_is_active() -> bool:
-        from deeptutor.services.app_update import UpdateJobStore, update_store_root
-
-        store = UpdateJobStore(update_store_root())
-        try:
-            job = store.load()
-        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
-            return False
-        return store.active_path.exists() and job.status in {
-            "pending",
-            "handoff",
-            "running",
-            "restarting",
-        }
-
     def _turns_blocked_for_update_locked(self) -> bool:
-        if self._accepting_turns:
-            return False
-        if not self._managed_update_is_active():
-            self._accepting_turns = True
-            return False
-        return True
+        return False
 
     async def _ensure_accepting_turns(self) -> None:
         async with self._lock:

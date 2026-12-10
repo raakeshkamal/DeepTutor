@@ -345,6 +345,113 @@ class _AsgiApp:
         return {}
 
 
+class _StreamingBody(httpx.AsyncByteStream):
+    """Yield ASGI body chunks to the client as the app sends them."""
+
+    def __init__(self, queue: "asyncio.Queue[dict[str, Any]]", task: "asyncio.Task[Any]") -> None:
+        self._queue = queue
+        self._task = task
+
+    async def _next_message(self) -> dict[str, Any]:
+        getter = asyncio.create_task(self._queue.get())
+        done, _ = await asyncio.wait(
+            {getter, self._task}, return_when=asyncio.FIRST_COMPLETED
+        )
+        if getter in done:
+            return getter.result()
+        getter.cancel()
+        await self._task  # raises the app error that ended the stream
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response")
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        try:
+            while True:
+                message = await self._next_message()
+                if message["type"] != "http.response.body":
+                    continue
+                body = message.get("body") or b""
+                if body:
+                    yield body
+                if not message.get("more_body", False):
+                    break
+            await self._task
+        finally:
+            if not self._task.done():
+                self._task.cancel()
+
+    async def aclose(self) -> None:
+        if not self._task.done():
+            self._task.cancel()
+
+
+class _StreamingASGITransport(httpx.AsyncBaseTransport):
+    """In-process ASGI transport that streams (LEAR-110).
+
+    httpx's ASGITransport collects every body part and returns only after
+    the app finishes, so streamed tokens reach callers in one burst at the
+    end. This transport runs the app on a task and hands each body chunk
+    to the caller as it is sent.
+    """
+
+    def __init__(self, app: Callable) -> None:
+        self.app = app
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": request.method,
+            "headers": [(k.lower(), v) for (k, v) in request.headers.raw],
+            "scheme": request.url.scheme,
+            "path": request.url.path,
+            "raw_path": request.url.raw_path.split(b"?")[0],
+            "query_string": request.url.query,
+            "server": (request.url.host, request.url.port),
+            "client": ("127.0.0.1", 123),
+            "root_path": "",
+        }
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        complete = asyncio.Event()
+        request_complete = False
+        request_chunks = request.stream.__aiter__() if request.stream is not None else None
+
+        async def receive() -> dict[str, Any]:
+            nonlocal request_complete
+            if request_complete:
+                await complete.wait()
+                return {"type": "http.disconnect"}
+            if request_chunks is None:
+                request_complete = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            try:
+                body = await request_chunks.__anext__()
+            except StopAsyncIteration:
+                request_complete = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            return {"type": "http.request", "body": body, "more_body": True}
+
+        async def send(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                complete.set()
+            await queue.put(message)
+
+        task: asyncio.Task[Any] = asyncio.create_task(self.app(scope, receive, send))
+        body_stream = _StreamingBody(queue, task)
+        first = await body_stream._next_message()
+        if first["type"] != "http.response.start":
+            task.cancel()
+            raise httpx.RemoteProtocolError(
+                "Server disconnected without sending a response", request=request
+            )
+        return httpx.Response(
+            status_code=first["status"],
+            headers=httpx.Headers(first.get("headers") or []),
+            stream=body_stream,
+            request=request,
+        )
+
+
 def router_http_client() -> httpx.AsyncClient:
     """The client every caller uses. Its transport never opens a socket.
 
@@ -358,7 +465,7 @@ def router_http_client() -> httpx.AsyncClient:
     if _app is None:
         _app = _AsgiApp()
     _client = httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=_app),
+        transport=_StreamingASGITransport(app=_app),
         base_url=ROUTER_BASE_URL,
         # The router owns timeouts through the contract; this is only a guard
         # against a hung event loop.

@@ -447,17 +447,29 @@ class TestMasteryPolicy:
         service, progress = self._service_with_attempts(tmp_path, "kp1", [True])
         assert service.calculate_mastery(progress, "kp1") == 0.5
 
-    def test_single_wrong_attempt_is_zero(self, tmp_path: Path):
+    def test_single_wrong_attempt_stays_far_below_the_gate(self, tmp_path: Path):
+        """A miss is evidence against knowledge, not proof of no knowledge.
+
+        The BKT posterior keeps a small floor after one wrong answer; what
+        matters is that the score stays far below any type's 0.9 gate.
+        """
         service, progress = self._service_with_attempts(tmp_path, "kp1", [False])
-        assert service.calculate_mastery(progress, "kp1") == 0.0
+        score = service.calculate_mastery(progress, "kp1")
+        assert 0.0 < score < 0.1
 
     def test_two_correct_attempts_capped_at_point_eight(self, tmp_path: Path):
         service, progress = self._service_with_attempts(tmp_path, "kp1", [True, True])
         assert service.calculate_mastery(progress, "kp1") == 0.8
 
-    def test_three_plus_correct_can_reach_one(self, tmp_path: Path):
+    def test_three_plus_correct_clears_the_gate(self, tmp_path: Path):
+        """Three correct answers clear the 0.9 gate without pinning the score.
+
+        The posterior is never exactly 1.0: a known learner still slips, so
+        the model keeps a small chance of a wrong answer.
+        """
         service, progress = self._service_with_attempts(tmp_path, "kp1", [True, True, True])
-        assert service.calculate_mastery(progress, "kp1") == 1.0
+        score = service.calculate_mastery(progress, "kp1")
+        assert 0.98 <= score < 1.0
 
     def test_more_correct_attempts_score_higher_once_uncapped(self, tmp_path: Path):
         """With enough evidence (3+ attempts) the cap lifts, so a mostly-correct

@@ -1204,8 +1204,25 @@ class SQLiteSessionStore:
                 if prior["superseded_by"]:
                     raise RuntimeError("This submission was superseded by an edited message.")
                 if prior["request_digest"] != digest or prior["workspace_id"] != workspace_id:
-                    raise RuntimeError(
-                        "This submission ID belongs to a different request or workspace."
+                    turn_row = (
+                        conn.execute(
+                            "SELECT status FROM turns WHERE id = ?", (prior["turn_id"],)
+                        ).fetchone()
+                        if prior["turn_id"]
+                        else None
+                    )
+                    if turn_row is not None and turn_row["status"] not in {"failed", "cancelled"}:
+                        raise RuntimeError(
+                            "This submission ID belongs to a different request or workspace."
+                        )
+                    # A failed or never-started submission may be resent with a
+                    # rebuilt payload: after a reload the frontend snapshot
+                    # cannot reproduce the original digest, and no completed
+                    # work exists to protect. Rebind the id to the new digest.
+                    conn.execute(
+                        "UPDATE turn_submissions SET request_digest = ?, workspace_id = ? "
+                        "WHERE client_submission_id = ?",
+                        (digest, workspace_id, submission_id),
                     )
                 if session_id and session_id != prior["session_id"]:
                     raise RuntimeError("This submission ID belongs to another conversation.")

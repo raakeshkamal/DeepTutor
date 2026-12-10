@@ -29,12 +29,13 @@ words when they answered in prose. Map prose onto the option it means; when it
 names no option and does not answer the question, use 'ungraded'. Never report
 that no answer was submitted; the engine refuses to send an item without one.
 
-Decide the correct answer yourself. Use the question, its options, the material
-and your own knowledge. Compare 'learner_answer' against the answer you decide is
-correct, NOT against 'stored_answer_key': that key was written by a model and can
-be wrong. When the stored key is wrong, say so plainly in the feedback and still
-grade against the correct answer, so a learner is never marked wrong because a
-stored key was wrong.
+Unless an item carries a 'frozen_reference_answer', decide the correct answer
+yourself. Use the question, its options, the material and your own knowledge.
+Compare 'learner_answer' against the answer you decide is correct, NOT against
+'stored_answer_key' when no frozen reference is present: that key was written
+by a model and can be wrong. When the stored key is wrong in that case, say
+so plainly in the feedback and still grade against the correct answer, so a
+learner is never marked wrong because a stored key was wrong.
 
 Use 'ungraded' ONLY when the learner asked for help instead of answering, or when
 the answer is unreadable. Never because a source passage was missing, ambiguous or
@@ -43,6 +44,12 @@ own knowledge, keep your normal confidence, and mention the gap if it matters.
 
 Use 'partial' for meaningfully incomplete answers. Use 'incorrect' for mistakes. A
 completely wrong answer is 'incorrect', never 'ungraded'.
+
+When an item carries a 'frozen_reference_answer', that text is the
+tutor-supplied grading target for this retry. Grade only against it: do not
+require details beyond it, and do not withdraw credit for points covered
+anywhere in the combined learner answer. Return that same text as your
+reference answer.
 
 Write concise feedback in the learner's language. For a final qualitative
 assessment, provide a complete, correct reference answer in your own words.
@@ -102,6 +109,9 @@ def _prompt_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "objective": item.get("objective"),
             }
         )
+        frozen_reference = str(item.get("frozen_reference_answer") or "")
+        if frozen_reference:
+            shaped[-1]["frozen_reference_answer"] = frozen_reference
     return shaped
 
 
@@ -255,6 +265,10 @@ async def judge_saved_answers(
                 raise AssessmentUnavailable(_NOT_GRADED)
         for item in items:
             verdict = verdicts[item["question_id"]]
+            frozen_reference = str(item.get("frozen_reference_answer") or "")
+            if frozen_reference and verdict.reference_answer != frozen_reference:
+                verdict = verdict.model_copy(update={"reference_answer": frozen_reference})
+                verdicts[item["question_id"]] = verdict
             if item.get("assessment_type") == "qualitative" and verdict.receipt()["final"]:
                 if not verdict.reference_answer.strip():
                     raise AssessmentUnavailable(_NOT_GRADED)

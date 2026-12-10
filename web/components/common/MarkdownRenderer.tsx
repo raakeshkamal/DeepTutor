@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { repairUnbalancedCodeFences } from "@/lib/code-fences";
 import { hasMarkdownMath } from "@/lib/latex";
 import SimpleMarkdownRenderer from "./SimpleMarkdownRenderer";
 import type { MarkdownRendererProps } from "./markdown-renderer-types";
@@ -44,10 +45,14 @@ export default function MarkdownRenderer({
   trackSourceLines,
   breaks,
 }: MarkdownRendererProps) {
-  const resolvedEnableMath = enableMath ?? hasMarkdownMath(content);
-  const resolvedEnableCode = enableCode ?? detectCodeContent(content);
-  const resolvedEnableMermaid = enableMermaid ?? detectMermaidContent(content);
-  const resolvedAllowHtml = allowHtml ?? detectHtmlContent(content);
+  // A model that forgets a closing fence would otherwise turn the rest of the
+  // answer into one code block. Repair before detection, so the repaired text
+  // also decides which renderer mounts.
+  const text = repairUnbalancedCodeFences(content);
+  const resolvedEnableMath = enableMath ?? hasMarkdownMath(text);
+  const resolvedEnableCode = enableCode ?? detectCodeContent(text);
+  const resolvedEnableMermaid = enableMermaid ?? detectMermaidContent(text);
+  const resolvedAllowHtml = allowHtml ?? detectHtmlContent(text);
   // Detection above is intentionally monotonic — once any of the rich
   // triggers fire, more tokens never un-fire them. Combined with the
   // append-only nature of streaming content this gives us a stable
@@ -69,7 +74,7 @@ export default function MarkdownRenderer({
   if (!shouldUseRich) {
     return (
       <SimpleMarkdownRenderer
-        content={content}
+        content={text}
         learningTextSize={learningTextSize}
         className={className}
         variant={variant}
@@ -80,7 +85,7 @@ export default function MarkdownRenderer({
 
   return (
     <RichMarkdownRenderer
-      content={content}
+      content={text}
       learningTextSize={learningTextSize}
       className={className}
       variant={variant}

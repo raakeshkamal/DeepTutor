@@ -241,7 +241,7 @@ class RAGTool(_PromptHintsMixin, BaseTool):
                     required=False,
                     nullable=True,
                     description=(
-                        "Exact document path from kb_files. Alone, it scopes an ordinary "
+                        "Exact document path from a citation. Alone, it scopes an ordinary "
                         "text query to that one document — never the whole knowledge base. "
                         "Together with a page, figure, region or asset_id it instead selects "
                         "exact visual/page inspection."
@@ -579,7 +579,7 @@ class RAGTool(_PromptHintsMixin, BaseTool):
                 content=(
                     f"No content from '{source_path}' matched this query; the scope "
                     "was enforced and no other document was searched. Rephrase the "
-                    "query around that document's content, or check with kb_files "
+                    "query around that document's content, or check "
                     "that the document is indexed in this knowledge base."
                 ),
                 success=False,

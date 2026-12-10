@@ -31,19 +31,6 @@ def move_chat(session_id: str, target_id: str) -> dict:
             )
         migrate_data(source_id, target_id, ["chat"], session_ids={session_id})
     with workspace_context(target_id):
-        from deeptutor.services.workspace.data_migration import _backend
-
-        if _backend() == "pocketbase":
-            from deeptutor.services.session.pocketbase_store import (
-                PocketBaseSessionStore,
-                _current_user_id,
-                _find_session_record,
-                _pb,
-            )
-
-            return PocketBaseSessionStore()._session_record_to_dict(
-                _find_session_record(_pb(), session_id, _current_user_id())
-            )
         from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 
         return SQLiteSessionStore(get_path_service().get_chat_history_db())._get_session_sync(
@@ -60,7 +47,6 @@ def migrate_legacy_bindings() -> int:
     """
     from deeptutor.services.file_io import atomic_write_json, read_text
     from deeptutor.services.workspace.activity import data_activity
-    from deeptutor.services.workspace.data_migration import _backend
 
     marker = _journal_root() / "default-adoption-v1.json"
     if marker.exists():
@@ -76,64 +62,35 @@ def migrate_legacy_bindings() -> int:
         backup = marker.with_name("default-adoption-backup.json")
 
         def save_original(rows):
-            # A PocketBase retry must preserve entries already normalized by
+            # A retry must preserve entries already normalized by
             # the previous attempt, including their original preferences.
             previous = json.loads(read_text(backup)) if backup.exists() else []
             merged = {row["id"]: row for row in rows}
             merged.update({row["id"]: row for row in previous})
             atomic_write_json(backup, list(merged.values()))
 
-        if _backend() == "pocketbase":
-            from deeptutor.services.session.pocketbase_store import (
-                _current_user_id,
-                _json_loads,
-                _pb,
-            )
-
-            collection = _pb().collection("sessions")
-            rows = collection.get_full_list(
-                query_params={"filter": f"user_id={json.dumps(_current_user_id())}"}
-            )
-            for row in rows:
-                prefs = _json_loads(getattr(row, "preferences_json", None), {})
-                if prefs.get("workspace_id"):
-                    original.append({"id": row.id, "preferences": prefs})
-            save_original(original)
-            for row in original:
-                prefs = row["preferences"]
-                collection.update(
-                    row["id"],
-                    {
-                        "preferences_json": {
-                            **prefs,
-                            "legacy_workspace_id": prefs["workspace_id"],
-                            "workspace_id": "",
-                        }
-                    },
-                )
-        else:
-            db = paths.get_chat_history_db()
-            if db.exists():
-                with closing(sqlite3.connect(db)) as conn, conn:
-                    for sid, raw in conn.execute("SELECT id,preferences_json FROM sessions"):
-                        prefs = json.loads(raw or "{}")
-                        if prefs.get("workspace_id"):
-                            original.append({"id": sid, "preferences": prefs})
-                    save_original(original)
-                    for row in original:
-                        prefs = row["preferences"]
-                        conn.execute(
-                            "UPDATE sessions SET preferences_json=? WHERE id=?",
-                            (
-                                json.dumps(
-                                    {
-                                        **prefs,
-                                        "legacy_workspace_id": prefs["workspace_id"],
-                                        "workspace_id": "",
-                                    }
-                                ),
-                                row["id"],
+        db = paths.get_chat_history_db()
+        if db.exists():
+            with closing(sqlite3.connect(db)) as conn, conn:
+                for sid, raw in conn.execute("SELECT id,preferences_json FROM sessions"):
+                    prefs = json.loads(raw or "{}")
+                    if prefs.get("workspace_id"):
+                        original.append({"id": sid, "preferences": prefs})
+                save_original(original)
+                for row in original:
+                    prefs = row["preferences"]
+                    conn.execute(
+                        "UPDATE sessions SET preferences_json=? WHERE id=?",
+                        (
+                            json.dumps(
+                                {
+                                    **prefs,
+                                    "legacy_workspace_id": prefs["workspace_id"],
+                                    "workspace_id": "",
+                                }
                             ),
-                        )
+                            row["id"],
+                        ),
+                    )
         atomic_write_json(marker, {"version": 1, "sessions": len(original)})
         return len(original)

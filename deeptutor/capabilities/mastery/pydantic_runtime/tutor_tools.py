@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 import base64
+from copy import deepcopy
 import json
 from typing import Any
 
@@ -15,16 +15,15 @@ from pydantic_ai.toolsets import AbstractToolset, ToolsetTool
 from pydantic_core import SchemaValidator, core_schema
 
 from deeptutor.agents._shared.tool_composition import MASTERY_TOOL_NAMES
+from deeptutor.capabilities.mastery.loop import MasteryLoopCapability
 from deeptutor.capabilities.mastery.pydantic_runtime.ask_user_format import (
     format_ask_user_prompt,
     format_user_reply_body,
     normalise_user_reply,
 )
-from deeptutor.capabilities.mastery.loop import MasteryLoopCapability
 from deeptutor.capabilities.mastery.pydantic_runtime.assessor import judge_saved_answers
 from deeptutor.core.context import UnifiedContext
 from deeptutor.core.stream import StreamEvent, StreamEventType
-from deeptutor.runtime.agentic.messages import image_content_hashes
 from deeptutor.runtime.agentic.tool_dispatch import DispatchOutcome, dispatch_tool_calls
 from deeptutor.runtime.registry.tool_registry import get_tool_registry
 from deeptutor.runtime.stream_bus import StreamBus
@@ -55,11 +54,9 @@ def _binary_parts(outcome: DispatchOutcome) -> list[BinaryContent]:
             if not url.startswith("data:") or ";base64," not in url:
                 continue
             header, payload = url.split(",", 1)
-            media_type = header[len("data:"):].split(";")[0] or "image/png"
+            media_type = header[len("data:") :].split(";")[0] or "image/png"
             try:
-                parts.append(
-                    BinaryContent(data=base64.b64decode(payload), media_type=media_type)
-                )
+                parts.append(BinaryContent(data=base64.b64decode(payload), media_type=media_type))
             except ValueError:
                 continue
     return parts
@@ -69,13 +66,21 @@ class MasteryTools(AbstractToolset[None]):
     """Expose only registered mastery tools and keep the existing event projections."""
 
     def __init__(
-        self, context: UnifiedContext, stream: StreamBus, mastery: MasteryLoopCapability,
-        *, cancellation_token: CancellationToken | None = None,
+        self,
+        context: UnifiedContext,
+        stream: StreamBus,
+        mastery: MasteryLoopCapability,
+        *,
+        cancellation_token: CancellationToken | None = None,
+        vision_supported: bool = False,
     ) -> None:
         self.context = context
         self.stream = stream
         self.mastery = mastery
         self.cancellation_token = cancellation_token
+        # Read from the resolved role's declared capabilities, never assumed:
+        # a text-only model must not receive page pixels it cannot read.
+        self.vision_supported = vision_supported
         self.registry = get_tool_registry()
         self.finished = False
         self.assessment_attempted = False
@@ -107,7 +112,9 @@ class MasteryTools(AbstractToolset[None]):
                 continue
             schema = deepcopy(definition.to_openai_schema()["function"]["parameters"])
             if definition.name == "mastery_mode":
-                schema["properties"]["mode"].update(enum=["outline", "study"], description="outline | study")
+                schema["properties"]["mode"].update(
+                    enum=["outline", "study"], description="outline | study"
+                )
                 description = "Switch between outline and study when the learner asks."
             else:
                 description = definition.description
@@ -131,7 +138,7 @@ class MasteryTools(AbstractToolset[None]):
         bound = self.mastery.augment_kwargs(name, args, context)
         if name == "rag":
             bound.setdefault("mode", "hybrid")
-            bound["_vision_supported"] = True  # Hy4 and its gateway fallback accept images.
+            bound["_vision_supported"] = self.vision_supported
         return bound
 
     async def call_tool(
@@ -185,11 +192,13 @@ class MasteryTools(AbstractToolset[None]):
         self.calls += 1
         self.tool_names.add(name)
         outcome = await dispatch_tool_calls(
-            tool_calls=[{
-                "name": name,
-                "arguments": json.dumps(args, ensure_ascii=False),
-                "id": ctx.tool_call_id,
-            }],
+            tool_calls=[
+                {
+                    "name": name,
+                    "arguments": json.dumps(args, ensure_ascii=False),
+                    "id": ctx.tool_call_id,
+                }
+            ],
             context=self.context,
             stream=self.stream,
             source=SOURCE,
@@ -197,7 +206,9 @@ class MasteryTools(AbstractToolset[None]):
             iteration_index=self.calls,
             registry=self.registry,
             kwarg_augmenter=bind,
-            tool_error_message_factory=lambda name, cause: "The tool failed. No result is available.",
+            tool_error_message_factory=lambda name, cause: (
+                "The tool failed. No result is available."
+            ),
         )
         self.sources.extend(outcome.sources)
         result = str(outcome.tool_messages[0]["content"])

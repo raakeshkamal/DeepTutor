@@ -1497,6 +1497,60 @@ function getReasoningProgressStatusLabel(
   return null;
 }
 
+/**
+ * The mastery tutor's lesson-preparation steps ("Finding sources for this
+ * teaching step", "Checking selected lesson sources and page references",
+ * "Checking original pages and figures").
+ *
+ * ``prepare_lesson`` publishes them as plain ``progress`` events on the turn
+ * bus: no ``call_id``, so no trace row ever claims them, and no other status
+ * helper reads their text. The one surface that showed them was the mastery
+ * study screen's composer-top row, fed by a session-wide ``currentProgress``
+ * string — detached from the assistant message doing the work, floating
+ * above the composer while the message header above it only said
+ * "Exploring…", and invisible on every other chat surface.
+ *
+ * This header is that message's own status line, so the step belongs here:
+ * it already breathes beside the orb and the elapsed clock while the turn
+ * runs, and it settles back to "responded." with the rest of the header.
+ *
+ * A backward scan, like the helpers above: the newest preparation step wins
+ * until the turn speaks again. Answer text, a thinking round, or any tool
+ * call/result after it means preparation is over and the normal mode label
+ * takes back over, so a stale step never lingers over the answer. Only
+ * untagged progress counts — a ``trace_kind`` marks dispatch-internal rows
+ * (``call_status``, ``tool_log``, ``user_reply``) that belong to a trace
+ * group, not to this header.
+ */
+function getMasteryPreparationStatusLabel(
+  events: StreamEvent[],
+  isStreaming: boolean,
+) {
+  if (!isStreaming) return null;
+  for (let idx = events.length - 1; idx >= 0; idx -= 1) {
+    const event = events[idx];
+    if (
+      event.type === "progress" &&
+      event.source === "mastery_path" &&
+      event.stage === "responding" &&
+      !getTraceMeta(event).trace_kind &&
+      event.content.trim()
+    ) {
+      const text = event.content.trim();
+      return text.endsWith("…") || text.endsWith(".") ? text : `${text}…`;
+    }
+    if (
+      event.type === "content" ||
+      event.type === "thinking" ||
+      event.type === "tool_call" ||
+      event.type === "tool_result"
+    ) {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function StreamingStatus({
   events,
   isStreaming,
@@ -1584,6 +1638,7 @@ export function StreamingStatus({
     getExploreContextStatusLabel(events, t, Boolean(isStreaming)) ??
     getDeepResearchStatusLabel(events, t, Boolean(isStreaming)) ??
     getReasoningProgressStatusLabel(events, t, Boolean(isStreaming)) ??
+    getMasteryPreparationStatusLabel(events, Boolean(isStreaming)) ??
     modeLabel;
 
   // Single turn-level clock. Ticks every second while the turn is in

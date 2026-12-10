@@ -180,8 +180,8 @@ def contract_env(tmp_path, monkeypatch):
 def _post(path: str, payload: dict) -> httpx.Response:
     async def run() -> httpx.Response:
         app = inference_router._AsgiApp()
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://router.local") as client:
+        transport = inference_router._StreamingASGITransport(app=app)
+        async with inference_router.httpx.AsyncClient(transport=transport, base_url="http://router.local") as client:
             return await client.post(path, json=payload)
 
     return asyncio.run(run())
@@ -349,9 +349,115 @@ def test_models_endpoint_lists_every_declared_alias(contract_env) -> None:
 
     async def run() -> dict:
         app = inference_router._AsgiApp()
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://router.local") as client:
+        transport = inference_router._StreamingASGITransport(app=app)
+        async with inference_router.httpx.AsyncClient(transport=transport, base_url="http://router.local") as client:
             return (await client.get("/v1/models")).json()
 
     listed = {row["id"] for row in asyncio.run(run())["data"]}
     assert listed == {"primary", "secondary"}
+
+
+def test_streaming_transport_delivers_chunks_before_app_finishes() -> None:
+    """LEAR-110: the first chunk arrives while the app is still gated."""
+
+    async def run() -> tuple[bytes, bytes]:
+        gate = asyncio.Event()
+
+        async def app(scope, receive, send) -> None:
+            await receive()
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": [(b"content-type", b"text/event-stream")],
+                }
+            )
+            await send(
+                {"type": "http.response.body", "body": b"data: first\n\n", "more_body": True}
+            )
+            await gate.wait()
+            await send(
+                {"type": "http.response.body", "body": b"data: [DONE]\n\n", "more_body": False}
+            )
+
+        transport = inference_router._StreamingASGITransport(app)
+        async with inference_router.httpx.AsyncClient(
+            transport=transport, base_url="http://router.local"
+        ) as client:
+            async with client.stream("POST", "/v1/chat/completions", json={}) as response:
+                chunks = response.aiter_bytes()
+                first = await asyncio.wait_for(chunks.__anext__(), timeout=5)
+                assert not gate.is_set()
+                gate.set()
+                rest = b"".join([chunk async for chunk in chunks])
+                return first, rest
+
+    first, rest = asyncio.run(run())
+    assert first == b"data: first\n\n"
+    assert rest == b"data: [DONE]\n\n"
+
+
+def test_streaming_transport_delivers_the_first_chunk_near_one_second() -> None:
+    """LEAR-110: chunks one second apart reach the caller one second apart.
+
+    The clock check is what the ticket asks for: with the buffered transport
+    the first chunk waited for the whole body, so this assertion failed at
+    about two seconds no matter what the server did.
+    """
+
+    async def run() -> tuple[float, float]:
+        started = asyncio.get_running_loop().time()
+        times: list[float] = []
+
+        async def app(scope, receive, send) -> None:
+            await receive()
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": [(b"content-type", b"text/event-stream")],
+                }
+            )
+            for index in range(2):
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": f"data: chunk-{index}\n\n".encode(),
+                        "more_body": True,
+                    }
+                )
+                await asyncio.sleep(1)
+            await send(
+                {"type": "http.response.body", "body": b"data: [DONE]\n\n", "more_body": False}
+            )
+
+        transport = inference_router._StreamingASGITransport(app)
+        async with inference_router.httpx.AsyncClient(
+            transport=transport, base_url="http://router.local"
+        ) as client:
+            async with client.stream("POST", "/v1/chat/completions", json={}) as response:
+                async for chunk in response.aiter_bytes():
+                    if chunk:
+                        times.append(asyncio.get_running_loop().time() - started)
+        return times[0], times[-1]
+
+    first, last = asyncio.run(run())
+    # The buffered transport handed back everything at about two seconds.
+    assert first < 1.5, f"first chunk took {first:.2f}s"
+    # The last chunk must still arrive after the server's own second.
+    assert last >= 1.9, f"last chunk arrived at {last:.2f}s"
+
+
+def test_streaming_transport_raises_app_failure_before_response_start() -> None:
+    async def run() -> None:
+        async def app(scope, receive, send) -> None:
+            raise ValueError("boom")
+
+        transport = inference_router._StreamingASGITransport(app)
+        async with inference_router.httpx.AsyncClient(
+            transport=transport, base_url="http://router.local"
+        ) as client:
+            await client.post("/v1/chat/completions", json={})
+
+    with pytest.raises(ValueError, match="boom"):
+        asyncio.run(run())

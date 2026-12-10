@@ -22,7 +22,6 @@ from uuid import uuid4
 from fastapi import (
     APIRouter,
     BackgroundTasks,
-    Depends,
     File,
     Form,
     HTTPException,
@@ -34,7 +33,6 @@ from fastapi import (
 from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from deeptutor.api.routers.auth import require_admin
 from deeptutor.api.utils.progress_broadcaster import ProgressBroadcaster
 from deeptutor.api.utils.task_id_manager import TaskIDManager
 from deeptutor.api.utils.task_log_stream import capture_task_logs, get_task_stream_manager
@@ -70,7 +68,6 @@ from deeptutor.services.config import PROJECT_ROOT, load_config_with_main
 from deeptutor.services.file_io import atomic_write_json
 from deeptutor.services.rag.factory import (
     DEFAULT_PROVIDER,
-    GRAPHRAG_PROVIDER,
     LIGHTRAG_PROVIDER,
     PAGEINDEX_OSS_PROVIDER,
     PAGEINDEX_PROVIDER,
@@ -80,7 +77,6 @@ from deeptutor.services.rag.factory import (
 from deeptutor.services.rag.linked_kb import (
     LINKABLE_PROVIDERS,
     assert_path_allowed,
-    probe_linked_folder,
 )
 from deeptutor.services.rag.visual_assets import VisualAssetStore
 from deeptutor.services.workspace.knowledge import workspace_id_for_kb_base_dir
@@ -213,34 +209,6 @@ class KnowledgeBaseInfo(BaseModel):
     read_only: bool = False
     provenance_label: str | None = None
     available: bool = True
-
-
-class LinkFolderRequest(BaseModel):
-    """Request model for linking a local folder to a KB."""
-
-    folder_path: str
-
-
-class LinkedFolderInfo(BaseModel):
-    """Response model for linked folder information."""
-
-    id: str
-    path: str
-    added_at: str
-    file_count: int
-    last_sync: str | None = None
-
-
-class SyncFolderResponse(BaseModel):
-    """Response model for a linked-folder sync request."""
-
-    message: str
-    folder_path: str | None = None
-    files: list[str]
-    new_files: int
-    modified_files: int
-    file_count: int
-    task_id: str | None
 
 
 class SupportedFileTypesInfo(BaseModel):
@@ -775,8 +743,6 @@ def _resolve_embedding_form(value, provider: str, entry: dict | None = None):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-
-
 def _resolve_registered_kb_name(manager: KnowledgeBaseManager, kb_name: str | None) -> str:
     """Resolve route-level default aliases to the configured default KB."""
     requested = str(kb_name or "").strip()
@@ -1010,8 +976,6 @@ async def run_upload_processing_task(
     uploaded_file_paths: list[str],
     task_id: str,
     rag_provider: str = None,
-    folder_id: str = None,
-    folder_root: str = None,
     owner=None,
     accepted_indexing_snapshot=None,
     storage_workspace_id: str | None = None,
@@ -1023,10 +987,6 @@ async def run_upload_processing_task(
         base_dir: Base directory for knowledge bases
         uploaded_file_paths: List of file paths to process
         rag_provider: RAG provider already matched against the KB binding
-        folder_id: Optional folder ID for sync state update
-        folder_root: Linked folder's own root path, when these files came
-            from a folder sync. Preserves each file's path relative to it
-            instead of flattening to the bare filename.
     """
     if owner is not None and get_current_user_or_none() != owner:
         token = set_current_user(owner)
@@ -1037,8 +997,6 @@ async def run_upload_processing_task(
                 uploaded_file_paths=uploaded_file_paths,
                 task_id=task_id,
                 rag_provider=rag_provider,
-                folder_id=folder_id,
-                folder_root=folder_root,
                 accepted_indexing_snapshot=accepted_indexing_snapshot,
                 storage_workspace_id=storage_workspace_id,
             )
@@ -1058,8 +1016,6 @@ async def run_upload_processing_task(
                     uploaded_file_paths=uploaded_file_paths,
                     task_id=task_id,
                     rag_provider=rag_provider,
-                    folder_id=folder_id,
-                    folder_root=folder_root,
                     accepted_indexing_snapshot=accepted_indexing_snapshot,
                 )
             finally:
@@ -1075,17 +1031,6 @@ async def run_upload_processing_task(
 
     with capture_task_logs(task_id):
         try:
-            # Snapshot before staging: changes made while indexing must still
-            # appear as modified on the next linked-folder sync.
-            source_mtimes = {}
-            if folder_id:
-                for source_path in uploaded_file_paths:
-                    try:
-                        source_mtimes[source_path] = datetime.fromtimestamp(
-                            Path(source_path).stat().st_mtime
-                        ).isoformat()
-                    except OSError:
-                        pass
             _task_log(task_id, f"Processing {len(uploaded_file_paths)} file(s) for KB '{kb_name}'")
             progress_tracker.update(
                 ProgressStage.PROCESSING_DOCUMENTS,
@@ -1112,7 +1057,6 @@ async def run_upload_processing_task(
                 adder.add_documents,
                 uploaded_file_paths,
                 allow_duplicates=False,
-                source_root=folder_root,
             )
             _task_log(task_id, f"Staged {len(staged_files)} new file(s)")
             progress_tracker.update(
@@ -1125,19 +1069,6 @@ async def run_upload_processing_task(
 
             if not staged_files:
                 _task_log(task_id, "No new files to process (all duplicates or invalid)")
-                if folder_id:
-                    try:
-                        manager = get_kb_manager()
-                        manager.update_folder_sync_state(
-                            kb_name, folder_id, uploaded_file_paths, source_mtimes
-                        )
-                        _task_log(task_id, f"Updated folder sync state: {folder_id}")
-                    except Exception as sync_err:
-                        _task_log(
-                            task_id,
-                            f"Folder sync state update failed: {sync_err}",
-                            level="warning",
-                        )
                 progress_tracker.update(
                     ProgressStage.COMPLETED,
                     message_key="No new files to process (all duplicates or invalid)",
@@ -1198,22 +1129,6 @@ async def run_upload_processing_task(
                 total=len(staged_files),
             )
             adder.update_metadata(index_result.processed_count)
-
-            if folder_id:
-                try:
-                    manager = get_kb_manager()
-                    # Indexed paths are the staged copies under raw/.
-                    # Folder change detection keys state by the original
-                    # source paths, so persist the complete successful input
-                    # batch instead of the internal staging paths.
-                    manager.update_folder_sync_state(
-                        kb_name, folder_id, uploaded_file_paths, source_mtimes
-                    )
-                    _task_log(task_id, f"Updated folder sync state: {folder_id}")
-                except Exception as sync_err:
-                    _task_log(
-                        task_id, f"Folder sync state update failed: {sync_err}", level="warning"
-                    )
 
             num_processed = index_result.processed_count
             progress_tracker.update(
@@ -1368,8 +1283,6 @@ def _pageindex_config_payload() -> dict:
         "api_key_set": bool(settings.get("api_key")),
         "configured": bool(settings.get("api_key")),
     }
-
-
 
 
 def _ima_config_payload() -> dict:
@@ -1642,8 +1555,6 @@ class GraphRagModelCompatibilityRequest(BaseModel):
 
     profile_id: str
     model_id: str
-
-
 
 
 class ActiveModelUpdate(BaseModel):
@@ -1924,88 +1835,6 @@ async def connect_marginnote4(payload: ConnectMarginNote4Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-class ProbeFolderRequest(BaseModel):
-    folder_path: str
-    rag_provider: str = DEFAULT_PROVIDER
-
-
-class ConnectFolderRequest(BaseModel):
-    name: str
-    folder_path: str
-    rag_provider: str = DEFAULT_PROVIDER
-
-
-@router.post("/knowledge-bases/probe-folder")
-async def probe_linked_folder_route(payload: ProbeFolderRequest):
-    """Inspect a local folder for a ready engine index before linking it.
-
-    Returns the probe verdict (ready index? embedding compatible? warnings?) so
-    the UI can present and confirm before any registration happens. Does not
-    create a knowledge base.
-    """
-    folder_path = (payload.folder_path or "").strip()
-    if not folder_path:
-        raise HTTPException(status_code=400, detail="folder_path is required.")
-    try:
-        folder = assert_path_allowed(folder_path)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    result = probe_linked_folder(str(folder), payload.rag_provider)
-    return result.to_dict()
-
-
-@router.post("/knowledge-bases/connect-folder")
-async def connect_linked_folder_route(payload: ConnectFolderRequest):
-    """Mount an existing engine index as a read-only ``linked`` knowledge base.
-
-    Re-probes server-side (never trusts the client's verdict), then registers a
-    pointer to the folder. Retrieval reads the index in place — no copy, no
-    re-index. Embedding-mismatch warnings do not block the link (the user may
-    switch embedding models later); a missing/invalid index does.
-    """
-    name = (payload.name or "").strip()
-    folder_path = (payload.folder_path or "").strip()
-    if not name or not folder_path:
-        raise HTTPException(status_code=400, detail="Both name and folder_path are required.")
-    try:
-        folder = assert_path_allowed(folder_path)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-    result = probe_linked_folder(str(folder), payload.rag_provider)
-    if not result.ok:
-        raise HTTPException(status_code=400, detail=result.error or "Folder is not linkable.")
-
-    stats = {
-        "embedding_model": result.embedding.index_model,
-        "doc_count": result.doc_count,
-    }
-    try:
-        with _connected_kb_registration(name) as (manager, resource_id):
-            entry = manager.register_linked_kb(
-                name,
-                str(folder),
-                result.provider,
-                stats=stats,
-            )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except (HTTPException, AccessError):
-        raise
-    except Exception as e:
-        logger.error(f"Error connecting linked folder: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-    return {
-        "status": "connected",
-        "id": resource_id,
-        "name": name,
-        "external_path": entry["external_path"],
-        "rag_provider": entry["rag_provider"],
-        "warnings": result.warnings,
-    }
-
-
 class ProbeLightRagServerRequest(BaseModel):
     server_url: str
     api_key: str = ""
@@ -2030,18 +1859,6 @@ class ConnectWeKnoraRequest(BaseModel):
     server_url: str
     api_key: str
     knowledge_base_id: str
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 class KiwixConnectionRequest(BaseModel):
@@ -2755,7 +2572,6 @@ async def upload_files(
             accepted_snapshot = _freeze_append_indexing(
                 kb_name, kb_base_dir, kb_provider, image_analysis
             )
-        _enforce_provider_formats(kb_provider, files)
         allowed_extensions = FileTypeRouter.accepted_upload_extensions()
         # ``.zip`` is accepted as an upload container; its members are
         # validated against ``allowed_extensions`` during extraction and the
@@ -2951,7 +2767,6 @@ async def _create_knowledge_base_owned(
                         f"Choose one of: {', '.join(supported_modes)}."
                     ),
                 )
-        _enforce_provider_formats(rag_provider, files)
         allowed_extensions = FileTypeRouter.accepted_upload_extensions()
         _validate_upload_batch(files, allowed_extensions=allowed_extensions, rel_paths=rel_paths)
 
@@ -3974,173 +3789,6 @@ async def websocket_progress(websocket: WebSocket, kb_name: str):
                 logger.warning("Failed to reset user context after progress WS: %s", reset_error)
 
 
-@router.post("/knowledge-bases/{kb_name}/link-folder", response_model=LinkedFolderInfo)
-async def link_folder(kb_name: str, request: LinkFolderRequest):
-    """
-    Link a local folder to a knowledge base.
-
-    This allows syncing documents from a local folder (which can be
-    synced with SharePoint, Google Drive, OneLake, etc.) to the KB.
-
-    The folder path supports:
-    - Absolute paths: /Users/name/Documents or C:\\Users\\name\\Documents
-    - Home directory: ~/Documents
-    - Relative paths (resolved from server working directory)
-    """
-    try:
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        _assert_not_connected_kb(resolved_name, _load_kb_entry_or_404(manager, resolved_name))
-        folder_info = manager.link_folder(resolved_name, request.folder_path)
-        logger.info(f"Linked folder '{request.folder_path}' to KB '{kb_name}'")
-        return LinkedFolderInfo(**folder_info)
-    except (HTTPException, AccessError):
-        raise
-    except ValueError as e:
-        error_msg = str(e)
-        if "not found" in error_msg.lower():
-            raise HTTPException(status_code=404, detail=error_msg)
-        raise HTTPException(status_code=400, detail=error_msg)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/knowledge-bases/{kb_name}/linked-folders", response_model=list[LinkedFolderInfo])
-async def get_linked_folders(kb_name: str):
-    """Get list of linked folders for a knowledge base."""
-    try:
-        resource = resolve_kb(kb_name)
-        manager = manager_for_resource(resource)
-        folders = manager.get_linked_folders(resource.name)
-        return [LinkedFolderInfo(**f) for f in folders]
-    except (HTTPException, AccessError):
-        raise
-    except ValueError:
-        raise HTTPException(status_code=404, detail=f"Knowledge base '{kb_name}' not found")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.delete("/knowledge-bases/{kb_name}/linked-folders/{folder_id}")
-async def unlink_folder(kb_name: str, folder_id: str):
-    """Unlink a folder from a knowledge base."""
-    try:
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        _assert_not_connected_kb(resolved_name, _load_kb_entry_or_404(manager, resolved_name))
-        success = manager.unlink_folder(resolved_name, folder_id)
-        if not success:
-            raise HTTPException(status_code=404, detail=f"Folder '{folder_id}' not found")
-        logger.info(f"Unlinked folder '{folder_id}' from KB '{kb_name}'")
-        return {"message": "Folder unlinked successfully", "folder_id": folder_id}
-    except (HTTPException, AccessError):
-        raise
-    except ValueError:
-        raise HTTPException(status_code=404, detail=f"Knowledge base '{kb_name}' not found")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.post(
-    "/knowledge-bases/{kb_name}/sync-folder/{folder_id}",
-    response_model=SyncFolderResponse,
-)
-async def sync_folder(kb_name: str, folder_id: str, background_tasks: BackgroundTasks):
-    """
-    Sync files from a linked folder to the knowledge base.
-
-    This scans the linked folder for supported documents and processes
-    any new files that haven't been added yet.
-    """
-    try:
-        manager, kb_name, kb_base_dir = _writable_kb(kb_name)
-        # See upload_files(): resolve the destination scope before queueing so a
-        # failing lookup cannot leave a task-less "starting" progress entry.
-        storage_workspace_id = workspace_id_for_kb_base_dir(kb_base_dir)
-        kb_entry = _load_kb_entry_or_404(manager, kb_name)
-        _assert_kb_writable_or_409(kb_name, kb_entry)
-        kb_provider = _validate_registered_provider(
-            kb_entry.get("rag_provider") or DEFAULT_PROVIDER
-        )
-
-        # Get linked folders and find the one with matching ID
-        folders = manager.get_linked_folders(kb_name)
-        folder_info = next((f for f in folders if f["id"] == folder_id), None)
-
-        if not folder_info:
-            raise HTTPException(status_code=404, detail=f"Linked folder '{folder_id}' not found")
-
-        folder_path = folder_info["path"]
-
-        # Check for changes (new or modified files)
-        changes = manager.detect_folder_changes(kb_name, folder_id)
-        files_to_process = changes["new_files"] + changes["modified_files"]
-
-        if not files_to_process:
-            # A completed scan is a successful sync even when it found no work.
-            # Persisting this timestamp makes the UI's "last successful sync"
-            # truthful for empty and already-current folders as well.
-            manager.update_folder_sync_state(kb_name, folder_id, [])
-            return SyncFolderResponse(
-                message="No new or modified files to sync",
-                folder_path=folder_path,
-                files=[],
-                new_files=0,
-                modified_files=0,
-                file_count=0,
-                task_id=None,
-            )
-
-        logger.info(
-            f"Syncing {len(files_to_process)} files from folder '{folder_path}' to KB '{kb_name}'"
-        )
-        task_id = _build_unique_task_id("kb_upload", f"{kb_name}_folder_{folder_id}")
-        get_task_stream_manager().ensure_task(task_id)
-
-        # NOTE: We DO NOT update sync state here anymore.
-        # It is updated in run_upload_processing_task only after successful processing.
-        # This prevents marking files as synced if processing fails (race condition fix).
-
-        _mark_kb_queued_for_processing(
-            manager,
-            kb_name,
-            task_id,
-            f"Syncing {len(files_to_process)} file(s) from linked folder...",
-        )
-
-        # Add background task to process files
-        accepted_snapshot = _freeze_append_indexing(kb_name, kb_base_dir, kb_provider)
-        background_tasks.add_task(
-            run_upload_processing_task,
-            accepted_indexing_snapshot=accepted_snapshot,
-            kb_name=kb_name,
-            base_dir=str(kb_base_dir),
-            uploaded_file_paths=files_to_process,
-            task_id=task_id,
-            rag_provider=kb_provider,
-            folder_id=folder_id,  # Pass folder_id to update state on success
-            folder_root=folder_path,  # Preserve each file's path relative to this root
-            owner=get_current_user(),
-            storage_workspace_id=storage_workspace_id,
-        )
-
-        return SyncFolderResponse(
-            message=f"Syncing {len(files_to_process)} files from linked folder",
-            folder_path=folder_path,
-            files=files_to_process,
-            new_files=changes["new_count"],
-            modified_files=changes["modified_count"],
-            file_count=len(files_to_process),
-            task_id=task_id,
-        )
-    except (HTTPException, AccessError):
-        raise
-    except WorkspaceError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except ValueError:
-        raise HTTPException(status_code=404, detail=f"Knowledge base '{kb_name}' not found")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 class AddGitHubSourceRequest(BaseModel):
     repo: str
     branch: str = "main"
@@ -4288,5 +3936,3 @@ async def sync_github_sources(kb_name: str):
                 }
             )
         return {"message": f"Synced {len(results)} source(s)", "results": results}
-
-

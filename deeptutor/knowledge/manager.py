@@ -19,7 +19,6 @@ import sys
 from threading import RLock
 import time
 from typing import Any
-from urllib.parse import urlparse
 
 from deeptutor.knowledge.kb_types import (
     IMA_KB_TYPE,
@@ -39,7 +38,6 @@ from deeptutor.services.rag.factory import (
     DEFAULT_PROVIDER,
     IMA_PROVIDER,
     KNOWN_PROVIDERS,
-    LIGHTRAG_PROVIDER,
     LIGHTRAG_SERVER_PROVIDER,
     PAGEINDEX_OSS_PROVIDER,
     PAGEINDEX_PROVIDER,
@@ -53,7 +51,6 @@ from deeptutor.services.rag.index_probe import (
     inspect_provider_version,
     provider_failure_summary,
 )
-from deeptutor.utils.file_types import FileTypeRouter
 
 logger = logging.getLogger(__name__)
 
@@ -1182,7 +1179,6 @@ class KnowledgeBaseManager:
         self._save_config()
         return entry
 
-
     def get_knowledge_base_path(self, name: str | None = None) -> Path:
         """Get path to a knowledge base.
 
@@ -1802,290 +1798,6 @@ class KnowledgeBaseManager:
 
         return True
 
-    def link_folder(self, kb_name: str, folder_path: str) -> dict:
-        """
-        Link a local folder to a knowledge base.
-
-        Args:
-            kb_name: Knowledge base name
-            folder_path: Path to local folder (supports ~, relative paths)
-
-        Returns:
-            Dict with folder info including id, path, and file count
-
-        Raises:
-            ValueError: If KB not found or folder doesn't exist
-        """
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-
-        # Normalize path (cross-platform: handles ~, relative paths, etc.)
-        folder = Path(folder_path).expanduser().resolve()
-
-        if not folder.exists():
-            raise ValueError(f"Folder does not exist: {folder}")
-        if not folder.is_dir():
-            raise ValueError(f"Path is not a directory: {folder}")
-
-        files = FileTypeRouter.collect_supported_files(folder, recursive=True)
-
-        # Generate folder ID
-
-        folder_id = hashlib.md5(  # noqa: S324
-            str(folder).encode(), usedforsecurity=False
-        ).hexdigest()[:8]
-
-        # Load existing linked folders from metadata
-        kb_dir = self.base_dir / kb_name
-        metadata_file = kb_dir / "metadata.json"
-        metadata: dict = {}
-
-        if metadata_file.exists():
-            try:
-                with open(metadata_file, encoding="utf-8") as fp:
-                    metadata = json.load(fp)
-            except Exception:
-                metadata = {}
-
-        if "linked_folders" not in metadata:
-            metadata["linked_folders"] = []
-
-        # Check if already linked
-        existing_ids = [item["id"] for item in metadata.get("linked_folders", [])]
-        if folder_id in existing_ids:
-            # If already linked, treat as success (idempotent)
-            # Find and return existing info
-            for item in metadata.get("linked_folders", []):
-                if item["id"] == folder_id:
-                    return item
-
-        # Add folder info
-        folder_info = {
-            "id": folder_id,
-            "path": str(folder),
-            "added_at": datetime.now().isoformat(),
-            "file_count": len(files),
-            "last_sync": None,
-        }
-        metadata["linked_folders"].append(folder_info)
-
-        atomic_write_json(metadata_file, metadata)
-
-        return folder_info
-
-    def get_linked_folders(self, kb_name: str) -> list[dict]:
-        """
-        Get list of linked folders for a knowledge base.
-
-        Args:
-            kb_name: Knowledge base name
-
-        Returns:
-            List of linked folder info dicts
-        """
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-
-        kb_dir = self.base_dir / kb_name
-        metadata_file = kb_dir / "metadata.json"
-
-        if not metadata_file.exists():
-            return []
-
-        try:
-            with open(metadata_file, encoding="utf-8") as f:
-                metadata = json.load(f)
-                return metadata.get("linked_folders", [])
-        except Exception:
-            return []
-
-    def unlink_folder(self, kb_name: str, folder_id: str) -> bool:
-        """
-        Unlink a folder from a knowledge base.
-
-        Args:
-            kb_name: Knowledge base name
-            folder_id: Folder ID to unlink
-
-        Returns:
-            True if unlinked successfully, False if not found
-        """
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-
-        kb_dir = self.base_dir / kb_name
-        metadata_file = kb_dir / "metadata.json"
-
-        if not metadata_file.exists():
-            return False
-
-        try:
-            with open(metadata_file, encoding="utf-8") as f:
-                metadata = json.load(f)
-        except Exception:
-            return False
-
-        linked = metadata.get("linked_folders", [])
-        new_linked = [f for f in linked if f["id"] != folder_id]
-
-        if len(new_linked) == len(linked):
-            return False  # Not found
-
-        metadata["linked_folders"] = new_linked
-
-        atomic_write_json(metadata_file, metadata)
-
-        return True
-
-    def scan_linked_folder(self, folder_path: str, provider: str = DEFAULT_PROVIDER) -> list[str]:
-        """
-        Scan a linked folder and return list of supported file paths.
-
-        Args:
-            folder_path: Path to folder
-            provider: RAG provider to determine supported extensions (default: llamaindex)
-
-        Returns:
-            List of file paths (as strings)
-        """
-        folder = Path(folder_path).expanduser().resolve()
-
-        if not folder.exists() or not folder.is_dir():
-            return []
-
-        files = [
-            str(file_path)
-            for file_path in FileTypeRouter.collect_supported_files(folder, recursive=True)
-        ]
-
-        return sorted(files)
-
-    def detect_folder_changes(self, kb_name: str, folder_id: str) -> dict:
-        """
-        Detect new and modified files in a linked folder since last sync.
-
-        This enables automatic sync of changes from local folders that may
-        be synced with cloud services like SharePoint, Google Drive, etc.
-
-        Args:
-            kb_name: Knowledge base name
-            folder_id: Folder ID to check for changes
-
-        Returns:
-            Dict with 'new_files', 'modified_files', and 'has_changes' keys
-        """
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-
-        # Get folder info
-        folders = self.get_linked_folders(kb_name)
-        folder_info = next((f for f in folders if f["id"] == folder_id), None)
-
-        if not folder_info:
-            raise ValueError(f"Linked folder not found: {folder_id}")
-
-        folder_path = Path(folder_info["path"]).expanduser().resolve()
-        synced_files = folder_info.get("synced_files", {})
-
-        new_files = []
-        modified_files = []
-
-        for file_path in FileTypeRouter.collect_supported_files(folder_path, recursive=True):
-            file_str = str(file_path)
-            file_mtime = datetime.fromtimestamp(file_path.stat().st_mtime)
-
-            if file_str in synced_files:
-                # Check if modified since last sync
-                prev_mtime_str = synced_files[file_str]
-                try:
-                    prev_mtime = datetime.fromisoformat(prev_mtime_str)
-                    if file_mtime > prev_mtime:
-                        modified_files.append(file_str)
-                except Exception:
-                    modified_files.append(file_str)
-            else:
-                # New file (not in synced files)
-                new_files.append(file_str)
-
-        return {
-            "new_files": sorted(new_files),
-            "modified_files": sorted(modified_files),
-            "has_changes": len(new_files) > 0 or len(modified_files) > 0,
-            "new_count": len(new_files),
-            "modified_count": len(modified_files),
-        }
-
-    def update_folder_sync_state(
-        self,
-        kb_name: str,
-        folder_id: str,
-        synced_files: list[str],
-        source_mtimes: dict[str, str] | None = None,
-    ):
-        """
-        Update the sync state for a linked folder after successful sync.
-
-        Records which files were synced and their modification times,
-        enabling future change detection.
-
-        Args:
-            kb_name: Knowledge base name
-            folder_id: Folder ID
-            synced_files: List of file paths that were successfully synced
-            source_mtimes: Modification times captured before source staging.
-        """
-        if kb_name not in self.list_knowledge_bases():
-            raise ValueError(f"Knowledge base not found: {kb_name}")
-
-        kb_dir = self.base_dir / kb_name
-        metadata_file = kb_dir / "metadata.json"
-
-        if not metadata_file.exists():
-            return
-
-        try:
-            with open(metadata_file, encoding="utf-8") as f:
-                metadata = json.load(f)
-        except Exception:
-            return
-
-        linked = metadata.get("linked_folders", [])
-
-        for folder in linked:
-            if folder["id"] == folder_id:
-                # Record sync timestamp
-                folder["last_sync"] = datetime.now().isoformat()
-
-                # Record file modification times
-                file_states = folder.get("synced_files", {})
-                for file_path in synced_files:
-                    try:
-                        if source_mtimes is not None:
-                            if file_path in source_mtimes:
-                                file_states[file_path] = source_mtimes[file_path]
-                        else:
-                            p = Path(file_path)
-                            if p.exists():
-                                mtime = datetime.fromtimestamp(p.stat().st_mtime)
-                                file_states[file_path] = mtime.isoformat()
-                    except Exception as exc:
-                        # Recording failed: leave the file un-recorded so the
-                        # next scan re-syncs it instead of trusting a missing
-                        # mtime, and make the degradation visible in logs.
-                        logger.warning(
-                            f"Failed to record sync state for '{file_path}' in folder "
-                            f"'{folder_id}' of KB '{kb_name}': {exc}"
-                        )
-
-                folder["synced_files"] = file_states
-                folder["file_count"] = len(file_states)
-                atomic_write_json(metadata_file, metadata)
-                break
-
-    # ------------------------------------------------------------------
-    # GitHub source management
-    # ------------------------------------------------------------------
-
     def add_github_source(self, kb_name, repo, branch="main", path="", glob="*.md"):
         """Register a GitHub repo as a document source for a KB."""
         if kb_name not in self.list_knowledge_bases():
@@ -2167,7 +1879,6 @@ class KnowledgeBaseManager:
             for src in self.get_github_sources(kb_name):
                 result.append((kb_name, src))
         return result
-
 
     @staticmethod
     def _read_kb_metadata(metadata_file):

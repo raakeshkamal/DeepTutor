@@ -918,74 +918,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/knowledge-bases/{kb_name}/link-folder": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Link Folder
-     * @description Link a local folder to a knowledge base.
-     *
-     *     This allows syncing documents from a local folder (which can be
-     *     synced with SharePoint, Google Drive, OneLake, etc.) to the KB.
-     *
-     *     The folder path supports:
-     *     - Absolute paths: /Users/name/Documents or C:\Users\name\Documents
-     *     - Home directory: ~/Documents
-     *     - Relative paths (resolved from server working directory)
-     */
-    readonly post: operations["link_folder_api_knowledge_bases__kb_name__link_folder_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/linked-folders": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Linked Folders
-     * @description Get list of linked folders for a knowledge base.
-     */
-    readonly get: operations["get_linked_folders_api_knowledge_bases__kb_name__linked_folders_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/{kb_name}/linked-folders/{folder_id}": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    readonly post?: never;
-    /**
-     * Unlink Folder
-     * @description Unlink a folder from a knowledge base.
-     */
-    readonly delete: operations["unlink_folder_api_knowledge_bases__kb_name__linked_folders__folder_id__delete"];
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/knowledge-bases/{kb_name}/progress": {
     readonly parameters: {
       readonly query?: never;
@@ -1107,29 +1039,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/knowledge-bases/{kb_name}/sync-folder/{folder_id}": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Sync Folder
-     * @description Sync files from a linked folder to the knowledge base.
-     *
-     *     This scans the linked folder for supported documents and processes
-     *     any new files that haven't been added yet.
-     */
-    readonly post: operations["sync_folder_api_knowledge_bases__kb_name__sync_folder__folder_id__post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/knowledge-bases/{kb_name}/sync-github": {
     readonly parameters: {
       readonly query?: never;
@@ -1244,31 +1153,6 @@ export interface paths {
      * @description Sync all KB configurations from their metadata.json files to centralized config.
      */
     readonly post: operations["sync_configs_from_metadata_api_knowledge_bases_configs_sync_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/connect-folder": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Connect Linked Folder Route
-     * @description Mount an existing engine index as a read-only ``linked`` knowledge base.
-     *
-     *     Re-probes server-side (never trusts the client's verdict), then registers a
-     *     pointer to the folder. Retrieval reads the index in place — no copy, no
-     *     re-index. Embedding-mismatch warnings do not block the link (the user may
-     *     switch embedding models later); a missing/invalid index does.
-     */
-    readonly post: operations["connect_linked_folder_route_api_knowledge_bases_connect_folder_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -1429,30 +1313,6 @@ export interface paths {
     readonly get: operations["health_check_api_knowledge_bases_health_get"];
     readonly put?: never;
     readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/knowledge-bases/probe-folder": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Probe Linked Folder Route
-     * @description Inspect a local folder for a ready engine index before linking it.
-     *
-     *     Returns the probe verdict (ready index? embedding compatible? warnings?) so
-     *     the UI can present and confirm before any registration happens. Does not
-     *     create a knowledge base.
-     */
-    readonly post: operations["probe_linked_folder_route_api_knowledge_bases_probe_folder_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -4176,84 +4036,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/system/update": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Update Status
-     * @description Return About-page version state, checking at most once per 24 hours.
-     */
-    readonly get: operations["get_update_status_api_system_update_get"];
-    readonly put?: never;
-    /**
-     * Request Managed Update
-     * @description Reserve one safe update for the supervising launcher to apply.
-     */
-    readonly post: operations["request_managed_update_api_system_update_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/system/update/check": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Check For Update
-     * @description Perform an explicit administrator-requested release check.
-     */
-    readonly post: operations["check_for_update_api_system_update_check_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/system/update/job": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Get Update Job */
-    readonly get: operations["get_update_job_api_system_update_job_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/system/update/settings": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /** Update Check Settings */
-    readonly put: operations["update_check_settings_api_system_update_settings_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/tools": {
     readonly parameters: {
       readonly query?: never;
@@ -4660,18 +4442,6 @@ export interface components {
       readonly name: string;
       /** Sources */
       readonly sources?: readonly components["schemas"]["TopicSourceRequest"][];
-    };
-    /** ConnectFolderRequest */
-    readonly ConnectFolderRequest: {
-      /** Folder Path */
-      readonly folder_path: string;
-      /** Name */
-      readonly name: string;
-      /**
-       * Rag Provider
-       * @default llamaindex
-       */
-      readonly rag_provider: string;
     };
     /** ConnectMarginNote4Request */
     readonly ConnectMarginNote4Request: {
@@ -5136,30 +4906,6 @@ export interface components {
         | null;
     };
     /**
-     * LinkedFolderInfo
-     * @description Response model for linked folder information.
-     */
-    readonly LinkedFolderInfo: {
-      /** Added At */
-      readonly added_at: string;
-      /** File Count */
-      readonly file_count: number;
-      /** Id */
-      readonly id: string;
-      /** Last Sync */
-      readonly last_sync?: string | null;
-      /** Path */
-      readonly path: string;
-    };
-    /**
-     * LinkFolderRequest
-     * @description Request model for linking a local folder to a KB.
-     */
-    readonly LinkFolderRequest: {
-      /** Folder Path */
-      readonly folder_path: string;
-    };
-    /**
      * LlamaIndexConfigUpdate
      * @description Partial update for the LlamaIndex engine knobs (omitted fields kept).
      */
@@ -5216,14 +4962,6 @@ export interface components {
       readonly password: string;
       /** Username */
       readonly username: string;
-    };
-    /** ManagedUpdateRequest */
-    readonly ManagedUpdateRequest: {
-      /**
-       * Confirmation
-       * @constant
-       */
-      readonly confirmation: "update-and-restart";
     };
     /**
      * MasteryCardAnswer
@@ -5551,16 +5289,6 @@ export interface components {
        * @default
        */
       readonly template_id: string;
-    };
-    /** ProbeFolderRequest */
-    readonly ProbeFolderRequest: {
-      /** Folder Path */
-      readonly folder_path: string;
-      /**
-       * Rag Provider
-       * @default llamaindex
-       */
-      readonly rag_provider: string;
     };
     /** ProviderEditPayload */
     readonly ProviderEditPayload: {
@@ -6145,26 +5873,6 @@ export interface components {
       /** Max File Size Bytes */
       readonly max_file_size_bytes: number;
     };
-    /**
-     * SyncFolderResponse
-     * @description Response model for a linked-folder sync request.
-     */
-    readonly SyncFolderResponse: {
-      /** File Count */
-      readonly file_count: number;
-      /** Files */
-      readonly files: readonly string[];
-      /** Folder Path */
-      readonly folder_path?: string | null;
-      /** Message */
-      readonly message: string;
-      /** Modified Files */
-      readonly modified_files: number;
-      /** New Files */
-      readonly new_files: number;
-      /** Task Id */
-      readonly task_id: string | null;
-    };
     /** ThemeUpdate */
     readonly ThemeUpdate: {
       /**
@@ -6625,11 +6333,6 @@ export interface components {
       /** Avatar */
       readonly avatar: string;
     };
-    /** UpdateSettingsRequest */
-    readonly UpdateSettingsRequest: {
-      /** Enabled */
-      readonly enabled: boolean;
-    };
     /** UsageStatistics */
     readonly UsageStatistics: {
       /** Active Days */
@@ -6864,8 +6567,6 @@ export type SchemaCodexReasoningEffortUpdate =
 export type SchemaComposerControls = components["schemas"]["ComposerControls"];
 export type SchemaConfirmTopicRequest =
   components["schemas"]["ConfirmTopicRequest"];
-export type SchemaConnectFolderRequest =
-  components["schemas"]["ConnectFolderRequest"];
 export type SchemaConnectMarginNote4Request =
   components["schemas"]["ConnectMarginNote4Request"];
 export type SchemaConnectObsidianRequest =
@@ -6928,15 +6629,10 @@ export type SchemaLightRagIndexingVision =
   components["schemas"]["LightRagIndexingVision"];
 export type SchemaLightRagModelSelection =
   components["schemas"]["LightRagModelSelection"];
-export type SchemaLinkedFolderInfo = components["schemas"]["LinkedFolderInfo"];
-export type SchemaLinkFolderRequest =
-  components["schemas"]["LinkFolderRequest"];
 export type SchemaLlamaIndexConfigUpdate =
   components["schemas"]["LlamaIndexConfigUpdate"];
 export type SchemaLlmSelection = components["schemas"]["LLMSelection"];
 export type SchemaLoginRequest = components["schemas"]["LoginRequest"];
-export type SchemaManagedUpdateRequest =
-  components["schemas"]["ManagedUpdateRequest"];
 export type SchemaMasteryCardAnswer =
   components["schemas"]["MasteryCardAnswer"];
 export type SchemaMasteryCardSkip = components["schemas"]["MasteryCardSkip"];
@@ -6958,8 +6654,6 @@ export type SchemaOutgoingAttachment =
   components["schemas"]["OutgoingAttachment"];
 export type SchemaPathReviewStrategyRequest =
   components["schemas"]["PathReviewStrategyRequest"];
-export type SchemaProbeFolderRequest =
-  components["schemas"]["ProbeFolderRequest"];
 export type SchemaProviderEditPayload =
   components["schemas"]["ProviderEditPayload"];
 export type SchemaProviderModeUpdate =
@@ -7028,8 +6722,6 @@ export type SchemaSubmissionReplacementResponse =
   components["schemas"]["SubmissionReplacementResponse"];
 export type SchemaSupportedFileTypesInfo =
   components["schemas"]["SupportedFileTypesInfo"];
-export type SchemaSyncFolderResponse =
-  components["schemas"]["SyncFolderResponse"];
 export type SchemaThemeUpdate = components["schemas"]["ThemeUpdate"];
 export type SchemaTikaRemoteTest = components["schemas"]["TikaRemoteTest"];
 export type SchemaTimedMediaViewport =
@@ -7047,8 +6739,6 @@ export type SchemaTurnSummary = components["schemas"]["TurnSummary"];
 export type SchemaUiSettingsUpdate = components["schemas"]["UISettingsUpdate"];
 export type SchemaUpdateProfileRequest =
   components["schemas"]["UpdateProfileRequest"];
-export type SchemaUpdateSettingsRequest =
-  components["schemas"]["UpdateSettingsRequest"];
 export type SchemaUsageStatistics = components["schemas"]["UsageStatistics"];
 export type SchemaUsageTotals = components["schemas"]["UsageTotals"];
 export type SchemaUserInfo = components["schemas"]["UserInfo"];
@@ -8954,116 +8644,6 @@ export interface operations {
       };
     };
   };
-  readonly link_folder_api_knowledge_bases__kb_name__link_folder_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["LinkFolderRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["LinkedFolderInfo"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_linked_folders_api_knowledge_bases__kb_name__linked_folders_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly components["schemas"]["LinkedFolderInfo"][];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly unlink_folder_api_knowledge_bases__kb_name__linked_folders__folder_id__delete: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly folder_id: string;
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly get_progress_api_knowledge_bases__kb_name__progress_get: {
     readonly parameters: {
       readonly query?: never;
@@ -9291,42 +8871,6 @@ export interface operations {
       };
     };
   };
-  readonly sync_folder_api_knowledge_bases__kb_name__sync_folder__folder_id__post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly folder_id: string;
-        readonly kb_name: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["SyncFolderResponse"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly sync_github_sources_api_knowledge_bases__kb_name__sync_github_post: {
     readonly parameters: {
       readonly query?: never;
@@ -9521,43 +9065,6 @@ export interface operations {
       };
     };
     readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly connect_linked_folder_route_api_knowledge_bases_connect_folder_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["ConnectFolderRequest"];
-      };
-    };
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {
@@ -9803,43 +9310,6 @@ export interface operations {
       };
     };
     readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly probe_linked_folder_route_api_knowledge_bases_probe_folder_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["ProbeFolderRequest"];
-      };
-    };
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {
@@ -15398,189 +14868,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_update_status_api_system_update_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly request_managed_update_api_system_update_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["ManagedUpdateRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 202: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly check_for_update_api_system_update_check_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_update_job_api_system_update_job_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          } | null;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_check_settings_api_system_update_settings_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["UpdateSettingsRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
         };
       };
       /** @description Validation Error */

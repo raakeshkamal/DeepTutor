@@ -2806,7 +2806,16 @@ class LearningService:
         self._store.save(progress)
 
     async def assess_qualitative_semantic(
-        self, book_id, kp_id, *, learner_answer, recent_learner_answer="", config=None, question="", **kwargs
+        self,
+        book_id,
+        kp_id,
+        *,
+        learner_answer,
+        recent_learner_answer="",
+        config=None,
+        question="",
+        reference_answer="",
+        **kwargs
     ):
         from deeptutor.learning import semantic_assessment as semantic
         from deeptutor.learning.lesson_evidence import (
@@ -2826,7 +2835,12 @@ class LearningService:
         kp, module_id, _ = find_knowledge_point(progress, kp_id)
         if kp is None:
             raise MasteryInteractionError("Unknown objective")
-        session_id, turn_id = kwargs.get("session_id", ""), kwargs.get("turn_id", "")
+        turn_context = semantic.MasteryTurnContext.from_call(
+            kwargs,
+            question=focus_question,
+            reference_answer=str(reference_answer or "").strip()[:6000],
+        )
+        session_id, turn_id = turn_context.session_id, turn_context.turn_id
         if session_id or turn_id:
             evidence_id = uuid.uuid5(
                 uuid.NAMESPACE_URL, f"deeptutor:qualitative:{session_id}:{turn_id}:{kp_id}"
@@ -2863,6 +2877,31 @@ class LearningService:
             # replies that have not necessarily gone through the grader yet.
             if recent_learner_answer and len(recent_learner_answer) <= limit:
                 answer = recent_learner_answer
+        # The tutor supplies the grading target from the lesson context; the
+        # assessor cannot see the conversation. A supplied reference wins over
+        # a stored one, so a tutor can correct an assessor-invented target. With
+        # no supplied reference, the first stored reference freezes the episode.
+        frozen_reference = turn_context.reference_answer
+        if not frozen_reference and session_id:
+            _, frozen_reference = self._store.mutate(
+                book_id,
+                lambda tx: tx.pending_grading_target(kp_id, session_id=session_id),
+            )
+        if not frozen_reference:
+            for item in reversed(progress.learning_evidence):
+                if (
+                    item.assessment_type == "qualitative"
+                    and item.result == "partial"
+                    and not item.voided
+                    and item.reference_answer.strip()
+                    and (
+                        not focus_question
+                        or not item.assessment_question
+                        or item.assessment_question == focus_question
+                    )
+                ):
+                    frozen_reference = item.reference_answer
+                    break
         kwargs.pop("ungrounded", None)
         try:
             objective = objective_fingerprint(progress, kp_id)
@@ -2878,13 +2917,17 @@ class LearningService:
                         "prompt": focus_question
                         or "Explain this objective in your own words: " + kp.name,
                         "expected_answer": (
-                            "A complete, accurate answer to the question actually asked; "
-                            "do not infer mastery from acknowledgements or requests."
-                            if focus_question
-                            else "A complete, accurate explanation of the objective "
-                            "and its relationships; do not infer mastery from "
-                            "acknowledgements or requests."
+                            frozen_reference
+                            or (
+                                "A complete, accurate answer to the question actually asked; "
+                                "do not infer mastery from acknowledgements or requests."
+                                if focus_question
+                                else "A complete, accurate explanation of the objective "
+                                "and its relationships; do not infer mastery from "
+                                "acknowledgements or requests."
+                            )
                         ),
+                        "frozen_reference_answer": frozen_reference,
                         "objective": kp.model_dump(),
                         "module_id": module_id,
                         "answer": answer,
@@ -2898,17 +2941,29 @@ class LearningService:
                 self._store.mutate(
                     book_id,
                     lambda tx: tx.record_pending_explanation(
-                        kp_id, answer, base=pending, session_id=session_id, turn_id=turn_id
+                        kp_id,
+                        answer,
+                        base=pending,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        reference_answer=frozen_reference,
                     ),
                 )
             raise MasteryInteractionError(GRADING_UNAVAILABLE_MESSAGE) from exc
         receipt = decisions[kp_id].receipt()
+        if frozen_reference and receipt.get("reference_answer"):
+            receipt["reference_answer"] = frozen_reference
         if not receipt["final"]:
             if session_id:
                 self._store.mutate(
                     book_id,
                     lambda tx: tx.record_pending_explanation(
-                        kp_id, answer, base=pending, session_id=session_id, turn_id=turn_id
+                        kp_id,
+                        answer,
+                        base=pending,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        reference_answer=receipt.get("reference_answer", "") or frozen_reference,
                     ),
                 )
             return progress, receipt
@@ -2931,7 +2986,12 @@ class LearningService:
             self._store.mutate(
                 book_id,
                 lambda tx: tx.record_pending_explanation(
-                    kp_id, answer, base=pending, session_id=session_id, turn_id=turn_id
+                    kp_id,
+                    answer,
+                    base=pending,
+                    session_id=session_id,
+                    turn_id=turn_id,
+                    reference_answer=receipt.get("reference_answer", "") or frozen_reference,
                 ),
             )
         return progress, receipt

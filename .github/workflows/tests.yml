@@ -34,6 +34,10 @@ jobs:
           # model use, and no test may require a real-looking key (LEAR-84).
           DEEPTUTOR_ROUTER_PRIMARY_KEY: dummy-fixture-key
         run: uv run --frozen pytest -q
+      - name: Contracts match the live backend schema (LEAR-146)
+        env:
+          DEEPTUTOR_ROUTER_PRIMARY_KEY: dummy-fixture-key
+        run: uv run --frozen python scripts/export_frontend_contracts.py --check
 
   web:
     runs-on: ubuntu-latest
@@ -48,3 +52,13 @@ jobs:
       - name: Kept web tests
         working-directory: web
         run: npx vitest run --config vitest.config.mts
+      - name: Web typecheck and contracts (LEAR-139, LEAR-146)
+        working-directory: web
+        run: |
+          npm run typecheck
+          npm run contracts:check
+      - name: Web production build and route budgets (LEAR-139)
+        working-directory: web
+        run: |
+          npm run build
+          npm run perf:check

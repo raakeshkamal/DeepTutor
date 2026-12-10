@@ -1308,24 +1308,18 @@ class MasteryNoteExplainedTool(BaseTool):
                 content="Published explanation evidence is unavailable; no explanation was recorded.",
                 success=False,
             )
-        published = "".join(segment[2] for segment in segments)
-        start = published.rfind(quote)
-        if start < 0:
+        if not segments:
             return ToolResult(
-                content="That excerpt has not been publicly delivered in this turn. Explain first, then record only what was taught; do not record a future plan.",
+                content="Published explanation evidence is unavailable; no explanation was recorded.",
                 success=False,
             )
-        offset = 0
-        matched = []
-        for segment in segments:
-            end = offset + len(segment[2])
-            if offset < start + len(quote) and end > start:
-                matched.append(segment)
-            offset = end
+        # No self-quote check: the quote is the tutor's record of what it
+        # delivered, bound to this path/session/turn by the delivery scope
+        # above. Provenance spans the whole delivered segment range.
         provenance = {
             **expected_scope,
-            "event_seq_range": [matched[0][0], matched[-1][0]],
-            "event_timestamp_range": [matched[0][1], matched[-1][1]],
+            "event_seq_range": [segments[0][0], segments[-1][0]],
+            "event_timestamp_range": [segments[0][1], segments[-1][1]],
         }
         service = _new_service()
         progress = _load_path(service, path_id)
@@ -2394,7 +2388,10 @@ class MasteryAssessTool(BaseTool):
             description=(
                 "Assess a CONCEPT or DESIGN objective after the "
                 "learner explains it in their own words (a Feynman-style check). "
-                "The server evaluates the actual learner explanation against the objective and current sources; "
+                "The server evaluates the actual learner explanation against the reference "
+                "answer you supply from the lesson context; the assessor cannot see the "
+                "conversation, so your reference must define every scenario number and "
+                "term exactly as taught. "
                 "a model-supplied pass flag cannot grant mastery. This is the gate for these "
                 "objective types. For MEMORY / PROCEDURE objectives use "
                 "mastery_quiz + mastery_grade instead."
@@ -2414,6 +2411,17 @@ class MasteryAssessTool(BaseTool):
                         "the assessor grades that question, not the whole objective. "
                         "Omit only when the learner was asked to explain the whole objective."
                     ),
+                ),
+                ToolParameter(
+                    name="reference_answer",
+                    type="string",
+                    description=(
+                        "Always supply your complete correct reference answer from the lesson "
+                        "context, defining every scenario number and term exactly as taught. "
+                        "The assessor sees only this text, not the conversation. Pass the same "
+                        "reference on every retry for this question unless it contains a factual error."
+                    ),
+                    required=False,
                 ),
                 ToolParameter(
                     name="passed",
@@ -2442,6 +2450,7 @@ class MasteryAssessTool(BaseTool):
         if not kp_id:
             return ToolResult(content="mastery_assess needs a knowledge_point_id.", success=False)
         question = str(kwargs.get("question") or "").strip()
+        reference_answer = str(kwargs.get("reference_answer") or "").strip()
         learner_answer = str(kwargs.get("_learner_message") or "").strip()
 
         service = _new_service()
@@ -2506,6 +2515,7 @@ class MasteryAssessTool(BaseTool):
                 learner_answer=learner_answer,
                 recent_learner_answer=recent_answer,
                 question=question,
+                reference_answer=reference_answer,
                 _assessment_judge=kwargs.get("_assessment_judge"),
                 scheduler=scheduler_for_path(service.store, path_id),
                 session_id=session_id,

@@ -50,10 +50,10 @@ def test_compute_mastery_single_correct_is_capped_at_half():
 
 
 def test_compute_mastery_cap_progression():
-    """Cap relaxes as evidence accumulates: 1->0.5, 2->0.8, 3+->up to 1.0."""
+    """Cap relaxes as evidence accumulates: 1->0.5, 2->0.8, 3+->uncapped."""
     assert compute_mastery([True]) == 0.5
     assert compute_mastery([True, True]) == 0.8
-    assert compute_mastery([True, True, True]) == pytest.approx(1.0)
+    assert compute_mastery([True, True, True]) == pytest.approx(0.986, abs=0.002)
 
 
 def test_compute_mastery_empty_is_zero():
@@ -69,16 +69,23 @@ def test_compute_mastery_partial_correctness_scales():
     assert one_of_five < two_of_five < three_of_five
 
 
-def test_compute_mastery_weighs_recent_attempts_more_heavily():
-    """Regression test for #618: recency weighting must actually distinguish
-    a recovering history from a declining one, even with the same correct
-    count. A miss-then-two-hits history should score higher than a
-    two-hits-then-miss history."""
+def test_compute_mastery_order_still_matters_after_misses():
+    """The BKT posterior distinguishes a recovering history from a declining
+    one, even with the same correct count. A miss-then-two-hits history
+    should score higher than a two-hits-then-miss history."""
     recovering = compute_mastery([False, True, True])
     declining = compute_mastery([True, True, False])
     assert recovering > declining
-    assert recovering == pytest.approx(0.696, abs=1e-3)
-    assert declining == pytest.approx(0.643, abs=1e-3)
+    assert recovering == pytest.approx(0.902, abs=0.002)
+    assert declining == pytest.approx(0.615, abs=0.002)
+
+
+def test_compute_mastery_single_miss_after_mastery_stays_mastered():
+    """One slip after mastery lowers the posterior but keeps the gate."""
+    assert compute_mastery([True, True, True, False]) >= 0.9
+    assert compute_mastery([True, True, True, False, False]) < 0.9
+    assert compute_mastery([True, True, True, 0.5]) >= 0.9
+    assert compute_mastery([0.5, 0.5, 0.5]) == pytest.approx(0.3)
 
 
 # ── grade_and_record: the unified post-answer pipeline ─────────────────────
