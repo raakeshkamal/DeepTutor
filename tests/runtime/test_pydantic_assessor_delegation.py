@@ -110,7 +110,7 @@ async def test_forced_delegate_is_independent_and_engine_commits() -> None:
             store=store,
             turn_id="turn-1",
             objective_id="objective-1",
-            knowledge_bases=("rust-month-of-lunches",),
+            knowledge_bases=("sample-kb",),
         ),
         factory.budget("assessor"),
     )
@@ -124,7 +124,7 @@ async def test_forced_delegate_is_independent_and_engine_commits() -> None:
     prompt = _message_text(assessor_messages)
     assert "The saved Zephyr layer answer." in prompt
     assert "OS services" in prompt
-    assert "rust-month-of-lunches" in prompt
+    assert "sample-kb" in prompt
     assert "TUTOR PRIVATE LESSON" not in prompt
 
 

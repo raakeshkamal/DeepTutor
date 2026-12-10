@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from io import StringIO
-import re
 import tokenize
 
 from markdown_it import MarkdownIt
+from pygments.lexers import (ClassNotFound, get_lexer_by_name)
+from pygments.token import Token
 
 from .choice_format import _PROGRAM
 
@@ -31,24 +32,16 @@ _PROGRAM_LANGUAGES = frozenset(
     }
 )
 
-# Match Rust lexical units, keeping literals and compound operators intact.
-# Unknown or malformed literals use exact comparison instead of guessing.
-_RUST_TOKEN = re.compile(
-    r"\s+|//[^\n]*|/\*[\s\S]*?\*/"
-    r'|(?:br|cr|r)(?P<hashes>#{0,255})"[\s\S]*?"(?P=hashes)'
-    r'|(?:b|c)?"(?:\\[\s\S]|[^"\\])*"'
-    r"|b?'(?:\\u\{[\da-fA-F_]+\}|\\x[\da-fA-F]{2}|\\[^\n]|[^'\\\n])'"
-    r"|'[A-Za-z_]\w*"
-    r"|(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.(?!\.)[\d_]*)?"
-    r"(?:[eE][+-]?[\d_]+)?)(?:[A-Za-z_]\w*)?"
-    r"|[^\W\d]\w*"
-    r"|>>=|<<=|\.\.=|\.\.\.|::|->|=>|&&|\|\||==|!=|<=|>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|<<|>>|\.\."
-    r"|[{}()\[\],;:.?@#~+*/%&|^!=<>$-]"
-)
-
-
 def _signature(code: str, language: str) -> tuple | None:
-    """Ignore layout only where token boundaries are understood safely."""
+    """Ignore layout only where token boundaries are understood safely.
+
+    Python keeps the stdlib tokenizer: it preserves indent and dedent
+    structure as empty-valued markers, which Pygments flattens into
+    whitespace text. Every other language goes through Pygments with
+    whitespace and comment tokens dropped, so reformatted Rust, Go, or
+    C snippets compare equal (LEAR-92). An unknown language name
+    returns None and the caller falls back to exact comparison.
+    """
     if language in {"python", "py", "python3"}:
         result = []
         try:
@@ -65,18 +58,27 @@ def _signature(code: str, language: str) -> tuple | None:
         except (tokenize.TokenError, IndentationError, SyntaxError):
             return None
         return tuple(result)
-    if language not in {"rust", "rs"}:
+    try:
+        lexer = get_lexer_by_name(language)
+    except ClassNotFound:
         return None
     result = []
-    offset = 0
-    while offset < len(code):
-        match = _RUST_TOKEN.match(code, offset)
-        if match is None:
-            return None
-        value = match.group()
-        if not value.isspace():
-            result.append(value)
-        offset = match.end()
+    try:
+        for token_type, value in lexer.get_tokens(code):
+            # Pygments whitespace tokens do not satisfy the usual `in`
+            # containment check across lexer instances, so membership is
+            # tested on the token type name plus whitespace-only values.
+            if token_type in Token.Comment or (
+                str(token_type).startswith("Token.Text") and not value.strip()
+            ):
+                continue
+            # Go inserts semicolons at newlines, so an explicit `;` is
+            # layout there, not structure (LEAR-92).
+            if language in {"go", "golang"} and value == ";" and str(token_type) == "Token.Punctuation":
+                continue
+            result.append((str(token_type), value))
+    except Exception:
+        return None
     return tuple(result)
 
 

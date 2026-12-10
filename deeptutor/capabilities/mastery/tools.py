@@ -1495,8 +1495,8 @@ class MasteryQuizTool(BaseTool):
                                     "Answer text for this choice. Code is required in fenced "
                                     "Markdown with a language tag, real line breaks and "
                                     "indentation (lines at most 120 columns), wrong choices "
-                                    "too, syntax unchanged. Example:\n```rust\n"
-                                    'fn main() {\n    println!("hi");\n}\n```'
+                                    "too, syntax unchanged. Example:\n```text\n"
+                                    'first line\n    indented line\n```'
                                 ),
                             },
                         },
