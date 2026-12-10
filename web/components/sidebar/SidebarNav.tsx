@@ -1,6 +1,7 @@
 "use client";
 
 import { browserStorage } from "@/shared/storage";
+import { MASTERY_HOME } from "@/lib/learning-routes";
 
 /**
  * The workspace feature list — the part of the sidebar a learner owns.
@@ -556,7 +557,7 @@ export function SidebarHome({
     return (
       <div className="mt-1 flex shrink-0 justify-center">
         <RailRow
-          href="/chat"
+          href={MASTERY_HOME}
           active={active}
           locked={locked}
           lockedTooltip={lockedTooltip}
@@ -593,7 +594,7 @@ export function SidebarHome({
         </Tooltip>
       ) : (
         <Link
-          href="/chat"
+          href={MASTERY_HOME}
           prefetch={false}
           onClick={onHomeClick}
           className={`${className} ${

@@ -253,10 +253,6 @@ function AnswerList({
       </TrayList>
       <TrayFoot>
         {reuse.length > 0 && <TrayReuse kinds={reuse} />}
-        <Link href="/personalization" prefetch={false} onClick={close}>
-          {t("navigation.personalization")}
-          <ArrowUpRight size={13} strokeWidth={1.9} />
-        </Link>
       </TrayFoot>
     </>
   );
@@ -398,16 +394,6 @@ function PartnerLinkList({
       </TrayList>
       <TrayFoot>
         {reuse.length > 0 && <TrayReuse kinds={reuse} />}
-        <span className="dt-tray-foot-end">
-          <Link href="/partners/groups/new" prefetch={false} onClick={close}>
-            <Plus size={13} strokeWidth={1.9} />
-            {t("Create a Partner Group")}
-          </Link>
-          <Link href="/partners" prefetch={false} onClick={close}>
-            {t("Partners")}
-            <ArrowUpRight size={13} strokeWidth={1.9} />
-          </Link>
-        </span>
       </TrayFoot>
     </>
   );

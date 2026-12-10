@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useId, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Settings, Settings2 } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useMenuPopover } from '@/shared/ui/useMenuPopover'
 import Tooltip from '@/shared/ui/Tooltip'
@@ -58,10 +58,6 @@ export function WorkspaceChoiceList({ onChoose }: { onChoose?: () => void }) {
           {row.workspace_id === active && <Check size={15} strokeWidth={2} className="shrink-0" />}
         </button>
       ))}
-      <Link role="menuitem" href="/settings/workspace" prefetch={false} onClick={onChoose} className="dt-menu-item is-quiet">
-        <Settings2 size={16} strokeWidth={1.6} />
-        <span>{t('Manage workspaces')}</span>
-      </Link>
     </>
   )
 }
@@ -123,10 +119,6 @@ export function WorkspaceMenu({
         <div id={menuId} role="menu" aria-label={t('Manage workspaces')} className="dt-popover dt-workspace-panel">
           <WorkspaceChoiceList onChoose={close} />
           <div className="dt-menu-divider" />
-          <Link role="menuitem" href="/settings" prefetch={false} onClick={close} className="dt-menu-item">
-            <Settings size={16} strokeWidth={1.6} />
-            <span className="flex-1">{t('Settings')}</span>
-          </Link>
           {accountSlot ? <div className="dt-menu-slot">{accountSlot}</div> : null}
           <div className="dt-menu-divider" />
           <div className="dt-menu-footer">

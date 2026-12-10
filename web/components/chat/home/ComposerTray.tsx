@@ -307,10 +307,6 @@ function SkillList({
       </TrayList>
       <TrayFoot>
         <TrayReuse kinds={["skills"]} />
-        <Link href="/space/skills" prefetch={false} onClick={onNavigate}>
-          {t("composer.tray.manageSkills")}
-          <ArrowUpRight size={13} strokeWidth={1.9} />
-        </Link>
       </TrayFoot>
     </>
   );
@@ -387,10 +383,6 @@ function ConnectorsMenu({ catalog, selection, onChange, placement }: TrayResourc
           </TrayList>
           <TrayFoot>
             <TrayReuse kinds={["mcp"]} />
-            <Link href="/space/mcp" prefetch={false} onClick={close}>
-              <Plus size={13} strokeWidth={1.9} />
-              {t("composer.tray.addConnector")}
-            </Link>
           </TrayFoot>
         </>
       )}

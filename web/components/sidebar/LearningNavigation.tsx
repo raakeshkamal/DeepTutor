@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ChevronRight, ClipboardList, LayoutGrid, MessageCircle, Plus } from 'lucide-react'
 import { learningSurface } from '@/components/learning/surfaces'
+import { MASTERY_HOME } from '@/lib/learning-routes'
 import { allLearningActivity, fileLearningSessions, type LearningActivity } from '@/lib/learning-dashboard'
 import { isNavigationTargetActive } from '@/lib/navigation'
 import { useLearningIndex } from '@/hooks/useLearningIndex'
@@ -96,9 +97,9 @@ export function LearningNavigation({
     })
   return (
     <div className="dt-learning-navigation">
-      <OverviewRow href="/learning/new" label={t('navigation.createLearning')} icon={Plus} />
+      <OverviewRow href={MASTERY_HOME} label={t('navigation.createLearning')} icon={Plus} />
       <OverviewRow
-        href="/learning"
+        href={MASTERY_HOME}
         label={t('navigation.allLearning')}
         icon={LayoutGrid}
       />

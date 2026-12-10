@@ -1,5 +1,4 @@
-import { CalendarDays } from 'lucide-react'
-import { Columns3, LayoutGrid, MessageCircle, PenLine, Plus, type LucideIcon } from 'lucide-react'
+import { LayoutGrid, MessageCircle, Plus, type LucideIcon } from 'lucide-react'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
@@ -15,6 +14,7 @@ import {
 } from '@/components/space/dashboard-groups'
 import { LEARNING_SURFACES } from '@/components/learning/surfaces'
 import { categoryForPath } from '@/lib/navigation'
+import { MASTERY_HOME } from '@/lib/learning-routes'
 import { navVisibleUnderPolicy } from './nav-entries'
 
 export interface PageEntry {
@@ -65,10 +65,7 @@ export function pageSections({
       label: t('navigation.home'),
       icon: HomeShelfIcon,
       pages: [
-        { href: '/chat', label: t('Chat'), icon: MessageCircle },
-        { href: '/calendar', label: t('Calendar'), icon: CalendarDays, account: true },
-        { href: '/kanban', label: t('Task Board'), icon: Columns3 },
-        { href: '/co-writer', label: t('Co-Writer'), icon: PenLine },
+        { href: MASTERY_HOME, label: t('Chat'), icon: MessageCircle },
       ].filter(page => navVisibleUnderPolicy(page.href, allowedSurfaces)),
     },
     {
@@ -76,8 +73,8 @@ export function pageSections({
       label: t('navigation.learning'),
       icon: LearningShelfIcon,
       pages: [
-        { href: '/learning/new', label: t('navigation.createLearning'), icon: Plus },
-        { href: '/learning', label: t('navigation.allLearning'), icon: LayoutGrid },
+        { href: MASTERY_HOME, label: t('navigation.createLearning'), icon: Plus },
+        { href: MASTERY_HOME, label: t('navigation.allLearning'), icon: LayoutGrid },
         ...LEARNING_SURFACES.filter(surface => surfaceAllowed(surface.kind)).map(surface => ({
           href: surface.href,
           label: t(surface.title),
@@ -89,14 +86,7 @@ export function pageSections({
       id: 'resources',
       label: t('navigation.resources'),
       icon: ResourcesShelfIcon,
-      pages: [{ href: '/space', label: t('navigation.allResources'), icon: ResourcesShelfIcon }, ...shelf(DASHBOARD_GROUPS)],
-    },
-    {
-      id: 'partners',
-      label: t('navigation.partners'),
-      icon: PartnersShelfIcon,
-      account: true,
-      pages: [{ href: '/partners', label: t('Partners'), icon: MessageCircle }],
+      pages: [...shelf(DASHBOARD_GROUPS)],
     },
     {
       id: 'personalization',
@@ -104,7 +94,6 @@ export function pageSections({
       icon: PersonalizationShelfIcon,
       account: true,
       pages: [
-        { href: '/personalization', label: t('navigation.allPersonalization'), icon: PersonalizationShelfIcon },
         ...shelf(PERSONALIZATION_GROUPS).filter(page => page.href !== '/agents' || navVisibleUnderPolicy(page.href, allowedSurfaces)),
       ],
     },

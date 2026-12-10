@@ -1,7 +1,6 @@
 'use client'
 import { useTranslation } from 'react-i18next'
-import { NavigationRow, OverviewRow, Section } from './NavigationPrimitives'
-import { PersonalizationShelfIcon, ResourcesShelfIcon } from './ShelfIcons'
+import { NavigationRow, Section } from './NavigationPrimitives'
 import {
   DASHBOARD_GROUPS,
   PERSONALIZATION_GROUPS,
@@ -31,27 +30,25 @@ function Shelf({ groups, titled }: { groups: DashboardGroup[]; titled: boolean }
   })
 }
 
-/** The workspace's materials. */
+/** The workspace's materials. Empty on mastery-only: every shelf route
+ *  was deleted with its surface (LEAR-144), so no row may link to it. */
 export function ResourcesNavigation() {
-  const { t } = useTranslation()
   return (
     <>
-      <OverviewRow href="/space" label={t('navigation.allResources')} icon={ResourcesShelfIcon} />
       <Shelf groups={DASHBOARD_GROUPS} titled />
     </>
   )
 }
 
-/** What travels with the account into every workspace. */
+/** What travels with the account into every workspace. Empty on
+ *  mastery-only for the same reason as the resources shelf (LEAR-144). */
 export function PersonalizationNavigation({ allowedSurfaces }: { allowedSurfaces: readonly string[] | null }) {
-  const { t } = useTranslation()
   const groups = PERSONALIZATION_GROUPS.map(group => ({
     ...group,
     items: group.items.filter(item => item.href !== '/agents' || navVisibleUnderPolicy(item.href, allowedSurfaces)),
   }))
   return (
     <>
-      <OverviewRow href="/personalization" label={t('navigation.allPersonalization')} icon={PersonalizationShelfIcon} />
       <Shelf groups={groups} titled={false} />
     </>
   )

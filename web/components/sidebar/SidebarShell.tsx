@@ -1,6 +1,7 @@
 "use client";
 
 import { navigateTask } from "@/lib/workspace-scope";
+import { MASTERY_HOME } from "@/lib/learning-routes";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -150,7 +151,7 @@ export function SidebarShell({
   const startNewChat = () => {
     drawer?.close();
     onNewChat?.();
-    navigateTask("/chat", router.push);
+    navigateTask(MASTERY_HOME, router.push);
   };
 
   const handleHomeClick = (event: React.MouseEvent) => {
@@ -343,7 +344,7 @@ export function SidebarShell({
         {footerOverride ? footerOverride(true) : (
           <div className="dt-rail-foot">
             <Tooltip label={t("navigation.newChat")} side="right" shortcut={SHORTCUTS.newChat}>
-              <Link prefetch={false} href="/chat" onClick={handleHomeClick} aria-label={t("navigation.newChat")} className="dt-nav-icon">
+              <Link prefetch={false} href={MASTERY_HOME} onClick={handleHomeClick} aria-label={t("navigation.newChat")} className="dt-nav-icon">
                 <SquarePen size={17} strokeWidth={1.6} />
               </Link>
             </Tooltip>
@@ -434,7 +435,7 @@ export function SidebarShell({
       {footerOverride ? footerOverride(false) : (
         <div className="dt-sidebar-footer">
           <Tooltip label={t("navigation.newChat")} side="top" shortcut={SHORTCUTS.newChat} as="div" className="block w-full">
-            <Link prefetch={false} href="/chat" onClick={handleHomeClick} className="dt-new-conversation">
+            <Link prefetch={false} href={MASTERY_HOME} onClick={handleHomeClick} className="dt-new-conversation">
               <SquarePen size={16} strokeWidth={1.7} />
               <span>{t("navigation.newChat")}</span>
             </Link>

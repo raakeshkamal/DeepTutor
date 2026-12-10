@@ -1,12 +1,12 @@
 'use client'
 
-import { CalendarDays } from 'lucide-react'
+import { MASTERY_HOME } from '@/lib/learning-routes'
 
 import { useId, useState, startTransition, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { m, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Search, Columns3, PenLine } from 'lucide-react'
+import { MessageCircle, Search } from 'lucide-react'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
@@ -230,25 +230,9 @@ export function CategoryBody({
       {nav.category === 'home' && (
         <>
           {/* The tutor itself leads the shelf; the tools it works with follow. */}
-          {navVisibleUnderPolicy('/chat', nav.allowedSurfaces) && (
-            <OverviewRow href="/chat" label={t('navigation.chat')} icon={MessageCircle} />
+          {navVisibleUnderPolicy(MASTERY_HOME, nav.allowedSurfaces) && (
+            <OverviewRow href={MASTERY_HOME} label={t('navigation.chat')} icon={MessageCircle} />
           )}
-          <Section title={t('navigation.workspace')}>
-            {[
-              { href: '/calendar', label: 'Calendar', icon: CalendarDays },
-              { href: '/kanban', label: 'Task Board', icon: Columns3 },
-              { href: '/co-writer', label: 'Co-Writer', icon: PenLine },
-            ]
-              .filter(item => navVisibleUnderPolicy(item.href, nav.allowedSurfaces))
-              .map(item => (
-                <NavigationRow
-                  key={item.href}
-                  href={item.href}
-                  label={t(item.label)}
-                  icon={item.icon}
-                />
-              ))}
-          </Section>
           {sessions}
         </>
       )}

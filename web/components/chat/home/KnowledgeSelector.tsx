@@ -133,12 +133,6 @@ export default function KnowledgeSelector({
           {knowledgeBases.length === 0 ? (
             <div className="px-3 py-6 text-center text-[12px] text-[var(--muted-foreground)]">
               <p>{t("No knowledge bases available")}</p>
-              <Link
-                href="/knowledge-bases"
-                className="mt-2 inline-flex items-center text-xs text-[var(--primary)] hover:underline"
-              >
-                {t("Create your first knowledge base")}
-              </Link>
             </div>
           ) : (
             <div className="max-h-[280px] overflow-y-auto py-1">
