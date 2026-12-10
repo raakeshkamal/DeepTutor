@@ -418,6 +418,29 @@ async def prepare_lesson(
         "recent_attempts": _recent_attempts(progress, kp_id),
     }
 
+    # Engine retrieval before the lesson run (LEAR-116): one deterministic
+    # rag pass over the objective/focus seeds the brief so the lesson
+    # model need not spend its first round discovering sources. Best
+    # effort — a retrieval failure leaves the agent tool path untouched.
+    pre_retrieved: list[str] = []
+    try:
+        query = (focus or kp.name)[:400]
+        for kb_name in list(scope)[:1]:
+            found = await get_tool_registry().execute(
+                "rag",
+                kb_name=kb_name,
+                query=query,
+                mode="hybrid",
+                presentation="inspect",
+                _mastery_source_context=True,
+            )
+            if found.success and found.content:
+                pre_retrieved.append(str(found.content)[:2000])
+    except Exception:
+        logger.debug("Pre-retrieval for lesson preparation failed", exc_info=True)
+    if pre_retrieved:
+        learning_context["pre_retrieved_passages"] = pre_retrieved
+
     await status("finding_sources")
     answer, candidates, passages = await run_lesson_agent(
         path_id=path_id,

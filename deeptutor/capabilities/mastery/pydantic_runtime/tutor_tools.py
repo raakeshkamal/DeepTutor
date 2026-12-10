@@ -94,6 +94,17 @@ class MasteryTools(AbstractToolset[None]):
             # only costs the tutor a whole model round to write a quote.
             if definition.name == "mastery_note_explained":
                 continue
+            # A seeded status snapshot already answers the first status read,
+            # so exposing the tool only invites a duplicate round
+            # (LEAR-116). Outline mode keeps it: there the brief is the full
+            # map the tutor must be able to refresh. The call_tool intercept
+            # stays as the safety net for any other path.
+            if (
+                definition.name == "mastery_status"
+                and self.context.extension("mastery").get("status_snapshot")
+                and self.context.metadata.get("mastery_session_mode") != "outline"
+            ):
+                continue
             schema = deepcopy(definition.to_openai_schema()["function"]["parameters"])
             if definition.name == "mastery_mode":
                 schema["properties"]["mode"].update(enum=["outline", "study"], description="outline | study")
