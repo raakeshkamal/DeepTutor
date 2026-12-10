@@ -1,8 +1,8 @@
 # DeepTutor — mastery-only build
 
-This branch (`cleanup/mastery-only`) is a deliberately reduced DeepTutor. It is
-not the upstream product. One capability, thirteen tools, one language, one
-knowledge base, no web tools, no settings screen, no desktop app.
+This branch is a deliberately reduced DeepTutor. It is not the upstream
+product. One capability, thirteen tools, one language, one knowledge base,
+no web tools, no settings screen, no desktop app.
 
 ## What exists
 
@@ -23,7 +23,7 @@ knowledge base, no web tools, no settings screen, no desktop app.
   deleted modules instead of raising.
 - **Knowledge base:** one parser (`text_only`) with PyMuPDF page images; one
   embedding profile (`cohere/embed-5-fast`, 2048 dimensions) through OpenRouter;
-  one KB named `rust-month-of-lunches`. Build it with
+  one operator-configured knowledge base. Build it with
   `deeptutor kb create <name> --doc <file>`. A stale index stops teaching.
 - **Settings:** JSON/YAML files under `data/user/settings/` in `DEEPTUTOR_HOME`.
   Project-root `.env` files are ignored. No settings UI.
@@ -46,20 +46,16 @@ The upstream desktop release rule (Intel Mac + Apple Silicon DMGs + Windows
 installer/portable ZIP for every version) does **not** apply on this branch;
 see `docs-for-dev/cleanup-contract.md`.
 
-## Local verification harness
+## Local run and verification
 
-`/srv/deeptutor-mastery/` holds an isolated runtime home and a loopback-only
-stack: Next dev on `127.0.0.1:3782`, uvicorn on `127.0.0.1:8001`, fake OpenAI
-upstream on `127.0.0.1:4098`. There is no LiteLLM port any more: the router runs
-inside the API process, so port 4000 is free. All keys are dummy fixtures; no
-live provider is contacted.
-`bin/verify_round2.sh full|quick|clean-install` runs the gates; `bin/ws_turn.py`
-runs a real WebSocket mastery turn with `rag` retrieval from a fixture KB.
-Run pytest with the API stopped and a separate runtime home (the runtime lease
-is exclusive, and a fixture KB skews KB-manager docstore-read assertions).
-The backend log must stay free of ERROR/CRITICAL lines: dead lifecycle hooks in
-a manifest once repeated a ModuleNotFoundError every few seconds while every
-other gate passed.
+- Run the stack with `deeptutor start` (loopback binds by default) or the
+  backend alone with `deeptutor serve`. Ports come from settings.
+- Run pytest with the API stopped and a separate `DEEPTUTOR_HOME` runtime
+  home: the runtime lease is exclusive, and a fixture knowledge base skews
+  KB-manager docstore-read assertions.
+- The backend log must stay free of ERROR/CRITICAL lines: dead lifecycle hooks in
+  a manifest once repeated an import error every few seconds while every
+  other gate passed. Check logs with `scripts/log_gate.py`.
 
 ## Repeatable analyses
 
@@ -71,8 +67,7 @@ other gate passed.
 - `scripts/check_references.py` — resolves every string-declared reference in
   the six manifests (lifecycle hooks, class paths, config models, routes,
   commands, manifest paths, dynamic `__getattr__` siblings, importlib strings).
-  Wired into pytest and `verify_round2.sh`; a new cleanup cannot delete a file
-  a manifest names.
+  Wired into pytest; a new cleanup cannot delete a file a manifest names.
 - `scripts/log_gate.py` — fails on ERROR/CRITICAL lines, tracebacks and import
   exceptions in the backend log. Its allowlist names exactly two WARNING-level
   patterns and is documented in the script. Run it after a mastery turn and for
@@ -82,12 +77,12 @@ other gate passed.
   deployments, fallbacks, credentials and capabilities. The `fallbacks` key
   under `router.settings` is optional: delete it and the router serves only the
   group a role names. Removing that key is the supported way to disable the
-  fallback. Credentials are resolved by the `secrets` block into the process
-  environment, so no key is written into the repository.
+  fallback. Credentials are resolved by the `secrets` block into deployment
+  parameters during expansion, never into the process environment, so no key
+  is written into the repository.
 
 ## Contract
 
 `docs-for-dev/cleanup-contract.md` is the test oracle (13 tools, turn contract,
 KB build contract, deviations, verification results, remaining work).
-`docs-for-dev/CLEANUP_PLAN.md` is the original schedule. Do not restore deleted
-features to make a gate pass; report the blocker instead.
+Do not restore deleted features to make a gate pass; report the blocker instead.

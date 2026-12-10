@@ -46,8 +46,8 @@ tool.
 - One embedding model: `cohere/embed-5-fast`, 2,048 dimensions, direct
   OpenRouter address.
 - One index signature: `2230398e9221724a`.
-- One knowledge base: `rust-month-of-lunches`, 558 chunks, status `ready`.
-- One source on the path: `rust-month-of-lunches`.
+- One knowledge base (operator configured), 558 chunks at record time, status `ready`.
+- One source on the path: the configured knowledge base.
 - One command: `deeptutor kb create <name> --doc <file>`.
 - The path stores the knowledge base by name. The index is part of the path.
   A stale index stops teaching.
@@ -92,7 +92,7 @@ is a Linux workspace, so the following substitutions and gaps apply:
 | `jj` for version control | not installed; no `.jj` repo; git worktree only | git is used as the fallback; `cleanup/mastery-only` was created with `git checkout -b` at `394a0acee`. |
 | `gh` for GitHub operations | not installed; no `GH_TOKEN`/`GITHUB_TOKEN` and no `~/.config/gh/hosts.yml` | PR creation is blocked until credentials are supplied. |
 | Untracked `docs-for-dev/turn-path.html` | already tracked in `394a0acee` | Step 0's `jj describe` would have described the wrong change; the plan document is committed on this branch instead. |
-| Live data at `/Users/raakeshkamal/deeptutor/data` | path does not exist; no `data/` directory in the repository | Step 2 has nothing to copy in this workspace. No book, index, settings, embedding key, or `mastery.sqlite3` is present. No secret was read or copied. |
+| Live data in the operator runtime home | path does not exist; no `data/` directory in the repository | Step 2 has nothing to copy in this workspace. No book, index, settings, embedding key, or `mastery.sqlite3` is present. No secret was read or copied. |
 | Python toolchain | `python3` 3.13.5 present, but no `pip` and no project dependencies installed | `pip check`, `deeptutor module list`, `deeptutor plugin list`, `deeptutor kb ...`, `deeptutor start`, and the Python tests cannot be executed here. |
 | Frontend toolchain | node/npm present, `web/node_modules` absent | `web/contracts/generated/api.ts` regeneration and web tests cannot be executed here. |
 
@@ -134,7 +134,7 @@ reviewed before the commit.
 | 1 `python -m pip check` | **Blocked** — no `pip`, no project dependencies installed. |
 | 2 `deeptutor module list` | **Blocked** — CLI not installed. Static substitute: six manifests present, catalog rules validated. |
 | 3 `deeptutor plugin list` | **Blocked** — CLI not installed. Static substitute: manifests declare exactly `mastery_path` and the 14 contracted tools. |
-| 4 `deeptutor kb info rust-month-of-lunches` | **Blocked** — CLI and live KB corpus absent. |
+| 4 `deeptutor kb info <configured-kb>` | **Blocked** — CLI and live KB corpus absent. |
 | 5 `deeptutor kb search ...` | **Blocked** — same. |
 | 6 Kept Python tests | **Blocked** — no `pytest`. Static substitute: 1,225 remaining `.py` files all compile with `py_compile`; 34 JSON files parse (one pre-existing JSONC `web/tsconfig.node-tests.json` aside); `pyproject.toml` parses with `tomllib`. |
 | 7 Kept web tests | **Blocked** — `web/node_modules` and vitest absent. |
@@ -146,7 +146,7 @@ Static import audit: **zero module-level imports** of deleted packages remain in
 
 ### Remaining work before merge
 
-1. Run gates 1–9 on the workstation with the live data at `/Users/raakeshkamal/deeptutor/data`.
+1. Run gates 1–9 on the workstation with the live data in the operator runtime home.
 2. Apply the deferred Step 3 frontend edits with `npm ci --legacy-peer-deps` and `npx tsc --noEmit` available.
 3. Regenerate `web/contracts/generated/api.ts` with `scripts/export_frontend_contracts.py` and `router_index.json` with `scripts/build_router_index.py`.
 4. Remove `web_search.enabled` from `main.yaml` and the Tavily profile from `model_catalog.json` in the live settings (without exposing the embedding key), then re-verify the `2230398e9221724a` index signature.
@@ -156,7 +156,7 @@ Static import audit: **zero module-level imports** of deleted packages remain in
 
 A second pass fixed the startup blockers found by testing the cleanup commit on
 this VPS. All work stayed local on `cleanup/mastery-only`; no push and no PR.
-Runtime home: `/srv/deeptutor-mastery/home` (isolated, dummy keys only).
+Runtime home: an isolated fixture home (dummy keys only).
 
 ### Restored individual files (each required by a retained feature)
 
@@ -198,7 +198,7 @@ Runtime home: `/srv/deeptutor-mastery/home` (isolated, dummy keys only).
 
 ### Genuine external blockers (not cleanup regressions)
 
-The `rust-month-of-lunches` corpus, its 11 MB index and the `2230398e9221724a`
+The configured knowledge-base corpus, its 11 MB index and the `2230398e9221724a`
 signature live on the Mac, not on this VPS. No live OpenRouter or OpenCode Go
 credentials were supplied or used. Therefore `rag` was not exercised by the
 turn, no embedding/KB build was performed, and gates 4/5 (`kb info`,
@@ -316,7 +316,7 @@ Tests: 3,574 collected at round start (supplied) → 651 collected after Stage 2
 
 ## Round 2 — Remaining work
 
-* Live provider and real knowledge-base checks remain on the Mac: `rust-month-of-lunches` with 558 chunks and index signature `2230398e9221724a` is not on this VPS. The local KB is a 1-document fixture with dummy embeddings; the WebSocket turn calls `rag` against it.
+* Live provider and real knowledge-base checks remain on the Mac: the configured knowledge base with 558 chunks and index signature `2230398e9221724a` is not on this VPS. The local KB is a 1-document fixture with dummy embeddings; the WebSocket turn calls `rag` against it.
 * Gates 4/5 of the original plan (`deeptutor kb info`, `kb search`) are verified only against the fixture KB, not the Mac corpus.
 * The exact goal URL renders the mastery route shell (HTTP 200) but shows "This learning map could not be found" because the Mac `mastery.sqlite3` topic/session rows are absent; a fixture topic renders the full page.
 * Headless browser render is no longer available after pruning Playwright; page verification is HTTP-level.

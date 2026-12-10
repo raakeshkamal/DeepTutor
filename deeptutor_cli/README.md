@@ -59,7 +59,7 @@ deeptutor run mastery_path "teach me vectors" --format json
 ## `chat`
 
 ```bash
-deeptutor chat --capability mastery_path --kb rust-month-of-lunches
+deeptutor chat --capability mastery_path --kb example-kb
 ```
 
 `chat` opens a REPL on one session. `--session` resumes, `--capability` picks the
@@ -69,9 +69,9 @@ they do for `run`. Type `exit` or press Ctrl-D to leave.
 ## Knowledge bases
 
 ```bash
-deeptutor kb create rust-month-of-lunches --doc ~/books/rust.pdf
+deeptutor kb create example-kb --doc ./books/example.pdf
 deeptutor kb list
-deeptutor kb search rust-month-of-lunches "borrow checker"
+deeptutor kb search example-kb "first chapter"
 ```
 
 A knowledge base is built once and searched many times. `kb eval` scores
