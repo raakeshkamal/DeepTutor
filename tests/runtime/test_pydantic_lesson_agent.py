@@ -281,3 +281,68 @@ async def test_no_real_passage_downgrades_complete(
     assert answer.coverage.complete is False
     assert "No supporting passage" in answer.coverage.missing
     assert passages[0]["text"] == "Short."
+
+
+@pytest.mark.asyncio
+async def test_lesson_rag_return_stays_under_the_body_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    # LEAR-115 part 1: storage clips never bounded what the lesson model
+    # received. The rag tool return itself is now capped.
+    class HugeRegistry(_Registry):
+        async def execute(self, name: str, **kwargs: object) -> _Result:
+            self.calls.append(name)
+            return _Result(
+                "x" * 50_000,
+                metadata={
+                    "sources": [
+                        {
+                            "source_schema_version": 1,
+                            "document_key": "zephyr.md",
+                            "source_digest": "a" * 64,
+                            "page_index": 0,
+                            "evidence_text": "Scheduling evidence.",
+                            "title": "Zephyr scheduling",
+                        }
+                    ]
+                },
+            )
+
+    registry = HugeRegistry()
+    monkeypatch.setattr(lesson_agent, "get_tool_registry", lambda: registry)
+    monkeypatch.setattr(lesson_agent, "_topic_source_index", lambda _path: {})
+    seen_lengths: list[int] = []
+    step = 0
+
+    def model(messages: object, info: object) -> ModelResponse:
+        nonlocal step
+        step += 1
+        for message in messages or []:
+            for part in getattr(message, "parts", []) or []:
+                content = getattr(part, "content", None)
+                if isinstance(content, str):
+                    seen_lengths.append(len(content))
+        if step == 1:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        "rag", {"kb_name": "zephyr", "query": "rtos"}, tool_call_id="c1"
+                    )
+                ]
+            )
+        answer = lesson_agent.LessonAnswer(
+            coverage=lesson_agent.LessonCoverage(complete=True),
+            observations=["Covered."],
+            selected=[0],
+        )
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, answer.model_dump())])
+
+    await lesson_agent.run_lesson_agent(
+        path_id="topic_test",
+        kp_id="topic_test_m0_kp0",
+        learning_context={"objective": "Explain scheduling", "focus": ""},
+        knowledge_bases=("zephyr",),
+        session_id="topic_test",
+        model=FunctionModel(model),
+    )
+
+    assert seen_lengths
+    assert max(seen_lengths) < 9000

@@ -712,7 +712,7 @@ def _unreadable_choice_result(answer: str, options: dict[str, str]) -> ToolResul
 
 def _json_result(payload: dict[str, Any], *, meta_key: str, success: bool = True) -> ToolResult:
     return ToolResult(
-        content=json.dumps(payload, ensure_ascii=False),
+        content=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
         success=success,
         metadata={meta_key: payload},
     )
@@ -1397,25 +1397,19 @@ class MasteryQuizTool(BaseTool):
         definition = ToolDefinition(
             name="mastery_quiz",
             description=(
-                "Pose practice cards for all objective types: MEMORY, PROCEDURE, "
-                "CONCEPT, or DESIGN, singly or as a questions group. This one "
-                "call registers the expected answer with the engine for exact or "
-                "semantic grading (you never re-state the answer later) AND "
-                "puts the question in front of the learner on its own answer "
-                "card — do not call ask_user for it. THE TURN ENDS HERE: unlike "
-                "ask_user, this does not wait for a reply inside your turn, so "
-                "call it last and plan nothing after it. Their answer arrives as "
-                "the next message and you grade it on the next turn with "
-                "mastery_grade. CONCEPT / DESIGN cards are practice only: their "
-                "qualitative gate still requires the learner's own explanation "
-                "assessed through mastery_assess; quiz correctness cannot open it. "
-                "Code choices MUST be fenced and indented inside EACH options[].body, "
-                "not only in question. Unformatted code choices are rejected; correct "
-                "their formatting and retry this tool in the same turn. "
-                "Set code_task for code choice questions. For select_program, candidate "
-                "programs belong ONLY in options, never as a completed solution in question. "
-                "For predict_output, show the input program but not its output. For "
-                "debug_code, show faulty code but not its corrected solution."
+                "Pose one practice card (MEMORY, PROCEDURE, CONCEPT, or DESIGN) or a "
+                "questions group. Registers the expected answer server-side for grading "
+                "(never re-state it) and shows the question on its own answer card; do "
+                "not call ask_user for it. THE TURN ENDS HERE: call it last and plan "
+                "nothing after it. The answer arrives as the next message; grade it then "
+                "with mastery_grade. CONCEPT/DESIGN cards are practice only and cannot "
+                "open the qualitative gate; that still needs the learner's explanation via "
+                "mastery_assess. Code choices must be fenced and indented in EACH "
+                "options[].body, not only in question; unformatted code is rejected — "
+                "fix the formatting and retry this turn. Set code_task for code choices: "
+                "select_program puts candidate programs only in options, predict_output "
+                "shows input but not its output, debug_code shows faulty code but not "
+                "the fix."
             ),
             parameters=[
                 ToolParameter(
@@ -1427,21 +1421,16 @@ class MasteryQuizTool(BaseTool):
                     name="question",
                     type="string",
                     description=(
-                        "The question stem shown to the learner — the ask only. "
-                        "For a choice question do NOT list the options here: the "
-                        "card renders 'options' as its own labelled, clickable "
-                        "list, so a stem that repeats them shows every choice "
-                        "twice. Naming one option to ask about it is fine."
-                        " Make the stem self-contained for later practice: include "
-                        "required INPUT code, data, scenario details and diagrams "
-                        "(Markdown or Mermaid). Put multiline code and compiler "
-                        "output in fenced Markdown code blocks with real line "
-                        "breaks. Keep the question itself outside the block. "
-                        "Do not refer only to a figure or example in an earlier message. "
-                        "For code_task=select_program, put candidate programs only in "
-                        "options, not in this stem. For predict_output, do not include "
-                        "the evaluated output. For debug_code, do not show corrected "
-                        "solution code. Keep the answer and explanation private until grading."
+                        "The stem shown to the learner: the ask only. Do not list the "
+                        "options here (the card renders them as its own labelled list; "
+                        "naming one option to ask about it is fine). Make it self-contained: "
+                        "include required input code, data, scenario details and diagrams "
+                        "(Markdown or Mermaid); put multiline code and compiler output in "
+                        "fenced blocks with real line breaks, the question outside the "
+                        "block; never refer only to a figure or example in an earlier "
+                        "message. select_program: programs only in options. predict_output: "
+                        "no evaluated output. debug_code: no corrected code. Keep the "
+                        "answer and explanation private until grading."
                     ),
                 ),
                 ToolParameter(
@@ -1450,13 +1439,11 @@ class MasteryQuizTool(BaseTool):
                     required=False,
                     enum=list(CODE_TASKS),
                     description=(
-                        "Required for code choice questions; omit for non-code questions. "
-                        "select_program: choose a candidate program, with programs only in "
-                        "options. predict_output: show input code and ask for its output, "
-                        "without revealing that output. debug_code: show faulty input code "
-                        "and ask about the error or fix, without providing corrected code. "
-                        "Declare the actual task; do not change it to bypass validation. "
-                        "For grouped questions set this separately on each code question."
+                        "Required for code choices; omit otherwise. select_program: "
+                        "programs only in options. predict_output: input code shown, "
+                        "output hidden. debug_code: faulty code shown, fix hidden. "
+                        "Declare the real task; never change it to bypass validation. "
+                        "In groups, set it on each code question."
                     ),
                 ),
                 ToolParameter(
@@ -1483,20 +1470,16 @@ class MasteryQuizTool(BaseTool):
                     name="options",
                     type="array",
                     description=(
-                        "The choices in label order, as "
-                        "{'label': 'A', 'body': 'the full answer text'} objects; "
-                        "passing options infers question_type='choice' when the "
-                        "type is omitted. Labels run A, B, C…, one option each. "
-                        "Every option needs its own 'body': the card renders the "
-                        "label itself, so a label with no answer text leaves the "
-                        "learner nothing to read, and two options with the same "
-                        "body are unanswerable. Code statements and programs in EACH "
-                        "body must use a closed fenced Markdown block with a language "
-                        "tag and real line breaks. Put programs on multiple indented "
-                        "lines, at most 120 columns per code line. Single backticks "
-                        "are only for short expressions or identifiers. The question's "
-                        "code fence does not format the options. Keep intentionally "
-                        "incorrect syntax unchanged. Never pass options for 'short'/'open'."
+                        "Choices in label order as {'label': 'A', 'body': 'full answer "
+                        "text'} objects; passing options infers question_type='choice' "
+                        "when omitted. Labels run A, B, C…, one option each, and every "
+                        "option needs its own body (the card renders the label itself; "
+                        "missing or duplicate bodies are unanswerable). Code in EACH body: "
+                        "closed fenced Markdown, language tag, real line breaks, indented "
+                        "lines of at most 120 columns. Single backticks only for short "
+                        "expressions or identifiers. The question's fence does not format "
+                        "options. Keep wrong code's syntax wrong. Never pass options for "
+                        "'short'/'open'."
                     ),
                     required=False,
                     items={
@@ -1509,11 +1492,10 @@ class MasteryQuizTool(BaseTool):
                             "body": {
                                 "type": "string",
                                 "description": (
-                                    "The answer text this choice offers. Code statements and "
-                                    "programs require fenced Markdown, a language tag, real "
-                                    "line breaks and indentation. Code lines must not exceed "
-                                    "120 columns. Do this for wrong choices too, preserving "
-                                    "their incorrect syntax. Example body:\n```rust\n"
+                                    "Answer text for this choice. Code is required in fenced "
+                                    "Markdown with a language tag, real line breaks and "
+                                    "indentation (lines at most 120 columns), wrong choices "
+                                    "too, syntax unchanged. Example:\n```rust\n"
                                     'fn main() {\n    println!("hi");\n}\n```'
                                 ),
                             },
@@ -1525,11 +1507,9 @@ class MasteryQuizTool(BaseTool):
                     name="explanation",
                     type="string",
                     description=(
-                        "Why the expected answer is right, in one or two sentences. "
-                        "Held server-side like expected_answer — never shown on the "
-                        "card the learner is answering — and saved with the attempt "
-                        "so a wrong answer is reviewable later in their question "
-                        "bank instead of being just a score."
+                        "Why the expected answer is right (one or two sentences). "
+                        "Server-side only like expected_answer, never shown on the "
+                        "card; saved with the attempt for later review."
                     ),
                     required=False,
                     # Withheld from the trace for the same reason as
@@ -1540,8 +1520,8 @@ class MasteryQuizTool(BaseTool):
                     name="difficulty",
                     type="string",
                     description=(
-                        "How hard this question is for this learner right now. "
-                        "Shown as a badge when they review the attempt later."
+                        "How hard this question is for this learner now; shown as "
+                        "a badge when they review the attempt later."
                     ),
                     required=False,
                     enum=list(_DIFFICULTIES),
@@ -1553,11 +1533,12 @@ class MasteryQuizTool(BaseTool):
             if parameter.name in {"knowledge_point_id", "question", "expected_answer"}:
                 parameter.required = False
         definition.description += (
-            " For several separately graded questions use questions (two to four single-question "
-            "objects) in ONE call, not prose or repeated calls. One parent ends the turn. "
-            "A pending item is retained unless the learner explicitly requests replacement. "
-            "To show the CURRENT pending card again, use pending_action='resume' and "
-            "its exact parent resume_question_id only; do not regenerate questions or keys."
+            " For 2-4 separately graded questions use questions (single-question "
+            "objects) in ONE call, not prose or repeated calls; one parent ends "
+            "the turn. Pending items are retained unless the learner explicitly "
+            "requests replacement. To re-show the current card use "
+            "pending_action='resume' with its exact resume_question_id; never "
+            "regenerate questions or keys."
         )
         definition.parameters.extend(
             [

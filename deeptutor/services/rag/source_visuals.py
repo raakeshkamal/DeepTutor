@@ -206,6 +206,74 @@ class VisualEvidence:
         return {"role": "user", "content": parts} if parts else None
 
 
+def _page_text_evidence(
+    kb_dir: Path,
+    kb_name: str,
+    source_path: str,
+    page: int,
+    source_hash: str,
+) -> VisualEvidence:
+    """Text of one PDF page without rendering it (LEAR-115 figure gate)."""
+    source = source_file(kb_dir, source_path)
+    if (
+        source.suffix.casefold() != ".pdf"
+        or source.stat().st_size > 512 * 1024 * 1024
+    ):
+        return VisualEvidence(
+            "Page text inspection supports PDF sources within the size limit. "
+            "Open the original document for other formats.",
+            error="page_unavailable",
+        )
+    digest = _sha256_file(source)
+    if source_hash and digest != source_hash:
+        return VisualEvidence(
+            "The source changed since this reference was created. "
+            "Select its current page explicitly.",
+            error="page_unavailable",
+        )
+    import pymupdf
+
+    try:
+        with pymupdf.open(source) as document:
+            if document.needs_pass:
+                return VisualEvidence(
+                    "PDF is encrypted; provide an unlocked source.",
+                    error="page_unavailable",
+                )
+            if not 1 <= page <= len(document):
+                return VisualEvidence(
+                    f"Page must be between 1 and {len(document)}.",
+                    error="page_unavailable",
+                )
+            text = document[page - 1].get_text("text")[:6000]
+    except (OSError, ValueError, RuntimeError):
+        return VisualEvidence(
+            "PDF page could not be decoded. Open the original document.",
+            error="page_unavailable",
+        )
+    record = {
+        "source_path": source_path,
+        "page_number": page,
+        "source_document_id": digest,
+        "source_locator": f"page:{page}",
+    }
+    return VisualEvidence(
+        f"Source: {source_path}, page {page}. No retained figure records "
+        f"exist for this page, so no page image was sent.\n{text}",
+        sources=[
+            {
+                "type": "rag",
+                "kb_name": kb_name,
+                "file_name": source_path,
+                "page": page,
+                "url": source_url(kb_name, record),
+                "source_locator": f"page:{page}",
+                "source_document_id": digest,
+            }
+        ],
+    )
+
+
 def retrieve_visual(
     kb_dir: Path,
     kb_name: str,
@@ -260,6 +328,18 @@ def retrieve_visual(
                     "Select the exact source_path with kb_files before inspecting a page.",
                     error="ambiguous_source",
                 )
+        # Page pixels spend model image budget on every request. Send them
+        # only when the manifest retained a figure or image asset for this
+        # page; a text-only page returns its text instead (LEAR-115).
+        figure_records = [
+            r
+            for r in records.values()
+            if r.get("source_path") == source_path
+            and r.get("page_number") == page
+            and (r.get("figure_labels") or r.get("kind") in {"figure", "image"})
+        ]
+        if not figure_records:
+            return _page_text_evidence(kb_dir, kb_name, source_path, page, source_hash)
         try:
             record, data = page_image(
                 kb_dir, source_path, page, expected_hash=source_hash, region=region

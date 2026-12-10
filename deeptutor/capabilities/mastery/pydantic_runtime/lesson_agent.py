@@ -21,6 +21,9 @@ logger = logging.getLogger(__name__)
 
 _MAX_SEARCHES = 6
 _MAX_CANDIDATES = 8
+# Hard cap on the rag body returned to the lesson model (LEAR-115).
+# Storage clips at the same width; candidates list separately.
+_MAX_RAG_BODY_CHARS = 8000
 
 _INSTRUCTIONS = """Prepare source evidence for one mastery objective.
 
@@ -167,6 +170,11 @@ async def run_lesson_agent(
         if not result.success:
             return f"Knowledge base '{kb_name}' search failed."
         body = str(result.content or "No matching content.")
+        if len(body) > _MAX_RAG_BODY_CHARS:
+            body = (
+                body[:_MAX_RAG_BODY_CHARS]
+                + f"\n[rag body truncated at {_MAX_RAG_BODY_CHARS} characters]"
+            )
         passages.append(
             {
                 "kind": "knowledge_base",
