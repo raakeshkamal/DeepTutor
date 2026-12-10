@@ -29,6 +29,52 @@ from deeptutor.learning.topic_generation import (
 )
 
 
+def _install_topic_agent(monkeypatch, payload: dict):
+    """Fake the typed topic agent (LEAR-104): streams one structured result."""
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from pydantic_ai.usage import RunUsage
+
+    from deeptutor.learning.topic_generation import TopicDraftOutput
+
+    class _Event:
+        def __init__(self, output):
+            self.result = SimpleNamespace(
+                output=output, usage=lambda: RunUsage(input_tokens=1, output_tokens=1)
+            )
+
+    class _Agent:
+        model = SimpleNamespace(model_name="dt-fast")
+
+        def __init__(self):
+            self.prompts = []
+
+        @asynccontextmanager
+        async def run_stream_events(self, prompt, **_kwargs):
+            self.prompts.append(prompt)
+
+            async def stream():
+                yield _Event(TopicDraftOutput.model_validate(payload))
+
+            yield stream()
+
+    agent = _Agent()
+
+    class _Factory:
+        def build(self, _role, **_kwargs):
+            return agent
+
+        def budget(self, _role):
+            return SimpleNamespace(timeout=30.0, usage_limits=None)
+
+    monkeypatch.setattr("pydantic_ai.AgentRunResultEvent", _Event)
+    monkeypatch.setattr(
+        "deeptutor.capabilities.mastery.pydantic_runtime.factory.AgentFactory", _Factory
+    )
+    return agent
+
+
 def _kb_source(documents: list[str] | None = None) -> TopicSource:
     return TopicSource(
         id="kb-source",
@@ -141,12 +187,9 @@ async def test_the_libraries_file_list_reaches_the_prompt(
             return_value={"provider": "p", "sources": [{"title": "t", "content": "c" * 600}]}
         ),
     )
-    complete = AsyncMock(
-        return_value=_draft_response(
+    agent = _install_topic_agent(monkeypatch, json.loads(_draft_response(
             [_region("Weeks 1-3", ["week00.pdf", "week01.pdf", "week02.pdf"])]
-        )
-    )
-    monkeypatch.setattr("deeptutor.learning.topic_generation.complete", complete)
+        )))
 
     result = await generate_topic_draft(
         name="Course",
@@ -155,7 +198,7 @@ async def test_the_libraries_file_list_reaches_the_prompt(
         language="en",
     )
 
-    prompt = complete.await_args.kwargs["prompt"]
+    prompt = agent.prompts[0]
     # Retrieval cannot answer "what is in this library?", so the names travel
     # separately — this is what stops a route from covering two files of ten.
     assert "week07.pdf" in prompt
@@ -179,10 +222,7 @@ async def test_a_library_with_no_enumerable_documents_still_generates(
             return_value={"provider": "p", "sources": [{"title": "t", "content": "c" * 600}]}
         ),
     )
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        AsyncMock(return_value=_draft_response([_region("Only region")])),
-    )
+    _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Only region")])))
 
     result = await generate_topic_draft(
         name="Course", goal="Pass it", sources=[_kb_source()], language="en"
@@ -208,10 +248,7 @@ async def test_a_single_selected_file_is_read_rather_than_retrieved(
     )
     rag_search = AsyncMock()
     monkeypatch.setattr("deeptutor.tools.rag_tool.rag_search", rag_search)
-    complete = AsyncMock(
-        return_value=_draft_response([_region("Hypothesis testing", ["lecture03.md"])])
-    )
-    monkeypatch.setattr("deeptutor.learning.topic_generation.complete", complete)
+    agent = _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Hypothesis testing", ["lecture03.md"])])))
 
     result = await generate_topic_draft(
         name="Lesson 3",
@@ -231,7 +268,7 @@ async def test_a_single_selected_file_is_read_rather_than_retrieved(
     # Similarity search across the whole library cannot express "this one
     # lesson", so a picked file is read directly.
     rag_search.assert_not_awaited()
-    assert "Type I and Type II error" in complete.await_args.kwargs["prompt"]
+    assert "Type I and Type II error" in agent.prompts[0]
     assert result["sources"][0]["available"] is True
     assert result["sources"][0]["metadata"]["documents"] == ["lecture03.md"]
     assert result["coverage"]["missing"] == []
@@ -245,10 +282,7 @@ async def test_a_file_outside_its_knowledge_base_is_marked_unavailable(
         "deeptutor.multi_user.knowledge_access.resolve_kb_document_path",
         lambda kb, rel: None,
     )
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        AsyncMock(return_value=_draft_response([_region("Goal only")])),
-    )
+    _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Goal only")])))
 
     result = await generate_topic_draft(
         name="Topic",
@@ -295,11 +329,7 @@ async def test_uncovered_documents_are_reported_back(
             return_value={"provider": "p", "sources": [{"title": "t", "content": "c" * 600}]}
         ),
     )
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        # "b.pdf" for a document listed as "slides/b.pdf" is a match, not a miss.
-        AsyncMock(return_value=_draft_response([_region("Start", ["a.pdf", "b.pdf"])])),
-    )
+    _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Start", ["a.pdf", "b.pdf"])])))
 
     result = await generate_topic_draft(
         name="Course", goal="Pass it", sources=[_kb_source()], language="en"
@@ -331,10 +361,7 @@ async def test_a_model_that_names_nothing_reports_no_coverage_at_all(
             return_value={"provider": "p", "sources": [{"title": "t", "content": "c" * 600}]}
         ),
     )
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        AsyncMock(return_value=_draft_response([_region("Start")])),
-    )
+    _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Start")])))
 
     result = await generate_topic_draft(
         name="Course", goal="Pass it", sources=[_kb_source()], language="en"
@@ -350,12 +377,8 @@ async def test_a_model_that_names_nothing_reports_no_coverage_at_all(
 async def test_a_regeneration_tells_the_model_what_was_missed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        AsyncMock(return_value=_draft_response([_region("Region", ["c.pdf"])])),
-    )
-    complete = AsyncMock(return_value=_draft_response([_region("Region", ["c.pdf"])]))
-    monkeypatch.setattr("deeptutor.learning.topic_generation.complete", complete)
+    _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Region", ["c.pdf"])])))
+    agent = _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Region", ["c.pdf"])])))
 
     await generate_topic_draft(
         name="Course",
@@ -365,6 +388,6 @@ async def test_a_regeneration_tells_the_model_what_was_missed(
         must_cover=["c.pdf"],
     )
 
-    prompt = complete.await_args.kwargs["prompt"]
+    prompt = agent.prompts[0]
     assert "left these documents out" in prompt
     assert "- c.pdf" in prompt

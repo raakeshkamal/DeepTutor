@@ -213,6 +213,16 @@ roles:
     thinking: false
     timeout_seconds: 300.0
     first_event_timeout_seconds: 60.0
+  title:
+    alias: dt-fast
+    thinking: false
+    timeout_seconds: 20.0
+    first_event_timeout_seconds: 20.0
+  topic:
+    alias: dt-fast
+    thinking: false
+    timeout_seconds: 120.0
+    first_event_timeout_seconds: 90.0
 
 request:
   max_retries: 0

@@ -390,26 +390,6 @@ export async function importFromBook(
   return res.json();
 }
 
-export async function generateModulesFromNotebook(
-  bookId: string,
-  notebookId: string,
-  records: { id: string; type: string; title: string; output: string }[],
-): Promise<{ modules: ModuleInit[] }> {
-  const res = await apiFetch(
-    apiUrl(
-      `/api/mastery-paths/progress/${encodeURIComponent(bookId)}/generate-from-notebook`,
-    ),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notebook_id: notebookId, records }),
-    },
-  );
-  if (!res.ok)
-    throw new Error(`Failed to generate modules from notebook: ${res.status}`);
-  return res.json();
-}
-
 // ── Mastery Path V2 product surface ──────────────────────────────────────
 
 // Mirrors deeptutor/learning/models.py TopicSourceKind.

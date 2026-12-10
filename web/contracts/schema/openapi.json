@@ -1141,27 +1141,6 @@
         "title": "FetchModelsPayload",
         "type": "object"
       },
-      "GenerateFromNotebookRequest": {
-        "properties": {
-          "notebook_id": {
-            "title": "Notebook Id",
-            "type": "string"
-          },
-          "records": {
-            "items": {
-              "$ref": "#/components/schemas/NotebookRecordInput"
-            },
-            "title": "Records",
-            "type": "array"
-          }
-        },
-        "required": [
-          "notebook_id",
-          "records"
-        ],
-        "title": "GenerateFromNotebookRequest",
-        "type": "object"
-      },
       "GenerateFromReadingRequest": {
         "properties": {
           "material_ids": {
@@ -2506,34 +2485,6 @@
           "block_id"
         ],
         "title": "NoteGeneration",
-        "type": "object"
-      },
-      "NotebookRecordInput": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "output": {
-            "default": "",
-            "title": "Output",
-            "type": "string"
-          },
-          "title": {
-            "default": "",
-            "title": "Title",
-            "type": "string"
-          },
-          "type": {
-            "default": "note",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "NotebookRecordInput",
         "type": "object"
       },
       "NotebookReference": {
@@ -12080,88 +12031,6 @@
           }
         },
         "summary": "Get Progress Events",
-        "tags": [
-          "mastery-path"
-        ]
-      }
-    },
-    "/api/mastery-paths/progress/{book_id}/generate-from-notebook": {
-      "post": {
-        "operationId": "generate_from_notebook_api_mastery_paths_progress__book_id__generate_from_notebook_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "dt_token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Dt Token"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateFromNotebookRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Generate From Notebook",
         "tags": [
           "mastery-path"
         ]

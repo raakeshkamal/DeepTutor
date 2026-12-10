@@ -1726,23 +1726,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/mastery-paths/progress/{book_id}/generate-from-notebook": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /** Generate From Notebook */
-    readonly post: operations["generate_from_notebook_api_mastery_paths_progress__book_id__generate_from_notebook_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/mastery-paths/progress/{book_id}/generate-from-reading": {
     readonly parameters: {
       readonly query?: never;
@@ -4901,13 +4884,6 @@ export interface components {
        */
       readonly service: "llm" | "task";
     };
-    /** GenerateFromNotebookRequest */
-    readonly GenerateFromNotebookRequest: {
-      /** Notebook Id */
-      readonly notebook_id: string;
-      /** Records */
-      readonly records: readonly components["schemas"]["NotebookRecordInput"][];
-    };
     /** GenerateFromReadingRequest */
     readonly GenerateFromReadingRequest: {
       /** Material Ids */
@@ -5510,26 +5486,6 @@ export interface components {
        * @default
        */
       readonly public_api_base: string;
-    };
-    /** NotebookRecordInput */
-    readonly NotebookRecordInput: {
-      /** Id */
-      readonly id: string;
-      /**
-       * Output
-       * @default
-       */
-      readonly output: string;
-      /**
-       * Title
-       * @default
-       */
-      readonly title: string;
-      /**
-       * Type
-       * @default note
-       */
-      readonly type: string;
     };
     /** NotebookReference */
     readonly NotebookReference: {
@@ -6941,8 +6897,6 @@ export type SchemaEnabledToolsUpdate =
 export type SchemaErrorEnvelope = components["schemas"]["ErrorEnvelope"];
 export type SchemaFetchModelsPayload =
   components["schemas"]["FetchModelsPayload"];
-export type SchemaGenerateFromNotebookRequest =
-  components["schemas"]["GenerateFromNotebookRequest"];
 export type SchemaGenerateFromReadingRequest =
   components["schemas"]["GenerateFromReadingRequest"];
 export type SchemaGenerateTopicDraftRequest =
@@ -6997,8 +6951,6 @@ export type SchemaModuleInput = components["schemas"]["ModuleInput"];
 export type SchemaMoveFilePayload = components["schemas"]["MoveFilePayload"];
 export type SchemaNetworkSettingsUpdate =
   components["schemas"]["NetworkSettingsUpdate"];
-export type SchemaNotebookRecordInput =
-  components["schemas"]["NotebookRecordInput"];
 export type SchemaNotebookReference =
   components["schemas"]["NotebookReference"];
 export type SchemaNoteGeneration = components["schemas"]["NoteGeneration"];
@@ -10419,45 +10371,6 @@ export interface operations {
       };
     };
     readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly generate_from_notebook_api_mastery_paths_progress__book_id__generate_from_notebook_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly book_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["GenerateFromNotebookRequest"];
-      };
-    };
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {

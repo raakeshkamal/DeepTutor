@@ -1507,98 +1507,9 @@ async def redo_progress(book_id: str):
     return {"status": "ok", "path_revision": progress.version}
 
 
-class NotebookRecordInput(BaseModel):
-    id: str
-    type: str = "note"
-    title: str = ""
-    output: str = ""
-
-
-class GenerateFromNotebookRequest(BaseModel):
-    notebook_id: str
-    records: list[NotebookRecordInput]
-
-
 class GenerateFromReadingRequest(BaseModel):
     workspace_id: str
     material_ids: list[str] = Field(default_factory=list, max_length=20)
-
-
-@router.post("/progress/{book_id}/generate-from-notebook")
-async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest):
-    _validate_book_id(book_id)
-    if not body.records:
-        raise HTTPException(status_code=400, detail="No records provided")
-
-    records_data = [
-        {
-            "type": html.escape(r.type[:50], quote=False),
-            "title": html.escape(r.title[:200], quote=False),
-            "output": html.escape(r.output[:500], quote=False),
-        }
-        for r in body.records[:20]
-    ]
-    records_json = json.dumps(records_data, ensure_ascii=False)
-    from deeptutor.services.llm import complete
-
-    language = get_response_language()
-    system_prompt, prompt = learning_prompts.notebook_generation_prompts(language, records_json)
-    response = await complete(prompt=prompt, system_prompt=system_prompt)
-    # LLMs commonly fence/slightly-malform JSON; use the shared fence-stripping
-    # repair parser instead of bare json.loads so the common case isn't a 502.
-    data = parse_json_response(response, fallback=None)
-    if not isinstance(data, dict):
-        raise HTTPException(status_code=502, detail="LLM returned invalid JSON")
-
-    modules_raw = data.get("modules", [])
-    if not isinstance(modules_raw, list):
-        raise HTTPException(
-            status_code=502, detail="LLM returned invalid structure: modules is not a list"
-        )
-    _ALLOWED_KP_TYPES = {"memory", "concept", "procedure", "design"}
-    modules = []
-    for i, m in enumerate(modules_raw):
-        if not isinstance(m, dict) or "name" not in m:
-            continue
-        fallback_name = learning_prompts.default_module_name(language, i + 1)
-        module_name = str(m.get("name") or fallback_name).strip()[:200] or fallback_name
-        kps = []
-        for j, kp in enumerate(m.get("knowledge_points", [])):
-            if not isinstance(kp, dict) or "name" not in kp:
-                continue
-            kp_name = str(kp["name"]).strip()[:200]
-            if len(kp_name) < 2:
-                continue
-            kp_type = str(kp.get("type", "concept")).strip()
-            if kp_type not in _ALLOWED_KP_TYPES:
-                kp_type = "concept"
-            kps.append(
-                KnowledgePoint(
-                    id=f"{book_id}_nb{i}_kp{j}",
-                    name=kp_name,
-                    type=KnowledgeType(kp_type),
-                    module_id=f"{book_id}_nb{i}",
-                )
-            )
-        modules.append(
-            LearningModule(
-                id=f"{book_id}_nb{i}",
-                name=module_name,
-                order=i,
-                pass_threshold=0.7,
-                knowledge_points=kps,
-            )
-        )
-    _validate_runnable_modules(modules, status_code=502)
-    async with _exclusive_path_mutation(book_id):
-        service = get_learning_service()
-        progress = await asyncio.to_thread(service.replace_modules_for_path, book_id, modules)
-    return {
-        "status": "ok",
-        "module_count": len(modules),
-        "modules": [m.model_dump() for m in modules],
-        "path_revision": progress.version,
-    }
 
 
 @router.post("/progress/{book_id}/generate-from-reading")

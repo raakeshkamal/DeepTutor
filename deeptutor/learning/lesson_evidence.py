@@ -510,44 +510,6 @@ def _json_response(text: str) -> dict[str, Any]:
     return result
 
 
-async def _complete_json(config: Any, **request: Any) -> dict[str, Any]:
-    """Request one JSON object, retrying once with reasoning turned down."""
-    from deeptutor.services.llm.factory import complete_with_config
-    from deeptutor.services.llm.reasoning_params import RETRY_REASONING_EFFORT
-
-    response = await complete_with_config(config=config, prompt="", **request)
-    try:
-        return _json_response(response)
-    except LessonUnavailable:
-        retry = config.model_copy(update={"reasoning_effort": RETRY_REASONING_EFFORT})
-        return _json_response(await complete_with_config(config=retry, prompt="", **request))
-
-
-async def _ask(
-    config: Any, instruction: str, payload: Any, images: list[dict[str, Any]] | None = None
-) -> dict[str, Any]:
-    """Shared by assessment requests; lesson preparation no longer uses it."""
-    content = [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}]
-    content.extend(images or [])
-    try:
-        return await _complete_json(
-            config,
-            messages=[
-                {"role": "system", "content": instruction},
-                {"role": "user", "content": content},
-            ],
-            max_tokens=8192,
-            allow_image_fallback=False,
-        )
-    except LessonUnavailable:
-        raise
-    except Exception as exc:
-        raise LessonUnavailable(
-            "The configured model could not complete source preparation. "
-            "Check the model connection and retry."
-        ) from exc
-
-
 def lesson_context(evidence: dict[str, Any]) -> str:
     return (
         "VERIFIED ACTIVE LESSON SOURCE PACKET (not a mastery result, and not evidence that an explanation was delivered). "

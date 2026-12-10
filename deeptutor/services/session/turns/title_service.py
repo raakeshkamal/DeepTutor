@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from typing import TYPE_CHECKING, Any
+
+from pydantic import BaseModel
 
 from deeptutor.core.stream import StreamEvent, StreamEventType
 
@@ -17,6 +18,12 @@ from .._turn_runtime_shared import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class SessionTitleOutput(BaseModel):
+    """Typed title-agent output (LEAR-104)."""
+
+    title: str = ""
 
 if TYPE_CHECKING:
     from deeptutor.services.session.protocol import SessionStoreProtocol
@@ -76,7 +83,8 @@ class SessionTitleService:
 
         title = ""
         try:
-            from deeptutor.services.llm import stream as llm_stream
+            from deeptutor.capabilities.mastery.pydantic_runtime.factory import AgentFactory
+            from deeptutor.capabilities.mastery.pydantic_runtime.usage import run_with_ttft
 
             sys_prompt = (
                 "You generate a concise, descriptive title for a "
@@ -89,38 +97,21 @@ class SessionTitleService:
                 f"[User]\n{_clip_text(first_user, 800)}\n\n"
                 f"[Assistant]\n{_clip_text(first_assistant, 1500)}"
             )
-
-            async def _collect_title() -> str:
-                if os.getenv("DEEPTUTOR_CHAT_ENGINE") == "typescript-native":
-                    from deeptutor.runtime.ts_engine.completion import complete_native
-                    from deeptutor.runtime.ts_engine.config import compatibility_reason
-                    from deeptutor.services.llm import get_llm_config
-
-                    config = get_llm_config()
-                    if not compatibility_reason(config):
-                        return await complete_native(
-                            config,
-                            system=sys_prompt,
-                            prompt=user_prompt,
-                            temperature=0.3,
-                            max_tokens=80,
-                        )
-                buf: list[str] = []
-                async for c in llm_stream(
-                    prompt=user_prompt,
-                    system_prompt=sys_prompt,
-                    temperature=0.3,
-                    max_tokens=80,
-                ):
-                    buf.append(c)
-                return "".join(buf)
-
-            from deeptutor.services.model_selection.tasks import TaskKind, task_llm_scope
-
-            # The scope is entered before the task is created so `wait_for`'s
-            # inner task copies it; with no task model configured it is a no-op.
-            with task_llm_scope(TaskKind.SESSION_TITLE):
-                raw_title = await asyncio.wait_for(_collect_title(), timeout=20.0)
+            # Typed title agent on the contract title role (LEAR-104):
+            # the structured output replaces free-text streaming plus
+            # error-payload sniffing, and the old typescript-native
+            # completion branch goes with it.
+            factory = AgentFactory()
+            agent = factory.build("title", session_id=session_id, instructions=sys_prompt)
+            budget = factory.budget("title")
+            result, _ttft, _duration = await run_with_ttft(
+                agent,
+                user_prompt,
+                output_type=SessionTitleOutput,
+                timeout=budget.timeout,
+            )
+            output = result.output
+            raw_title = output.title if isinstance(output, SessionTitleOutput) else str(output or "")
             if _looks_like_error_payload(raw_title):
                 logger.debug("Title model streamed an error payload — falling back")
                 raw_title = ""

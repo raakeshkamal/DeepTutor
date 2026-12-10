@@ -339,22 +339,6 @@ class RAGService:
             return True
         return False
 
-    async def smart_retrieve(
-        self,
-        context: str,
-        kb_name: str,
-        query_hints: Optional[List[str]] = None,
-        max_queries: int = 3,
-    ) -> Dict[str, Any]:
-        from .smart_retriever import SmartRetriever
-
-        return await SmartRetriever(self.search).retrieve(
-            context=context,
-            kb_name=kb_name,
-            query_hints=query_hints,
-            max_queries=max_queries,
-        )
-
     @staticmethod
     def list_providers() -> List[Dict[str, str]]:
         return list_pipelines()

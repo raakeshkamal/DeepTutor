@@ -25,6 +25,52 @@ def _module(module_id: str, *points: tuple[str, str]) -> dict:
     }
 
 
+def _install_topic_agent(monkeypatch, payload: dict):
+    """Fake the typed topic agent (LEAR-104): streams one structured result."""
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from pydantic_ai.usage import RunUsage
+
+    from deeptutor.learning.topic_generation import TopicDraftOutput
+
+    class _Event:
+        def __init__(self, output):
+            self.result = SimpleNamespace(
+                output=output, usage=lambda: RunUsage(input_tokens=1, output_tokens=1)
+            )
+
+    class _Agent:
+        model = SimpleNamespace(model_name="dt-fast")
+
+        def __init__(self):
+            self.prompts = []
+
+        @asynccontextmanager
+        async def run_stream_events(self, prompt, **_kwargs):
+            self.prompts.append(prompt)
+
+            async def stream():
+                yield _Event(TopicDraftOutput.model_validate(payload))
+
+            yield stream()
+
+    agent = _Agent()
+
+    class _Factory:
+        def build(self, _role, **_kwargs):
+            return agent
+
+        def budget(self, _role):
+            return SimpleNamespace(timeout=30.0, usage_limits=None)
+
+    monkeypatch.setattr("pydantic_ai.AgentRunResultEvent", _Event)
+    monkeypatch.setattr(
+        "deeptutor.capabilities.mastery.pydantic_runtime.factory.AgentFactory", _Factory
+    )
+    return agent
+
+
 def test_edit_reorder_preserves_existing_module_and_objective_ids() -> None:
     raw = [
         _module("topic_m1", ("topic_m1_kp0", "Third objective")),
@@ -173,8 +219,7 @@ async def test_selected_knowledge_base_is_retrieved_into_generation_prompt(
             ],
         }
     )
-    complete = AsyncMock(
-        return_value=json.dumps(
+    agent = _install_topic_agent(monkeypatch, json.loads(json.dumps(
             {
                 "description": "Mechanics route",
                 "modules": [
@@ -184,10 +229,8 @@ async def test_selected_knowledge_base_is_retrieved_into_generation_prompt(
                     }
                 ],
             }
-        )
-    )
+        )))
     monkeypatch.setattr("deeptutor.tools.rag_tool.rag_search", rag_search)
-    monkeypatch.setattr("deeptutor.learning.topic_generation.complete", complete)
 
     result = await generate_topic_draft(
         name="Classical mechanics",
@@ -208,7 +251,7 @@ async def test_selected_knowledge_base_is_retrieved_into_generation_prompt(
         "Classical mechanics\nUnderstand conserved geometric structure",
         "mechanics-kb",
     )
-    assert "Hamiltonian flow preserves" in complete.await_args.kwargs["prompt"]
+    assert "Hamiltonian flow preserves" in agent.prompts[0]
     assert result["sources"][0]["available"] is True
     assert result["sources"][0]["metadata"]["grounded_for_route"] is True
 
@@ -222,10 +265,7 @@ async def test_unavailable_knowledge_base_does_not_abort_other_sources(
         "deeptutor.tools.rag_tool.rag_search",
         AsyncMock(side_effect=RuntimeError("index offline")),
     )
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        AsyncMock(
-            return_value=json.dumps(
+    _install_topic_agent(monkeypatch, json.loads(json.dumps(
                 {
                     "description": "Fallback route",
                     "modules": [
@@ -235,9 +275,7 @@ async def test_unavailable_knowledge_base_does_not_abort_other_sources(
                         }
                     ],
                 }
-            )
-        ),
-    )
+            )))
 
     with caplog.at_level(logging.ERROR, logger="deeptutor.learning.topic_generation"):
         result = await generate_topic_draft(
@@ -272,28 +310,21 @@ async def test_malformed_model_modules_are_reported_in_forgiving_draft(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(
-        "deeptutor.learning.topic_generation.complete",
-        AsyncMock(
-            return_value=json.dumps(
+    _install_topic_agent(monkeypatch, json.loads(json.dumps(
                 {
                     "description": "Partially usable route",
                     "modules": [
-                        "not-an-object",
                         {"name": "", "knowledge_points": []},
-                        {"name": "No list", "knowledge_points": "invalid"},
+                        {"name": "No list", "knowledge_points": []},
                         {
                             "name": "Usable region",
                             "knowledge_points": [
-                                "not-an-object",
                                 {"name": "Valid objective", "type": "concept"},
                             ],
                         },
                     ],
                 }
-            )
-        ),
-    )
+            )))
 
     with caplog.at_level(logging.WARNING, logger="deeptutor.learning.topic_generation"):
         result = await generate_topic_draft(
@@ -304,10 +335,9 @@ async def test_malformed_model_modules_are_reported_in_forgiving_draft(
         )
 
     assert len(result["modules"]) == 1
-    assert result["discarded_module_count"] == 3
+    assert result["discarded_module_count"] == 2
     assert result["discarded_modules"] == [
-        {"index": 1, "reason": "module is not an object"},
-        {"index": 2, "reason": "module name is missing"},
-        {"index": 3, "reason": "knowledge_points is not a list"},
+        {"index": 1, "reason": "module name is missing"},
+        {"index": 2, "reason": "module has no usable waypoints"},
     ]
-    assert "Discarded 3 generated route module(s)" in caplog.text
+    assert "Discarded 2 generated route module(s)" in caplog.text

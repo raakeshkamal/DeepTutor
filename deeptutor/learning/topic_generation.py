@@ -8,6 +8,8 @@ import logging
 from typing import Any
 import uuid
 
+from pydantic import BaseModel, Field
+
 from deeptutor.learning import prompts as learning_prompts
 from deeptutor.learning.models import (
     KnowledgePoint,
@@ -16,10 +18,32 @@ from deeptutor.learning.models import (
     TopicSource,
     TopicSourceKind,
 )
-from deeptutor.services.llm import complete
-from deeptutor.utils.json_parser import parse_json_response
 
 logger = logging.getLogger(__name__)
+
+
+class TopicDraftWaypoint(BaseModel):
+    """One generated objective inside a drafted module (LEAR-104)."""
+
+    name: str = ""
+    type: str = "concept"
+    id: str = ""
+
+
+class TopicDraftModule(BaseModel):
+    """One generated region: a name, its purpose, and its waypoints."""
+
+    name: str = ""
+    objective: str = ""
+    materials: list[str] = Field(default_factory=list)
+    knowledge_points: list[TopicDraftWaypoint] = Field(default_factory=list)
+
+
+class TopicDraftOutput(BaseModel):
+    """Typed topic-generation agent output replacing free-form JSON."""
+
+    description: str = ""
+    modules: list[TopicDraftModule] = Field(default_factory=list)
 
 _ALLOWED_TYPES = {item.value for item in KnowledgeType}
 _MAX_SOURCES = 16
@@ -554,10 +578,35 @@ async def generate_topic_draft(
         module_limit=module_limit,
         must_cover=[str(item).strip() for item in (must_cover or []) if str(item or "").strip()],
     )
-    response = await complete(prompt=prompt, system_prompt=system_prompt)
-    data = parse_json_response(response, fallback=None)
-    if not isinstance(data, dict):
-        raise TopicGenerationError("The model returned invalid route JSON")
+    from deeptutor.capabilities.mastery.pydantic_runtime.factory import AgentFactory
+    from deeptutor.capabilities.mastery.pydantic_runtime.usage import (
+        record_agent_usage,
+        run_with_ttft,
+    )
+
+    factory = AgentFactory()
+    agent = factory.build(
+        "topic", session_id=name or "topic-draft", instructions=system_prompt
+    )
+    try:
+        result, _ttft, _duration = await run_with_ttft(
+            agent,
+            prompt,
+            output_type=TopicDraftOutput,
+            timeout=factory.budget("topic").timeout,
+        )
+    except Exception as exc:
+        raise TopicGenerationError("The model returned an invalid route response") from exc
+    record_agent_usage(
+        "topic",
+        result.usage(),
+        session_id=name or "topic-draft",
+        model=str(getattr(getattr(agent, "model", None), "model_name", "") or ""),
+    )
+    output = result.output
+    if not isinstance(output, TopicDraftOutput):
+        raise TopicGenerationError("The model returned an invalid route response")
+    data = output.model_dump()
     raw_modules = data.get("modules")
     if not isinstance(raw_modules, list):
         raise TopicGenerationError("The generated route has no module list")

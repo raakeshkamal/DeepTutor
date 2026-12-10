@@ -15,7 +15,6 @@ from deeptutor.services.parsing.engines.mineru.config import (
 )
 from deeptutor.services.parsing.engines.mineru.local import parse_pdf_with_mineru
 
-from .question_extractor import extract_questions_from_paper
 
 
 async def mimic_exam_questions(*args, **kwargs):
@@ -33,6 +32,5 @@ __all__ = [
     "parse_pdf_to_workdir",
     "parse_pdf_with_mineru",
     "resolve_mineru_config",
-    "extract_questions_from_paper",
     "mimic_exam_questions",
 ]
