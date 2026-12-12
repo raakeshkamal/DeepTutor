@@ -615,7 +615,7 @@ class TestTopicMetadata:
         snapshots = store.list_topic_snapshots()
 
         assert len(snapshots) == 1
-        progress, topic, session_count, active_interaction = snapshots[0]
+        progress, topic, session_count, active_interaction, _latest_session_id = snapshots[0]
         assert progress.book_id == "active-path"
         assert [source.label for source in topic.sources] == ["Course book"]
         assert session_count == 2

@@ -27,6 +27,22 @@ no web tools, no settings screen, no desktop app.
   `deeptutor kb create <name> --doc <file>`. A stale index stops teaching.
 - **Settings:** JSON/YAML files under `data/user/settings/` in `DEEPTUTOR_HOME`.
   Project-root `.env` files are ignored. No settings UI.
+- **Frontend shell:** the `(workspace)` route group no longer mounts `AppShell`.
+  Every route in it is a mastery page, so each page carries its own header and
+  runs the full window. `components/space/learning/mastery-ui.css` is generated
+  from the mockup by `scripts/build_mastery_ui_css.py` and every rule in it is
+  scoped under `.mastery-ui`; `mastery-ui-app.css` holds the few rules the
+  mockup cannot express and says why for each. A mastery session has three
+  views in its header tabs — Study (the conversation, with the current
+  objective's gate card and the session-stats column), Review (the path's
+  spaced-repetition pile, answering in place) and Outline (the whole map) —
+  switched by the URL hash (`#study` / `#review` / `#outline`). That tab bar
+  is the only Study/Review/Outline control on the screen: there is no tutor
+  mode switch in the UI (the tutor changes its own mode with `mastery_mode`),
+  and the rail does not repeat the word Outline in its heading.
+  The study composer is the mockup's simplified one-row box (reply input,
+  context chip, send), applied under a `.mastery-composer` scope in
+  `mastery-ui-app.css` over the shared `StandaloneComposer` machinery.
 - **Routers:** manifest-driven registration via `deeptutor/api/module_routes.py`.
   `deeptutor/api/routers/mastery_compat.py` serves empty read-only payloads for
   shared-shell probes into features that no longer exist.
@@ -62,6 +78,10 @@ see `docs-for-dev/cleanup-contract.md`.
 - `scripts/reachability.py` — reachable vs orphan Python files from the app,
   CLI, facade, manifests and MasteryPathCapability; `--json`, `--bucket`,
   `--check`.
+- `scripts/build_mastery_ui_css.py` — regenerates
+  `web/components/space/learning/mastery-ui.css` from
+  `mockups/frontend-redesign/render/`, scoping `:root`, `body` and
+  `body[data-theme="dark"]` onto `.mastery-ui`. Never edit the output by hand.
 - `scripts/web_reachability.py` — reachable vs orphan TypeScript files from the
   mastery routes, auth, layout and retained web tests.
 - `scripts/check_references.py` — resolves every string-declared reference in

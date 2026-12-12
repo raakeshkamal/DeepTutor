@@ -17,7 +17,6 @@ import {
 } from "@/lib/review-cards-api";
 
 const HOUR_MS = 60 * 60 * 1000;
-const OVERDUE_MS = 7 * 24 * 60 * 60 * 1000;
 const POLL_MS = 60 * 1000;
 
 type UseReviewCards = {
@@ -28,28 +27,15 @@ type UseReviewCards = {
 
 type Popup = { count: number; oldestDueAt: number | null };
 
-function dateLabel(timestamp: number): string {
+export function dateLabel(timestamp: number): string {
   return new Date(timestamp * 1000).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
   });
 }
 
-function timeAgo(timestamp: number | null): string {
-  if (!timestamp) return "Not checked yet";
-  const seconds = Math.max(0, Math.round((Date.now() - timestamp * 1000) / 1000));
-  if (seconds < 60) return `Last checked ${seconds} seconds ago`;
-  const minutes = Math.round(seconds / 60);
-  return `Last checked ${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-}
-
-function workerStale(pile: ReviewCardPile | null): boolean {
-  return !pile?.last_run_at || Date.now() - pile.last_run_at * 1000 > 2 * 60 * 1000;
-}
-
 export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
   const [pile, setPile] = useState<ReviewCardPile | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [pinned, setPinned] = useState<PinnedReviewCard | null>(null);
   const [popup, setPopup] = useState<Popup | null>(null);
   const [answerBusy, setAnswerBusy] = useState(false);
@@ -78,7 +64,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         // A quiet count must never interrupt the lesson.
       }
     },
-    [pathId, sessionId],
+    [pathId, sessionId]
   );
 
   useEffect(() => {
@@ -95,7 +81,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
   }, [busy, pathId, refresh, sessionId]);
 
   useEffect(() => {
-    if (!pile || pile.count <= 5 || busy || drawerOpen || pinned || !sessionId) {
+    if (!pile || pile.count <= 5 || busy || pinned || !sessionId) {
       setPopup(null);
       return;
     }
@@ -109,7 +95,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
     } catch {
       // Blocked storage means no popup. The button stays available.
     }
-  }, [busy, drawerOpen, pathId, pile, pinned, popupKey, sessionId]);
+  }, [busy, pathId, pile, pinned, popupKey, sessionId]);
 
   useEffect(
     () => () => {
@@ -120,27 +106,25 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         void releasePoppedReviewCard(pathId, activeSession, true).catch(() => undefined);
       }
     },
-    [pathId],
+    [pathId]
   );
 
-  const closePopup = useCallback((mute: boolean) => {
-    setPopup(null);
-    if (mute) {
-      try {
-        sessionStorage.setItem(
-          `dt.review.popup.${popupKey}`,
-          String(Date.now() + 1000 * HOUR_MS),
-        );
-      } catch {
-        // Muting for this session is best-effort when storage is blocked.
+  const closePopup = useCallback(
+    (mute: boolean) => {
+      setPopup(null);
+      if (mute) {
+        try {
+          sessionStorage.setItem(
+            `dt.review.popup.${popupKey}`,
+            String(Date.now() + 1000 * HOUR_MS)
+          );
+        } catch {
+          // Muting for this session is best-effort when storage is blocked.
+        }
       }
-    }
-  }, [popupKey]);
-
-  const openDrawer = useCallback(() => {
-    closePopup(true);
-    setDrawerOpen(true);
-  }, [closePopup]);
+    },
+    [popupKey]
+  );
 
   const popCard = useCallback(
     async (cardId: string) => {
@@ -153,7 +137,6 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         setPinned(card);
         setGrade(null);
         setError("");
-        setDrawerOpen(false);
         await refresh(false);
       } catch (reason) {
         notify(reason instanceof Error ? reason.message : "The card could not be pinned.", {
@@ -161,7 +144,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         });
       }
     },
-    [busy, pathId, refresh, sessionId],
+    [busy, pathId, refresh, sessionId]
   );
 
   const putBack = useCallback(async () => {
@@ -178,7 +161,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
   }, [pathId, pinned, refresh, sessionId]);
 
   const answerPinned = useCallback(
-    async (content: string): Promise<boolean> => {
+    async (content: string, options?: { holdGrade?: boolean }): Promise<boolean> => {
       if (!pinned || !sessionId || busy || answerBusy) return false;
       setAnswerBusy(true);
       setError("");
@@ -188,11 +171,16 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         if (result.status === "graded") {
           setGrade(result);
           if (gradeTimerRef.current) clearTimeout(gradeTimerRef.current);
-          gradeTimerRef.current = setTimeout(() => {
-            setPinned(null);
-            setGrade(null);
-            void refresh(false);
-          }, 1600);
+          // The study screen's pinned bar clears itself after a moment because
+          // it sits above a composer. The Review tab holds the verdict until
+          // the learner presses "Next card" — the card is all that view shows.
+          if (!options?.holdGrade) {
+            gradeTimerRef.current = setTimeout(() => {
+              setPinned(null);
+              setGrade(null);
+              void refresh(false);
+            }, 1600);
+          }
         } else {
           setError("Not graded. No grade was saved.");
         }
@@ -204,7 +192,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         setAnswerBusy(false);
       }
     },
-    [answerBusy, busy, pathId, pinned, refresh, sessionId],
+    [answerBusy, busy, pathId, pinned, refresh, sessionId]
   );
 
   const cancelPreparation = useCallback(async () => {
@@ -236,7 +224,7 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
         notify("The card could not be cleared.", { tone: "error" });
       }
     },
-    [pathId, refresh],
+    [pathId, refresh]
   );
 
   const clearPile = useCallback(async () => {
@@ -249,18 +237,13 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
     }
   }, [pathId, pile, refresh]);
 
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-
   return {
     pile,
-    drawerOpen,
     pinned,
     popup,
     answerBusy,
     error,
     grade,
-    openDrawer,
-    closeDrawer,
     closePopup,
     popCard,
     putBack,
@@ -270,149 +253,6 @@ export function useReviewCards({ pathId, sessionId, busy }: UseReviewCards) {
     clearCard,
     clearPile,
   };
-}
-
-export function ReviewCardsButton({
-  pile,
-  disabled,
-  onClick,
-}: {
-  pile: ReviewCardPile | null;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  const count = pile?.count ?? 0;
-  const oldest = pile?.oldest_due_at;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={oldest ? `Oldest due ${dateLabel(oldest)}` : "Review cards"}
-      className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] text-[var(--muted-foreground)] transition hover:bg-[var(--muted)]/60 hover:text-[var(--foreground)] disabled:opacity-60"
-      aria-label="Review cards"
-    >
-      <span className="tabular-nums">{count} waiting</span>
-      {oldest ? (
-        <span className="hidden text-[11px] text-[var(--muted-foreground)] sm:inline">
-          · {dateLabel(oldest)}
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-export function ReviewCardsDrawer({
-  pile,
-  disabled,
-  onClose,
-  onPop,
-  onClear,
-  onCheckNow,
-  onClearPile,
-  onCancelPreparation,
-}: {
-  pile: ReviewCardPile | null;
-  disabled: boolean;
-  onClose: () => void;
-  onPop: (cardId: string) => void;
-  onClear: (cardId: string) => void;
-  onCheckNow: () => void;
-  onClearPile: () => void;
-  onCancelPreparation: () => void;
-}) {
-  const stale = workerStale(pile);
-  return (
-    <aside className="fixed right-0 top-0 z-40 h-full w-full max-w-[380px] border-l border-[var(--border)] bg-[var(--background)] shadow-xl">
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-        <div>
-          <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Review cards</h2>
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--muted-foreground)]">
-            <span
-              aria-hidden="true"
-              className={`h-[7px] w-[7px] rounded-full ${stale ? "bg-[var(--destructive)]" : "bg-[var(--primary)]"}`}
-            />
-            {timeAgo(pile?.last_run_at ?? null)}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md px-2 py-1 text-[12px] text-[var(--muted-foreground)] hover:bg-[var(--muted)]/60"
-        >
-          Close
-        </button>
-      </div>
-      <div className="flex gap-2 px-5 py-3">
-        <button
-          type="button"
-          onClick={onCheckNow}
-          className="rounded-md border border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--foreground)] hover:bg-[var(--muted)]/50"
-        >
-          Check now
-        </button>
-        <button
-          type="button"
-          onClick={onClearPile}
-          disabled={!pile?.cards.length}
-          className="rounded-md border border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--muted-foreground)] disabled:opacity-50"
-        >
-          Clear list
-        </button>
-      </div>
-      <div className="space-y-2 overflow-y-auto px-5 pb-6" style={{ maxHeight: "calc(100% - 130px)" }}>
-        {pile?.preparing ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] px-3 py-2 text-[12px] text-[var(--muted-foreground)]">
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--muted-foreground)] border-t-transparent" />
-              Preparing one card
-            </span>
-            <button type="button" onClick={onCancelPreparation}>Cancel</button>
-          </div>
-        ) : null}
-        {!pile?.cards.length ? (
-          <p className="pt-8 text-center text-[13px] text-[var(--muted-foreground)]">
-            No cards waiting.
-          </p>
-        ) : (
-          pile.cards.map((card) => {
-            const overdue = card.due_at * 1000 + OVERDUE_MS < Date.now();
-            return (
-              <div
-                key={card.card_id}
-                className="rounded-xl border border-[var(--border)] px-3 py-3"
-              >
-                <p className="text-[13px] font-medium leading-5 text-[var(--foreground)]">
-                  {card.objective_text}
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
-                  {card.question_kind} · {card.difficulty} · due {dateLabel(card.due_at)}
-                  {overdue ? " · overdue" : ""}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onPop(card.card_id)}
-                    disabled={disabled}
-                    className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-[12px] font-medium text-[var(--primary-foreground)] disabled:opacity-50"
-                  >
-                    Pop
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onClear(card.card_id)}
-                    className="rounded-md border border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--muted-foreground)]"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-    </aside>
-  );
 }
 
 export function PinnedReviewCardView({
@@ -464,15 +304,16 @@ export function PinnedReviewCardView({
         ) : null}
         {pinned.source_refs.length ? (
           <p className="mt-2 text-[11px] text-[var(--muted-foreground)]">
-            Source: {String(pinned.source_refs[0]?.title ?? pinned.source_refs[0]?.label ?? "Attached source")}
+            Source:{" "}
+            {String(
+              pinned.source_refs[0]?.title ?? pinned.source_refs[0]?.label ?? "Attached source"
+            )}
           </p>
         ) : null}
         {busy ? (
           <p className="mt-3 text-[12px] text-[var(--muted-foreground)]">Checking your answer…</p>
         ) : null}
-        {error ? (
-          <p className="mt-3 text-[12px] text-[var(--destructive)]">{error}</p>
-        ) : null}
+        {error ? <p className="mt-3 text-[12px] text-[var(--destructive)]">{error}</p> : null}
         {saved ? (
           <div className="mt-3 space-y-1 text-[12px] leading-5 text-[var(--foreground)]">
             <p>

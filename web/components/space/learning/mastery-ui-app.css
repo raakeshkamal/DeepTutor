@@ -1,0 +1,566 @@
+/*
+ * Gaps between the redesign mockup and this app.
+ *
+ * Everything else on the mastery surface comes from mastery-ui.css, which is
+ * generated from the mockup. This file is hand-written and deliberately short,
+ * and it only holds the cases where the mockup assumed markup the app does not
+ * have.
+ *
+ * Each entry says why. Nothing here is a taste change.
+ */
+
+/* The mockup's buttons are anchors. An anchor lays its icon and its label out
+ * inline, one after the other, so a single-line label never needed flex. Ours
+ * are <button> elements holding an SVG: an SVG is display:block, so the icon
+ * put itself above the label and the button grew a second row. Making every
+ * mockup button a flex row fixes the icon, the gap and the vertical centring at
+ * once, and leaves the single-line case looking identical to the mockup.
+ *
+ * Line height is left alone on purpose. The header's height is its tallest
+ * child, so the button's own line box sets the height of the whole bar: 1.2
+ * made the bar 67px where the mockup's 72px bar comes from the inherited 1.55
+ * line box. */
+.mastery-ui .btn-primary,
+.mastery-ui .btn-secondary,
+.mastery-ui .btn-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The mockup puts its actions in `.head-actions`, which it never styles: the
+ * only header rule that pushes anything right is `.mode-tabs{margin-left:auto}`,
+ * and the home page has no mode tabs. So the home header's button sat directly
+ * after the title instead of at the far edge. */
+.mastery-ui .head-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Brand mark and wordmark. The mockup's markup carries its own whitespace
+ * between the two nodes; JSX collapses that, so the pair needs a real gap. */
+.mastery-ui .thread-head .brand {
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* `.path-card` is a <Link>, and the mockup's global `a` rule paints links blue.
+ * The card supplies its own colours; without this the title and the footer row
+ * inherit the link blue and the whole grid turns into a wall of it. */
+.mastery-ui .path-card {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The transient state the mockup only ever showed completed: a card whose data
+ * has not arrived. It reuses the card's own box so the grid does not reflow when
+ * the real cards swap in. */
+.mastery-ui .path-card.animate-pulse {
+  background: color-mix(in srgb, var(--line-soft) 55%, transparent);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Focus. The mockup's `:focus-visible` ring is a global rule; it survives the
+ * scope rewrite, but the cards sit inside a container with its own radius, so
+ * the ring needs the same radius or it clips the corner. */
+.mastery-ui .path-card:focus-visible,
+.mastery-ui .banner-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+/* ---------------------------------------------------------------------------
+ * The session page.
+ *
+ * The mockup's `.layout` is a page that scrolls as a whole: the rail is sticky
+ * and the conversation column is as tall as its transcript. A live session
+ * cannot work that way, because its composer has to stay reachable while the
+ * tutor streams, so the shell is a fixed-height grid and the transcript scrolls
+ * inside its own column. Same columns, same gutters, same cards — the height
+ * behaviour is the only thing that changes.
+ * ------------------------------------------------------------------------- */
+.mastery-ui .layout.session-layout {
+  /* `width` and `margin` are load-bearing. The mockup's `.layout` is a block
+   * child of <body>, so `max-width` plus `margin: 0 auto` centres it. Here it is
+   * a flex child of a column shell, where an auto cross-size margin turns
+   * stretch off: the grid collapsed to its own content width (580px) and sat
+   * indented instead of filling the window. Pinning both makes the centring
+   * work the same way it does in the mockup. */
+  width: 100%;
+  margin: 0 auto;
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+/* The rail scrolls inside the fixed shell rather than sticking to the window,
+ * so its header stays put and its list keeps its own scrollbar. */
+.mastery-ui .layout.session-layout > aside {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mastery-ui .layout.session-layout > aside > .card.rail {
+  position: static;
+  max-height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mastery-ui .layout.session-layout .rail-scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* The conversation column owns the transcript scroll and the composer. */
+.mastery-ui .chatcol.session-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+/* The mockup has no collapsed rail state, because its page has room for the
+ * full 262px at every width it supports. This app hides it completely
+ * instead (the redesign's `.rail-hidden`), toggled from the edge dock.
+ *
+ * The track lists below spell out every combination, because the mockup's own
+ * media queries address `.layout` alone and lose to these more specific
+ * selectors at every width. Study carries the stats column; Review and
+ * Outline hide it, which is the mockup's `.side-hidden` variant. Below the
+ * `xl` breakpoint the rail itself is display:none, so its track goes too. */
+.mastery-ui .layout.session-layout.side-hidden {
+  grid-template-columns: 262px minmax(0, 1fr);
+}
+
+.mastery-ui .layout.session-layout.rail-hidden {
+  grid-template-columns: minmax(0, 1fr) 312px;
+}
+
+.mastery-ui .layout.session-layout.side-hidden.rail-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 1360px) {
+  .mastery-ui .layout.session-layout.side-hidden {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .mastery-ui .layout.session-layout.rail-hidden {
+    grid-template-columns: minmax(0, 1fr) 264px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .mastery-ui .layout.session-layout {
+    grid-template-columns: minmax(0, 1fr) 264px;
+  }
+  .mastery-ui .layout.session-layout.side-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mastery-ui .layout.session-layout.rail-hidden {
+    grid-template-columns: minmax(0, 1fr) 264px;
+  }
+  .mastery-ui .layout.session-layout.side-hidden.rail-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One row, sized by the shell. Without this the single column sizes to its
+ * tallest content — the transcript — and the scrollport collapses to nothing
+ * while the rail takes the second row. */
+.mastery-ui .layout.session-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* The rail aside is display:none below xl through Tailwind, but the shell's
+ * own `> aside` rule above sets display:flex with higher specificity, which
+ * resurrected it under the composer on narrow windows. */
+@media (max-width: 1279px) {
+  .mastery-ui .layout.session-layout > aside:first-child {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .mastery-ui .layout.session-layout,
+  .mastery-ui .layout.session-layout.rail-hidden,
+  .mastery-ui .layout.session-layout.side-hidden,
+  .mastery-ui .layout.session-layout.side-hidden.rail-hidden {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  /* The stats column would wrap under the transcript in the mockup's
+   * page-scrolling shell. This shell is fixed-height, so on a narrow window
+   * the column gives way instead of pushing the composer off screen. */
+  .mastery-ui .layout.session-layout .sidecol {
+    display: none;
+  }
+}
+
+/* The stats column scrolls inside the fixed shell, under its own sticky
+ * offset the way the mockup sticks it. */
+.mastery-ui .layout.session-layout > .sidecol {
+  position: static;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* Review and Outline scroll as whole views, the way the mockup's page does.
+ * The layout grid already supplies the 40px top and 34px side padding. */
+.mastery-ui .session-view-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  height: 100%;
+  padding: 4px 2px 70px;
+}
+
+/* The gate card docks and folds as the thread scrolls, as in the mockup.
+ *
+ * The generated stylesheet carries the mockup's sticky rule, but its
+ * home-page section then neutralises it (`position: static`, un-folded
+ * padding) because on home the card is at rest. These session-scoped rules
+ * re-assert the docking behaviour for the study column, where the card now
+ * lives inline at the head of the thread: it sticks to the scrollport top
+ * (the app header already sits above the scrollport, so no header offset is
+ * needed) and MasteryStudy's scroll handler folds it to its bar.
+ *
+ * The qualitative note has no bar to fold to — practice accuracy never opens
+ * that gate — so it stays visible as the docked content instead. */
+.mastery-ui .session-col .gatehead {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.mastery-ui .session-col .gatehead.slim {
+  padding: 10px 20px 11px;
+  margin-bottom: 12px;
+  box-shadow:
+    0 10px 24px rgba(20, 18, 10, 0.13),
+    0 1px 2px rgba(20, 18, 10, 0.08);
+}
+
+.dark .mastery-ui .session-col .gatehead.slim {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+
+.mastery-ui .session-col .gatehead.slim .gate-note {
+  margin: 0;
+}
+
+/* A picked review option the grader rejected. The mockup only ever drew the
+ * right one green; the wrong pick needs its own state here. */
+.mastery-ui .ropt.wrong {
+  border-color: var(--red);
+  background: var(--red-tint);
+}
+
+.mastery-ui .ropt.wrong .letter {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* The rail's own count sits beside a collapse control, so its row is a flex
+ * pair rather than the mockup's two loose spans. */
+.mastery-ui .rail-head > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---------------------------------------------------------------------------
+ * The composer: the mockup's one row, built by MasteryComposer itself.
+ *
+ * The generated stylesheet already carries the mockup's box, reply input,
+ * budget chip, send button, and hint. Only the pieces the mockup has no
+ * classes for live here: the attachment chips and error above the box
+ * (files attach by paste and drop), and the drag-over outline. Nothing in
+ * this section targets the shared chat composer any more — the mastery
+ * screen does not mount it.
+ * ------------------------------------------------------------------------- */
+/* The mockup floats the composer with a 44px top margin, which reads as a
+ * tall empty band above the reply box once the transcript ends above it.
+ * The docked composer here needs only a small breathing gap. */
+.mastery-ui .mastery-composer.composer {
+  margin-top: 8px;
+}
+
+.mastery-ui .mastery-composer.dragging .box {
+  border-color: var(--rust, #b4552d);
+  border-style: dashed;
+}
+
+.mastery-ui .mc-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.mastery-ui .mc-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.mastery-ui .mc-attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mastery-ui .mc-attachment-remove {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mastery-ui .mc-attachment-remove:hover {
+  color: var(--ink);
+  background: var(--line-soft);
+}
+
+.mastery-ui .mc-attach-error {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--red, #b3261e);
+}
+
+/* The review button carries a number, which the mockup's `.panelbtn` has no
+ * rule for: it is a square icon button. The count sits on the corner rather
+ * than inside the square, because a number in a 34px box would either change
+ * the button's width per session or shrink to an unreadable size. */
+.mastery-ui .panelbtn {
+  position: relative;
+}
+
+.mastery-ui .panelbtn .bill {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--rust);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 750;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------------------
+ * What the transcript looks like inside the mockup's shell.
+ *
+ * The mockup set the reading experience for exactly this screen: 18.5px serif
+ * at 1.82 line height, capped at 620px. The app's shared markdown renderer
+ * chooses 16px, which is the right size for a chat answer in a narrow panel and
+ * the wrong one for a lesson read in a 900px column — it left the transcript
+ * looking like small print floating in a large page.
+ * ------------------------------------------------------------------------- */
+/* Both declarations are `!important` because the reading scale in
+ * app/globals.css is `!important` too, and it wins on inline custom properties:
+ * AssistantResponse hands the renderer `learningTextSize={16}`, which lands as
+ * an inline `--learning-text-base`. Raising the token would mean editing a
+ * shared component for one surface, so the size is set here instead, at one
+ * class of higher specificity. Quiz cards keep their own scale: they are not
+ * `.prose`. */
+.mastery-ui .md-renderer.prose.learning-text {
+  font-size: 18.5px !important;
+  line-height: 1.82 !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * One content edge for the whole turn.
+ *
+ * The mockup caps running text (paragraphs, lists, quotes, small headings) at
+ * a 620px measure inside a narrower column, where the shortfall reads as a
+ * typographic measure rather than a mistake. This shell lets the transcript
+ * fill the composer's full width instead, so the cap only produced
+ * misalignment: text stopped ~90px short of where the tables, h1–h3 headings,
+ * and code blocks ended, inside the same card. Every block therefore shares
+ * the column's own width, and every left and right edge in a turn agrees.
+ *
+ * Specificity note: the generated stylesheet's `.mastery-ui .prose p` is two
+ * classes and an element, so this must carry `.md-renderer` as well to win.
+ * ------------------------------------------------------------------------- */
+.mastery-ui .md-renderer.prose p,
+.mastery-ui .md-renderer.prose ul,
+.mastery-ui .md-renderer.prose ol,
+.mastery-ui .md-renderer.prose blockquote,
+.mastery-ui .md-renderer.prose h4,
+.mastery-ui .md-renderer.prose h5 {
+  max-width: none;
+}
+
+/* The mockup draws the learner's own turn in the same blue tint it uses for
+ * links and progress, with the flat corner on the side the bubble points
+ * from. The shared renderer uses the product's secondary surface, which is the
+ * same colour as the rail behind it, so a question and the outline card read at
+ * the same depth. */
+/* Scoped to the learner's turn, not to the surface colour. A first attempt
+ * matched the bubble by its fill, which also caught every quiz answer box —
+ * they share the secondary surface — and painted the textareas blue. The turn
+ * wrapper is the only stable hook: a user turn is the row that right-aligns. */
+.mastery-ui div.group.flex.justify-end > div > .rounded-2xl {
+  background: var(--blue-tint);
+  border: 1px solid var(--blue-line);
+  border-radius: 17px 17px 5px 17px;
+  color: #1f2a44;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* ---------------------------------------------------------------------------
+ * Tables in tutor prose.
+ *
+ * The shared renderer wraps every table in its own bordered scroll box and
+ * paints the header row itself: `thead` gets `bg-[var(--muted)]` from the
+ * renderer, header cells get `background: var(--muted)` from app/globals.css.
+ * Inside `.mastery-ui`, `--muted` is the redesign's muted *text* colour, and
+ * the redesign's `.prose th` also sets its text colour to that same token.
+ * The result was a solid header bar whose text matched its background
+ * exactly: the labels were there, just invisible. The mockup header carries
+ * no fill, so both fills go.
+ *
+ * The mockup's `.prose table` bottom margin also lands inside the renderer's
+ * wrapper box, leaving an empty strip under the last row. The wrapper owns
+ * the spacing here (`my-4`), so the table's own margin goes.
+ * ------------------------------------------------------------------------- */
+.mastery-ui .md-renderer thead,
+.mastery-ui .md-renderer th {
+  background: transparent;
+}
+
+.mastery-ui .md-renderer table {
+  margin-bottom: 0;
+}
+
+/* The edge dock only toggles what is there to toggle. Below xl the rail is
+ * not rendered at all, and at phone widths neither panel is. */
+@media (max-width: 1279px) {
+  .mastery-ui #panelDock .panelbtn[data-panel="left"] {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .mastery-ui #panelDock {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Milky white instead of the mockup's sand.
+ *
+ * The redesign palette is warm throughout: `#f5f2ea` page, `#e3ddcd` lines,
+ * `#ece7d9` soft fills, plus the same sand repeated as raw hex in a dozen
+ * rules. On the live product that reads as beach sand everywhere. The app's
+ * light theme is milky white instead: near-white page, white cards, neutral
+ * grey lines and text.
+ *
+ * Tokens are overridden on the base scope, where the dark theme's own
+ * `.dark .mastery-ui` token block outranks them by specificity, so dark mode
+ * keeps its charcoal palette untouched. Raw-hex rules are overridden under
+ * `html:not(.dark)` for the same reason: several have no dark variant, and a
+ * pale fill meant for light mode must not leak into the dark one.
+ *
+ * Semantic tints stay as designed: the amber "mid" grade, the green/red/blue
+ * state colours and the rust primary are signals, not background sand.
+ * ------------------------------------------------------------------------- */
+.mastery-ui {
+  --bg: #fbfbfa;
+  --paper: #ffffff;
+  --line: #e5e3de;
+  --line-soft: #efeeeb;
+  --muted: #6d6d66;
+  --faint: #7c7c74;
+}
+
+html:not(.dark) .mastery-ui .mode-tabs {
+  background: #f0efec;
+}
+
+html:not(.dark) .mastery-ui .thread-head {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+html:not(.dark) .mastery-ui .prose code,
+html:not(.dark) .mastery-ui .owntext code {
+  background: #f2f2f0;
+}
+
+html:not(.dark) .mastery-ui .sidechip,
+html:not(.dark) .mastery-ui .qstate.ungraded,
+html:not(.dark) .mastery-ui .grade.mid {
+  background: #f2f1ee;
+}
+
+html:not(.dark) .mastery-ui .ownmeta {
+  background: #f2f1ee;
+  color: var(--muted);
+}
+
+html:not(.dark) .mastery-ui .calrow .ct,
+html:not(.dark) .mastery-ui .mini-bar,
+html:not(.dark) .mastery-ui .gatebar,
+html:not(.dark) .mastery-ui .bar.segments .seg {
+  background: #e9e8e4;
+}
+
+html:not(.dark) .mastery-ui .ico.ready {
+  border-color: #d9d7d1;
+  color: #9a9a92;
+}
+
+html:not(.dark) .mastery-ui .ropt .letter,
+html:not(.dark) .mastery-ui .option .letter {
+  border-color: #d9d7d1;
+}
+
+html:not(.dark) .mastery-ui .omod summary::after {
+  color: #9a9a92;
+}
+
+html:not(.dark) .mastery-ui .btn-secondary:hover,
+html:not(.dark) .mastery-ui .ropt:hover,
+html:not(.dark) .mastery-ui .option:hover {
+  border-color: #c9c7c0;
+}
+
+html:not(.dark) .mastery-ui .option:hover {
+  background: #ffffff;
+}

@@ -388,9 +388,17 @@ async def migrate_watching_session(session_id: str):
 
 
 @router.get("/{session_id}")
-async def get_session(session_id: str):
+async def get_session(
+    session_id: str,
+    message_limit: int | None = Query(default=None, ge=1, le=500),
+    before_message_id: int | None = Query(default=None, ge=1),
+):
     store = get_session_store()
-    session = await store.get_session_with_messages(session_id)
+    session = await store.get_session_with_messages(
+        session_id,
+        message_limit=message_limit,
+        before_message_id=before_message_id,
+    )
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     _attach_orphaned_failed_turns(

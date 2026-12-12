@@ -1,17 +1,19 @@
-import { masterySessionsRoute } from "@/lib/learning-routes";
+import {
+  masterySessionRoute as existingMasterySessionRoute,
+  masterySessionsRoute,
+} from "@/lib/learning-routes";
 /**
  * What a mastery conversation is doing right now — the client's half of
  * ``deeptutor/capabilities/mastery/mode.py``.
  *
  * Three modes, and the conversation moves between them: the outline mode
  * designs the map, study works it forward, review re-tests what is already
- * mastered. The tutor switches with `mastery_mode`; the learner switches by
- * pressing one of the three above the transcript.
+ * mastered. The tutor switches with `mastery_mode`; a new conversation picks
+ * its starting mode from where it was opened. There is no mode switch in
+ * the UI — the Study/Review/Outline tabs are views of one sitting, not modes.
  *
  * It is not a label. The server refuses a tool that does not belong to the
- * current mode, so this is what the conversation can actually do — which is
- * why the UI shows all three and marks the live one, rather than naming the
- * current one and leaving the others to be guessed at.
+ * current mode, so this is what the conversation can actually do.
  */
 
 export const MASTERY_MODES = ["outline", "study", "review"] as const;
@@ -52,10 +54,41 @@ export const MASTERY_MODE_LABELS: Record<MasteryMode, string> = {
  * card opens review ones. A route only ever sets the *starting* mode — an
  * existing conversation carries the mode it is in.
  */
+/**
+ * Where a path opens: straight into its active session, with no overview
+ * page in between.
+ *
+ * The active session is the one holding the open question when there is one
+ * (that is where the learner's thread is waiting), otherwise the session the
+ * path was last studied in. A path with no session yet opens a new
+ * conversation — an outline one while the map is still empty, because that
+ * is the conversation that designs it, and a study one after that.
+ */
+export function masteryActiveSessionRoute(topic: {
+  path_id: string;
+  content_workspace_id?: string;
+  latest_session_id?: string;
+  next?: { action?: string; session_id?: string };
+  map?: { counts?: { total?: number } };
+}): string {
+  const workspaceId = topic.content_workspace_id ?? "";
+  if (topic.next?.action === "answer_pending" && topic.next.session_id) {
+    return existingMasterySessionRoute(topic.path_id, topic.next.session_id, workspaceId);
+  }
+  if (topic.latest_session_id) {
+    return existingMasterySessionRoute(topic.path_id, topic.latest_session_id, workspaceId);
+  }
+  return masterySessionRoute(
+    topic.path_id,
+    topic.map?.counts?.total === 0 ? "outline" : "study",
+    workspaceId
+  );
+}
+
 export function masterySessionRoute(
   pathId: string,
   mode: MasteryMode,
-  workspaceId?: string,
+  workspaceId?: string
 ): string {
   const params = new URLSearchParams();
   if (mode !== DEFAULT_MASTERY_MODE) params.set("mode", mode);
@@ -90,12 +123,10 @@ export const MASTERY_OPENING_SCOPE = "mastery_opening";
 export function masteryOpeningMessage(
   mode: MasteryMode,
   translate: (key: string, vars?: Record<string, unknown>) => string,
-  options: { dueTitles?: string[] } = {},
+  options: { dueTitles?: string[] } = {}
 ): string {
   if (mode === "outline") {
-    return translate(
-      "Use the materials I chose and design the outline for this goal with me.",
-    );
+    return translate("Use the materials I chose and design the outline for this goal with me.");
   }
   if (mode === "review") {
     const due = (options.dueTitles ?? []).filter(Boolean);

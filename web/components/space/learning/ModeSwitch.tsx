@@ -3,27 +3,24 @@
 import { useTranslation } from "react-i18next";
 import Tooltip from "@/shared/ui/Tooltip";
 
-import {
-  MASTERY_MODES,
-  MASTERY_MODE_LABELS,
-  type MasteryMode,
-} from "@/lib/mastery-mode";
+import { MASTERY_MODES, MASTERY_MODE_LABELS, type MasteryMode } from "@/lib/mastery-mode";
 
 /**
  * The two things a mastery conversation can be doing, with the live one marked.
  *
- * Both are shown, not just the current one. The mode decides which tools
+ * Drawn as the redesign mockup's `.mode-tabs`: one inset pill group in the
+ * header, the live mode as the raised segment. The mockup's own stylesheet
+ * paints it, so this file only chooses the classes.
+ *
+ * Both modes are shown, not just the current one. The mode decides which tools
  * the tutor may use, so it is the answer to "why can it not just fix that for
- * me" — and a learner can only ask that question if they can see the other two
- * modes exist. Naming only the current one made the mode look like a status
+ * me" — and a learner can only ask that question if they can see the other
+ * modes exist. Naming only the current one makes the mode look like a status
  * readout instead of a control.
  *
- * The mark is a ring that fills, not an orb. An orb means *DeepTutor is
- * working*; there are two on this screen already (the header's activity line
- * and every assistant turn), and a third one that meant "you are here" would
- * be the same glyph saying two different things. A ring is the same visual
- * family — small, round, drawn in the product's ink — while reading as a
- * position rather than as motion.
+ * The active segment is raised, not coloured, for the same reason the mockup
+ * gives its tabs no accent: the rust primary belongs to the one button that
+ * moves the lesson forward. A mode is a place, not an action.
  */
 export function ModeSwitch({
   mode,
@@ -46,7 +43,7 @@ export function ModeSwitch({
     <div
       role="group"
       aria-label={t("Conversation mode")}
-      className={`flex items-center gap-0.5 rounded-lg bg-[var(--muted)]/60 p-0.5 ${className}`}
+      className={`mode-tabs ${className}`.trim()}
     >
       {modes.map((candidate) => {
         const active = candidate === activeMode;
@@ -64,20 +61,8 @@ export function ModeSwitch({
               onClick={() => !active && onSelect(candidate)}
               disabled={disabled || active}
               aria-pressed={active}
-              className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition ${
-                active
-                  ? "bg-[var(--background)] text-[var(--foreground)] shadow-sm"
-                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:hover:text-[var(--muted-foreground)]"
-              } disabled:cursor-default`}
+              className={active ? "active" : undefined}
             >
-              <span
-                aria-hidden="true"
-                className={`h-[7px] w-[7px] rounded-full border transition-colors ${
-                  active
-                    ? "border-[var(--primary)] bg-[var(--primary)]"
-                    : "border-[var(--muted-foreground)]/45"
-                }`}
-              />
               {t(MASTERY_MODE_LABELS[candidate])}
             </button>
           </Tooltip>

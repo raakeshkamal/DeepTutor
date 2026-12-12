@@ -469,6 +469,7 @@ def _topic_payload_from_snapshot(
     topic: MasteryTopic,
     session_count: int,
     active_interaction: MasteryInteraction | None,
+    latest_session_id: str = "",
 ) -> dict:
     path_id = progress.book_id
     moment = time.time()
@@ -495,6 +496,9 @@ def _topic_payload_from_snapshot(
             else None
         ),
         "session_count": session_count,
+        # The session this path was last studied in. The atlas links a path
+        # straight into it; empty when the path has never had a session.
+        "latest_session_id": latest_session_id,
         "updated_at": progress.updated_at,
     }
 
@@ -509,11 +513,13 @@ def _topic_payload(store: LearningStore, path_id: str) -> dict:
     active_interaction = (
         store.get_active_interaction(path_id) if progress.pending_question is not None else None
     )
+    session_ids = store.list_session_ids(path_id)
     return _topic_payload_from_snapshot(
         progress,
         topic,
-        len(store.list_session_ids(path_id)),
+        len(session_ids),
         active_interaction,
+        session_ids[0] if session_ids else "",
     )
 
 
@@ -554,7 +560,7 @@ async def list_topic_index():
                     "name": learning_policy.path_display_name(progress),
                     "emoji": topic.metadata.emoji,
                 }
-                for progress, topic, _session_count, _interaction in store.list_topic_snapshots(
+                for progress, topic, _session_count, _interaction, _latest in store.list_topic_snapshots(
                     status="active"
                 )
             ]

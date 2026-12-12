@@ -101,7 +101,7 @@ def topic_cards(*, query: str = "", store: LearningStore | None = None) -> dict[
     needle = " ".join(str(query or "").split()).casefold()
 
     cards: list[dict[str, Any]] = []
-    for progress, topic, session_count, active_interaction in snapshots:
+    for progress, topic, session_count, active_interaction, _latest_session_id in snapshots:
         summary = policy.map_summary(progress)
         counts = summary["counts"]
         if counts["total"] <= 0:

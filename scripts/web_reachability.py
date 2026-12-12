@@ -10,7 +10,11 @@ DYNAMIC = re.compile(r'''["'](@/[^"']+|(?:\./|\.\./)[^"']+)["']''')
 
 def tracked():
     out=subprocess.check_output(['git','ls-files'],cwd=ROOT,text=True)
-    return sorted(p for p in out.splitlines() if p.startswith('web/') and pathlib.Path(p).suffix in EXT)
+    # Working-copy deletions (jj) can precede the git index catching up:
+    # a tracked path with no file behind it is gone, not orphaned.
+    return sorted(p for p in out.splitlines()
+                  if p.startswith('web/') and pathlib.Path(p).suffix in EXT
+                  and (ROOT / p).is_file())
 
 def resolve(spec: str, src: str) -> str | None:
     if spec.startswith('@/'):

@@ -33,6 +33,20 @@ test("mastery study keeps the transcript flow and drops deleted features", () =>
   assert.match(study, /<TurnNavigator/);
   assert.match(study, /data-chat-column="true"/);
   assert.match(study, /<ChatMessageList/);
+  // Older history pages must announce themselves while they load.
+  assert.match(study, /state\.loadingOlderMessages/);
+  // The tick rail stays hidden unless the gutter is genuinely wide.
+  assert.match(study, /minGutterPx=\{140\}/);
+
+  // Every block in a turn shares the column's width. The mockup's 620px
+  // text measure shortens paragraphs against tables and headings inside
+  // the same card, so this shell overrides it.
+  const appCss = source("components/space/learning/mastery-ui-app.css");
+  assert.match(
+    appCss,
+    /\.mastery-ui \.md-renderer\.prose p,[\s\S]*?max-width: none;/,
+  );
+  assert.match(study, /Loading earlier turns…/);
   // The cleanup removed notebooks, partner/notes research outlines and the
   // calendar runtime. None of them may be pulled back into the mastery page.
   assert.doesNotMatch(study, /SaveToNotebookModal|buildConversationNotebookSave/);
