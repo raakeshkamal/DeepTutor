@@ -88,9 +88,10 @@ def path_id(tmp_path, monkeypatch):
                     )
                     continue
                 result = "correct" if label == item.get("expected_answer") else "incorrect"
-            elif item["answer"].strip().casefold() == str(
-                item.get("expected_answer") or ""
-            ).strip().casefold():
+            elif (
+                item["answer"].strip().casefold()
+                == str(item.get("expected_answer") or "").strip().casefold()
+            ):
                 result = "correct"
             else:
                 result = "incorrect"
@@ -169,7 +170,9 @@ async def test_build_names_the_path_and_a_rebuild_keeps_that_name(path_id):
     first = await build.execute(
         _mastery_path_id=path_id,
         path_name="Quadratic equations",
-        modules=[{"name": "Module 1: definitions", "knowledge_points": [{"name": "standard form"}]}],
+        modules=[
+            {"name": "Module 1: definitions", "knowledge_points": [{"name": "standard form"}]}
+        ],
     )
     assert json.loads(first.content)["path_name"] == "Quadratic equations"
 
@@ -177,7 +180,12 @@ async def test_build_names_the_path_and_a_rebuild_keeps_that_name(path_id):
         _mastery_path_id=path_id,
         mode="replace",
         path_name="Completing the square",
-        modules=[{"name": "Module 1: completing the square", "knowledge_points": [{"name": "Solve by completing the square"}]}],
+        modules=[
+            {
+                "name": "Module 1: completing the square",
+                "knowledge_points": [{"name": "Solve by completing the square"}],
+            }
+        ],
     )
     payload = json.loads(rebuilt.content)
     assert payload["path_name"] == "Quadratic equations"
@@ -260,7 +268,9 @@ async def test_build_unknown_type_defaults_to_concept(path_id):
 
 @pytest.mark.asyncio
 async def test_status_empty_path_asks_for_build(path_id):
-    payload = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    payload = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     assert payload["status"] == "empty"
 
 
@@ -299,9 +309,7 @@ async def test_assess_grades_saved_pending_answer_not_current_message(path_id):
     async def judge(_config, items):
         seen["answer"] = items[0]["answer"]
         return {
-            items[0]["question_id"]: Verdict(
-                result="correct", confidence=0.99, feedback="Checked."
-            )
+            items[0]["question_id"]: Verdict(result="correct", confidence=0.99, feedback="Checked.")
         }
 
     result = await MasteryAssessTool().execute(
@@ -339,8 +347,7 @@ async def test_assess_timeout_says_saved_and_retry_not_raw_error(path_id):
 
     assert result.success is False
     assert result.content == (
-        "Your answer is saved, but grading failed this time. "
-        "Please retry in a moment."
+        "Your answer is saved, but grading failed this time. Please retry in a moment."
     )
 
 
@@ -349,7 +356,9 @@ async def test_edited_graded_reply_voids_prior_attempts_and_counts_once(path_id)
     # LEAR-130: editing a graded reply voids its prior attempts and
     # evidence, recomputes the objective, and the re-grade counts once.
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
     posed = tool_payload(
         (
@@ -372,9 +381,7 @@ async def test_edited_graded_reply_voids_prior_attempts_and_counts_once(path_id)
     assert progress is not None
     assert len([a for a in progress.quiz_attempts if not a.voided]) == 1
 
-    LearningService().record_question_answer(
-        path_id, "5", interaction_id=posed["question_id"]
-    )
+    LearningService().record_question_answer(path_id, "5", interaction_id=posed["question_id"])
 
     progress = LearningStore().load(path_id)
     assert progress is not None
@@ -406,7 +413,9 @@ async def test_edited_graded_reply_voids_prior_attempts_and_counts_once(path_id)
 @pytest.mark.asyncio
 async def test_status_points_at_first_objective(path_id):
     await _build_basic(path_id)
-    payload = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    payload = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     assert payload["status"] == "active"
     assert payload["next"]["action"] == "probe"
     assert payload["next"]["knowledge_point_type"] == "memory"
@@ -456,7 +465,9 @@ async def test_no_path_id_fails_closed():
 @pytest.mark.asyncio
 async def test_quiz_then_grade_drives_memory_gate(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     quiz, grade = MasteryQuizTool(), MasteryGradeTool()
@@ -514,7 +525,7 @@ async def test_quiz_on_a_qualitative_objective_says_the_question_cannot_open_it(
 async def test_grade_on_a_qualitative_objective_sends_the_tutor_to_assess(path_id):
     """A concept objective cannot be cleared by questions, and grading says so.
 
-    Quiz accuracy lands in ``mastery_levels`` whatever the objective's type,
+    Quiz outcomes land in ``mastery_levels`` whatever the objective's type,
     but the qualitative gate reads ``qualitative_mastery`` — which only
     ``mastery_assess`` writes. Grading used to answer a correct attempt here by
     telling the tutor to pose the next question, which is an instruction to
@@ -562,7 +573,9 @@ async def test_grade_on_a_qualitative_objective_sends_the_tutor_to_assess(path_i
 async def test_grade_below_a_quantitative_gate_still_asks_for_another_question(path_id):
     """The quantitative branch is unchanged — there, more questions do clear it."""
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
     await MasteryQuizTool().execute(
         _mastery_path_id=path_id,
@@ -590,7 +603,9 @@ async def test_grade_without_pending_fails(path_id):
 @pytest.mark.asyncio
 async def test_skip_question_unblocks_registration_without_credit(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
     first = tool_payload(
         (
@@ -676,7 +691,9 @@ async def test_quiz_unknown_kp_fails(path_id):
 @pytest.mark.asyncio
 async def test_wrong_answer_does_not_master(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
     await MasteryQuizTool().execute(
         _mastery_path_id=path_id, knowledge_point_id=kp_id, question="2+2?", expected_answer="4"
@@ -692,7 +709,9 @@ async def test_wrong_answer_does_not_master(path_id):
 async def test_grade_syncs_mastery_attempt_to_question_bank(path_id, session_store):
     session = await session_store.create_session(title="Mastery Session")
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -760,7 +779,9 @@ async def test_grade_syncs_mastery_attempt_to_question_bank(path_id, session_sto
 @pytest.mark.asyncio
 async def test_choice_quiz_rejects_bare_option_labels(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -788,7 +809,9 @@ async def test_quiz_infers_choice_and_normalizes_expected_answer(
     path_id, type_kwargs, expected_answer
 ):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -814,7 +837,9 @@ async def test_quiz_infers_choice_and_normalizes_expected_answer(
 @pytest.mark.parametrize("question_type", ["short", "open"])
 async def test_explicit_non_choice_without_options_is_unchanged(path_id, question_type):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -838,7 +863,9 @@ async def test_explicit_non_choice_without_options_is_unchanged(path_id, questio
 @pytest.mark.parametrize("question_type", ["short", "open"])
 async def test_explicit_non_choice_rejects_options(path_id, question_type):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -871,7 +898,9 @@ async def test_explicit_non_choice_rejects_options(path_id, question_type):
 )
 async def test_choice_quiz_rejects_malformed_options(path_id, options, error):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -896,7 +925,9 @@ async def test_choice_quiz_accepts_ask_user_key_names(path_id):
     model retried it every round until the budget was gone.
     """
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -934,7 +965,9 @@ async def test_choice_quiz_accepts_ask_user_key_names(path_id):
 @pytest.mark.asyncio
 async def test_choice_quiz_rejoins_bare_labels_sent_with_descriptions(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -957,7 +990,9 @@ async def test_choice_quiz_rejoins_bare_labels_sent_with_descriptions(path_id):
 async def test_choice_quiz_names_an_option_it_cannot_read(path_id):
     """A rejection has to say which entry was unusable, or the retry repeats it."""
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -978,7 +1013,9 @@ async def test_choice_quiz_names_an_option_it_cannot_read(path_id):
 @pytest.mark.asyncio
 async def test_choice_quiz_requires_options_even_when_type_is_explicit(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -998,7 +1035,9 @@ async def test_choice_quiz_requires_options_even_when_type_is_explicit(path_id):
 async def test_choice_grade_reads_an_answer_typed_in_the_composer(path_id):
     """The card is not the only way in: a typed answer must grade the same."""
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     await MasteryQuizTool().execute(
@@ -1018,7 +1057,9 @@ async def test_choice_grade_reads_an_answer_typed_in_the_composer(path_id):
     # The shuffle re-labels options, so the typed answer targets whatever
     # label the correct body carries after registration.
     expected_label = LearningStore().load(path_id).pending_question.expected_answer
-    grade = await MasteryGradeTool().execute(_mastery_path_id=path_id, answer=f"I choose {expected_label}")
+    grade = await MasteryGradeTool().execute(
+        _mastery_path_id=path_id, answer=f"I choose {expected_label}"
+    )
     assert grade.success is True
     assert json.loads(grade.content)["is_correct"] is True
 
@@ -1027,7 +1068,9 @@ async def test_choice_grade_reads_an_answer_typed_in_the_composer(path_id):
 async def test_choice_grade_refuses_an_unreadable_answer_instead_of_failing_it(path_id):
     """An answer we cannot map to one option is unreadable, not wrong."""
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     await MasteryQuizTool().execute(
@@ -1094,7 +1137,9 @@ async def test_choice_grade_sends_free_text_to_the_assessor(path_id):
 async def test_choice_quiz_preserves_bodies_and_normalizes_answer(path_id, session_store):
     session = await session_store.create_session(title="Choice Mastery")
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     quiz = await MasteryQuizTool().execute(
@@ -1140,7 +1185,9 @@ async def test_choice_quiz_preserves_bodies_and_normalizes_answer(path_id, sessi
 @pytest.mark.asyncio
 async def test_pending_choice_status_reuses_public_contract_without_answer(path_id):
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -1152,7 +1199,9 @@ async def test_pending_choice_status_reuses_public_contract_without_answer(path_
         options=["A: red", "B: blue"],
     )
     registered = tool_payload(result)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
 
     pending = status["next"]["pending_question"]
     assert pending == registered["pending_question"]
@@ -1181,7 +1230,9 @@ async def test_pending_choice_status_reuses_public_contract_without_answer(path_
 @pytest.mark.asyncio
 async def test_choice_grade_accepts_unique_persisted_body(path_id):
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -1212,7 +1263,9 @@ async def test_choice_grade_accepts_unique_persisted_body(path_id):
 @pytest.mark.asyncio
 async def test_choice_grade_rejects_stale_question_id_without_clearing_pending(path_id):
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     await MasteryQuizTool().execute(
         _mastery_path_id=path_id,
@@ -1273,7 +1326,9 @@ async def test_a_repeat_quiz_call_says_it_posed_nothing(path_id):
     call did nothing — and kept making it.
     """
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
 
     posed = await MasteryQuizTool().execute(
@@ -1304,7 +1359,9 @@ async def test_a_repeat_quiz_call_says_it_posed_nothing(path_id):
 async def test_quiz_strips_options_restated_in_the_question(path_id):
     """A stem that repeats its options would show every choice twice."""
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -1328,7 +1385,9 @@ async def test_quiz_strips_options_restated_in_the_question(path_id):
 @pytest.mark.asyncio
 async def test_duplicate_quiz_and_grade_are_idempotent(path_id):
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
 
     first_quiz = tool_payload(
@@ -1396,7 +1455,9 @@ async def test_duplicate_quiz_and_grade_are_idempotent(path_id):
 @pytest.mark.asyncio
 async def test_new_quiz_repairs_stale_legacy_pending_after_grade(path_id):
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     first = tool_payload(
         (
@@ -1436,7 +1497,9 @@ async def test_new_quiz_repairs_stale_legacy_pending_after_grade(path_id):
 @pytest.mark.asyncio
 async def test_status_recovers_answered_interaction_without_exposing_answer_key(path_id):
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -1456,7 +1519,9 @@ async def test_status_recovers_answered_interaction_without_exposing_answer_key(
         interaction_id=quiz["question_id"],
     )
 
-    recovered = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    recovered = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     assert recovered["pending_interaction"] == {
         "question_id": quiz["question_id"],
         "status": "answered",
@@ -1483,7 +1548,9 @@ async def test_status_recovers_answered_interaction_without_exposing_answer_key(
 async def test_grade_recovers_unreadable_choice_answer(path_id):
     """An unreadable clarifying commit must not permanently block grading (#1004)."""
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -1554,7 +1621,9 @@ async def test_grade_recovers_a_free_text_clarification_answer(path_id):
     question rather than an answer, so it has to yield to the new reply.
     """
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -1612,7 +1681,9 @@ async def test_a_repeated_clarification_is_not_regraded(path_id):
     refused instead of judging the help request again; the card stays open.
     """
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -1655,7 +1726,9 @@ async def test_a_model_supplied_answer_cannot_revise_a_committed_one(path_id):
     credit mastery for text the learner never typed.
     """
     await _build_basic(path_id)
-    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    initial = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (
@@ -1712,7 +1785,9 @@ async def test_a_model_supplied_answer_cannot_revise_a_committed_one(path_id):
 async def test_assess_passes_concept(path_id):
     await _build_basic(path_id)
     # Drive past the memory objective so status reaches the concept one.
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     mem_kp = status["next"]["knowledge_point_id"]
     for _ in range(3):
         await MasteryQuizTool().execute(
@@ -1720,7 +1795,9 @@ async def test_assess_passes_concept(path_id):
         )
         await MasteryGradeTool().execute(_mastery_path_id=path_id, answer="a")
 
-    status2 = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status2 = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     concept_kp = status2["next"]["knowledge_point_id"]
     assert status2["next"]["action"] == "probe"
     assert status2["next"]["knowledge_point_type"] == "concept"
@@ -1759,7 +1836,9 @@ async def _build_two_concepts(path_id):
             }
         ],
     )
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     return status["next"]["knowledge_point_id"]
 
 
@@ -1842,7 +1921,9 @@ async def test_assess_clarification_request_keeps_its_own_contract(path_id, monk
 @pytest.mark.asyncio
 async def test_assess_rejects_quantitative_type(path_id):
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     mem_kp = status["next"]["knowledge_point_id"]  # a memory objective
     result = await MasteryAssessTool().execute(
         _mastery_path_id=path_id, knowledge_point_id=mem_kp, passed=True
@@ -1854,7 +1935,9 @@ async def test_assess_rejects_quantitative_type(path_id):
 async def test_assess_syncs_qualitative_record_to_question_bank(path_id, session_store):
     session = await session_store.create_session(title="Qualitative Session")
     await _build_basic(path_id)
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     mem_kp = status["next"]["knowledge_point_id"]
     for _ in range(3):
         await MasteryQuizTool().execute(
@@ -1867,7 +1950,9 @@ async def test_assess_syncs_qualitative_record_to_question_bank(path_id, session
             answer="a",
         )
 
-    status2 = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status2 = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     concept_kp = status2["next"]["knowledge_point_id"]
     await MasteryAssessTool().execute(
         _mastery_path_id=path_id,
@@ -2080,7 +2165,9 @@ async def test_quiz_explanation_reaches_the_question_bank(path_id, session_store
     """
     await _build_basic(path_id)
     session = await session_store.create_session(title="Mastery Session")
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     posed = await MasteryQuizTool().execute(
@@ -2121,7 +2208,9 @@ async def test_unusable_difficulty_is_dropped_not_rejected(path_id, session_stor
     """A mislabelled difficulty must never cost the learner the question."""
     await _build_basic(path_id)
     session = await session_store.create_session(title="Mastery Session")
-    status = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content)
+    status = json.loads(
+        (await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)).content
+    )
     kp_id = status["next"]["knowledge_point_id"]
 
     quiz = tool_payload(
@@ -2191,7 +2280,9 @@ async def test_build_keeps_the_module_objective(path_id):
     it has to survive the build that wrote it."""
     payload = json.loads((await _build_with_objective(path_id)).content)
     module = payload["map"]["modules"][0]
-    assert module["objective"] == "Read a truth table and decide whether two statements are equivalent"
+    assert (
+        module["objective"] == "Read a truth table and decide whether two statements are equivalent"
+    )
 
 
 @pytest.mark.asyncio
@@ -2216,7 +2307,10 @@ async def test_revise_rewrites_a_waypoint_and_resets_only_its_progress(path_id):
     payload = json.loads(revised.content)
     assert payload["status"] == "revised"
     # The promise the revision had to stay inside is echoed back with it.
-    assert payload["module_objective"] == "Read a truth table and decide whether two statements are equivalent"
+    assert (
+        payload["module_objective"]
+        == "Read a truth table and decide whether two statements are equivalent"
+    )
     names = [kp["name"] for kp in payload["knowledge_points"]]
     assert names == ["Truth tables", "Decide with XOR when two statements are equivalent"]
     # A restated waypoint is a different waypoint: fresh id, progress reset,
@@ -2396,7 +2490,10 @@ async def test_revise_adds_and_removes_within_one_module(path_id):
         add=[{"name": "De Morgan's laws", "type": "memory"}],
     )
     payload = json.loads(revised.content)
-    assert [kp["name"] for kp in payload["knowledge_points"]] == ["What XOR means", "De Morgan's laws"]
+    assert [kp["name"] for kp in payload["knowledge_points"]] == [
+        "What XOR means",
+        "De Morgan's laws",
+    ]
     assert payload["progress_reset"] == []
 
 
@@ -2426,7 +2523,9 @@ async def test_revise_refuses_to_erase_a_mastered_waypoint(path_id):
     assert refused.success is False
     assert "already mastered" in refused.content
     # …and nothing moved: the waypoint keeps both its id and its pass.
-    status = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
+    status = tool_payload(
+        await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)
+    )
     survivor = status["map"]["modules"][0]["knowledge_points"][1]
     assert survivor["id"] == concept["id"]
     assert survivor["status"] == "mastered"
@@ -2455,7 +2554,9 @@ async def test_status_asks_for_intake_until_the_learner_has_been_asked(path_id):
     route for an average learner who does not exist."""
     from deeptutor.tools.mastery_tool import MasteryProfileTool
 
-    before = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
+    before = tool_payload(
+        await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)
+    )
     assert before["intake_needed"] is True
     assert before["learner_profile"] is None
     assert "how much time" in before["intake_instruction"]
@@ -2481,9 +2582,13 @@ async def test_the_profile_travels_with_every_status_call_not_just_the_first(pat
     )
     await _build_basic(path_id)
 
-    status = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
+    status = tool_payload(
+        await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)
+    )
     assert status["status"] == "active"
-    assert status["learner_profile"]["preferences"] == "explain in English, keep the technical terms"
+    assert (
+        status["learner_profile"]["preferences"] == "explain in English, keep the technical terms"
+    )
     assert status["intake_needed"] is False
 
 
@@ -2523,13 +2628,17 @@ async def test_teach_first_preference_persists_and_changes_next_step(path_id):
     selected = await profile.execute(_mastery_path_id=path_id, teaching_strategy="teach_first")
     assert selected.success is True
     await _build_basic(path_id)
-    status = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
+    status = tool_payload(
+        await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)
+    )
     assert status["learner_profile"]["teaching_strategy"] == "teach_first"
     assert status["next"]["action"] == "teach"
 
     restored = await profile.execute(_mastery_path_id=path_id, teaching_strategy="probe_first")
     assert restored.success is True
-    status = tool_payload(await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True))
+    status = tool_payload(
+        await MasteryStatusTool().execute(_mastery_path_id=path_id, full_map=True)
+    )
     assert status["next"]["action"] == "probe"
     invalid = await profile.execute(_mastery_path_id=path_id, teaching_strategy="skip_all")
     assert invalid.success is False
@@ -2544,7 +2653,9 @@ async def test_resending_an_unchanged_answer_reports_no_new_information(path_id)
     profile = MasteryProfileTool()
     await profile.execute(_mastery_path_id=path_id, target_level="implement it once myself")
     again = json.loads(
-        (await profile.execute(_mastery_path_id=path_id, target_level="implement it once myself")).content
+        (
+            await profile.execute(_mastery_path_id=path_id, target_level="implement it once myself")
+        ).content
     )
     assert again["updated_fields"] == []
 
@@ -2622,9 +2733,7 @@ async def test_mastery_assess_grades_without_any_source_packet(path_id, monkeypa
 
 
 @pytest.mark.asyncio
-async def test_status_ignores_a_pending_quiz_posed_on_a_sibling_branch(
-    path_id, session_store
-):
+async def test_status_ignores_a_pending_quiz_posed_on_a_sibling_branch(path_id, session_store):
     await _build_basic(path_id)
     session = await session_store.create_session(title="Branched mastery")
     session_id = session["id"]
@@ -2730,9 +2839,7 @@ async def test_status_ignores_a_pending_quiz_posed_on_a_sibling_branch(
             )
         ).content
     )
-    assert partially_graded["pending_interaction"]["remaining_question_ids"] == [
-        child_ids[1]
-    ]
+    assert partially_graded["pending_interaction"]["remaining_question_ids"] == [child_ids[1]]
 
     sibling_user = await session_store.add_message(
         session_id, "user", "Try another branch", parent_message_id=root
@@ -2775,7 +2882,9 @@ async def test_status_ignores_a_pending_quiz_posed_on_a_sibling_branch(
         ).content
     )
     assert fresh["next"]["action"] == "answer_pending"
-    assert fresh["next"]["pending_question"]["question_id"] == tool_payload(fresh_quiz)["question_id"]
+    assert (
+        fresh["next"]["pending_question"]["question_id"] == tool_payload(fresh_quiz)["question_id"]
+    )
 
 
 def test_assess_continuity_uses_evidence_for_this_objective_only():
@@ -2827,24 +2936,21 @@ def test_a_first_answer_is_sent_alone():
 
     current = "I would use --pristine for a clean rebuild."
 
-    assert _prior_objective_explanations(
-        SimpleNamespace(learning_evidence=[]), "kp1", current
-    ) == current
+    assert (
+        _prior_objective_explanations(SimpleNamespace(learning_evidence=[]), "kp1", current)
+        == current
+    )
 
 
 @pytest.mark.asyncio
-async def test_objective_tools_refuse_the_path_id_as_a_knowledge_point(
-    path_id, monkeypatch
-):
+async def test_objective_tools_refuse_the_path_id_as_a_knowledge_point(path_id, monkeypatch):
     from deeptutor.capabilities.mastery.tools import (
         MasteryDeferObjectiveTool,
         MasteryPrepareLessonTool,
     )
 
     await _build_basic(path_id)
-    initial = json.loads(
-        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
-    )
+    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
     valid_id = initial["next"]["knowledge_point_id"]
 
     async def unexpected_prepare(*_args, **_kwargs):
@@ -2890,9 +2996,7 @@ async def test_objective_tools_refuse_the_path_id_as_a_knowledge_point(
 @pytest.mark.asyncio
 async def test_code_choice_without_code_task_is_retryable(path_id):
     await _build_basic(path_id)
-    initial = json.loads(
-        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
-    )
+    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
     kp_id = initial["next"]["knowledge_point_id"]
 
     result = await MasteryQuizTool().execute(
@@ -2947,13 +3051,9 @@ async def test_assess_grades_the_exact_question_that_was_asked(path_id):
 
 
 @pytest.mark.asyncio
-async def test_grade_uses_the_earlier_reply_that_answered_the_open_card(
-    path_id, session_store
-):
+async def test_grade_uses_the_earlier_reply_that_answered_the_open_card(path_id, session_store):
     await _build_basic(path_id)
-    initial = json.loads(
-        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
-    )
+    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
     kp_id = initial["next"]["knowledge_point_id"]
     session = await session_store.create_session(title="An open card")
     session_id = session["id"]
@@ -3010,9 +3110,7 @@ async def test_grade_uses_committed_card_text_when_the_model_reformats_it(path_i
     from deeptutor.learning.service import LearningService
 
     await _build_basic(path_id)
-    initial = json.loads(
-        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
-    )
+    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
     quiz = tool_payload(
         (
             await MasteryQuizTool().execute(
@@ -3044,17 +3142,12 @@ async def test_grade_uses_committed_card_text_when_the_model_reformats_it(path_i
     assert interaction.user_answer == "command -v dtc"
 
 
-
-
-
 @pytest.mark.asyncio
 async def test_an_edited_reply_reopens_a_graded_question_for_regrading(path_id):
     from deeptutor.learning.service import LearningService
 
     await _build_basic(path_id)
-    initial = json.loads(
-        (await MasteryStatusTool().execute(_mastery_path_id=path_id)).content
-    )
+    initial = json.loads((await MasteryStatusTool().execute(_mastery_path_id=path_id)).content)
     kp_id = initial["next"]["knowledge_point_id"]
     quiz = tool_payload(
         (

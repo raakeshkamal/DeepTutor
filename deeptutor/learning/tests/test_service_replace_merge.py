@@ -1,14 +1,16 @@
 """Tests for the unified LearningService pipeline.
 
 Covers module replacement (replace_modules / init_modules both have replace
-semantics and purge stale per-KP state), the recency-weighted mastery policy
-with its low-confidence cap, and the fail-closed grade_and_record pipeline that
-records an attempt, recomputes mastery, advances the spaced-repetition state,
-rebuilds the review queue, and persists.
+semantics and purge stale per-KP state), the Bayesian Knowledge Tracing mastery
+policy with its low-confidence cap, and the fail-closed grade_and_record
+pipeline that records an attempt, recomputes mastery, advances the
+spaced-repetition state, rebuilds the review queue, and persists.
 """
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import pytest
 
 from deeptutor.learning.models import (
     ErrorRecord,
@@ -422,7 +424,7 @@ class TestReplaceModules:
         assert progress.mastery_levels["test_m0_kp1"] == 0.4
 
 
-# ── mastery policy (recency-weighted with low-confidence cap) ─────────────
+# ── mastery policy (Bayesian Knowledge Tracing posterior, low-confidence cap) ─
 
 
 class TestMasteryPolicy:
@@ -443,9 +445,12 @@ class TestMasteryPolicy:
         assert service.calculate_mastery(progress, "kp1") == 0.0
 
     def test_single_correct_attempt_is_capped_at_half(self, tmp_path: Path):
-        """One lucky correct answer cannot declare a point mastered."""
+        """One lucky correct answer cannot declare a point mastered.
+
+        The one-attempt cap holds the gate score at 0.5, below the 0.9 gate.
+        """
         service, progress = self._service_with_attempts(tmp_path, "kp1", [True])
-        assert service.calculate_mastery(progress, "kp1") == 0.5
+        assert service.calculate_mastery(progress, "kp1") == pytest.approx(0.5)
 
     def test_single_wrong_attempt_stays_far_below_the_gate(self, tmp_path: Path):
         """A miss is evidence against knowledge, not proof of no knowledge.
@@ -458,8 +463,11 @@ class TestMasteryPolicy:
         assert 0.0 < score < 0.1
 
     def test_two_correct_attempts_capped_at_point_eight(self, tmp_path: Path):
+        """The two-attempt cap holds two correct answers at 0.8, still short of 0.9."""
         service, progress = self._service_with_attempts(tmp_path, "kp1", [True, True])
-        assert service.calculate_mastery(progress, "kp1") == 0.8
+        score = service.calculate_mastery(progress, "kp1")
+        assert score == pytest.approx(0.8)
+        assert score < 0.9
 
     def test_three_plus_correct_clears_the_gate(self, tmp_path: Path):
         """Three correct answers clear the 0.9 gate without pinning the score.
@@ -471,16 +479,18 @@ class TestMasteryPolicy:
         score = service.calculate_mastery(progress, "kp1")
         assert 0.98 <= score < 1.0
 
-    def test_more_correct_attempts_score_higher_once_uncapped(self, tmp_path: Path):
-        """With enough evidence (3+ attempts) the cap lifts, so a mostly-correct
-        history scores strictly higher than a mostly-wrong one."""
+    def test_correct_attempts_score_higher_than_wrong_ones(self, tmp_path: Path):
+        """Once the cap lifts, a mostly-correct history outranks a mostly-wrong one.
+
+        Both histories hold three attempts, so the one- and two-attempt caps are
+        gone and the posterior alone decides the order.
+        """
         mostly_right, p_right = self._service_with_attempts(tmp_path, "kp1", [True, True, False])
         mostly_wrong, p_wrong = self._service_with_attempts(tmp_path, "kp2", [False, False, True])
 
         right_score = mostly_right.calculate_mastery(p_right, "kp1")
         wrong_score = mostly_wrong.calculate_mastery(p_wrong, "kp2")
 
-        # Three attempts with two correct clears the single-attempt cap of 0.5.
         assert right_score > 0.5
         assert right_score > wrong_score
 

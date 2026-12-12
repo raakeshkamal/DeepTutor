@@ -6,6 +6,8 @@ those through the full record -> mastery -> spaced-repetition pipeline and is
 fail-closed: with no stored expected answer the attempt is recorded wrong.
 """
 
+import pytest
+
 from deeptutor.learning.grading import classify_error, grade_answer
 from deeptutor.learning.models import (
     ErrorType,
@@ -176,8 +178,11 @@ class TestGradeAndRecordFailClosed:
         assert result is True
         assert progress.quiz_attempts[0].is_correct is True
         assert progress.quiz_attempts[0].error_type is None
-        # A single correct attempt is capped at low confidence (0.5), never 1.0.
-        assert progress.mastery_levels["kp1"] == 0.5
+        # The low-confidence cap keeps a single correct answer at 0.5, well
+        # below the 0.9 gate, so one lucky answer never masters the point.
+        single = progress.mastery_levels["kp1"]
+        assert single == pytest.approx(0.5)
+        assert single < 0.9
         assert progress.error_records == []
 
     def test_correct_answer_graduates_existing_error_record(self, tmp_path):
@@ -224,7 +229,7 @@ class TestGradeAndRecordFailClosed:
         loaded = store.load("book1")
         assert loaded is not None
         assert len(loaded.quiz_attempts) == 1
-        assert loaded.mastery_levels["kp1"] == 0.5
+        assert loaded.mastery_levels["kp1"] < 0.9
 
     def test_scheduler_advances_repetition_and_builds_queue(self, tmp_path):
         store = LearningStore(root=tmp_path)

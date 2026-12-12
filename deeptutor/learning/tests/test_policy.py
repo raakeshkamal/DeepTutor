@@ -62,11 +62,11 @@ def test_procedure_gate_uses_same_quantitative_bar():
 
 
 def test_concept_gate_is_qualitative_not_quantitative():
-    """A high accuracy score must NOT unlock a concept — only the qualitative
+    """A high posterior must NOT unlock a concept — only the qualitative
     flag does (a concept is gated by an explanation, not string matching)."""
     kp = _kp("kp1", KnowledgeType.CONCEPT)
     progress = _progress(kp)
-    progress.mastery_levels["kp1"] = 1.0  # accuracy is high…
+    progress.mastery_levels["kp1"] = 1.0  # the posterior is high…
     assert policy.is_mastered(progress, kp) is False  # …but the gate is qualitative
     progress.qualitative_mastery["kp1"] = True
     assert policy.is_mastered(progress, kp) is True

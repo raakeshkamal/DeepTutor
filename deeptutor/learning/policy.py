@@ -143,7 +143,7 @@ def is_mastered(progress: LearningProgress, kp: KnowledgePoint) -> bool:
 
 def display_mastery(progress: LearningProgress, kp: KnowledgePoint) -> float:
     """A 0..1 number for the map UI. Qualitatively-mastered points show full;
-    otherwise the recency-weighted accuracy stands in."""
+    otherwise the BKT posterior stands in."""
     if kp.type in QUALITATIVE_TYPES and progress.qualitative_mastery.get(kp.id):
         return _QUALITATIVE_PASS_DISPLAY
     return float(progress.mastery_levels.get(kp.id, 0.0))
@@ -322,6 +322,7 @@ def next_objective(
             if item.knowledge_point_id == kp_id_value and not item.voided
         ][-2:]
         return len(recent) == 2 and all(item.result != "correct" for item in recent)
+
     for module in sorted(progress.modules, key=lambda m: m.order):
         for kp in module.knowledge_points:
             if is_mastered(progress, kp):

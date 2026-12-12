@@ -1,11 +1,12 @@
 """Tests for Mastery Path mastery updates from graded answers.
 
 The unified post-answer pipeline is ``LearningService.grade_and_record``: it
-grades one answer, recomputes mastery (recency-weighted with a low-confidence
-cap), advances the spaced-repetition state, rebuilds the review queue, and
-persists. The mastery tools (``mastery_grade``) fold every answer through
-exactly this pipeline, so mastery is updated deterministically with the
-expected answer held server-side. These tests assert that contract end to end.
+grades one answer, recomputes mastery (a Bayesian Knowledge Tracing posterior
+with a low-confidence cap), advances the spaced-repetition state, rebuilds the
+review queue, and persists. The mastery tools (``mastery_grade``) fold every
+answer through exactly this pipeline, so mastery is updated deterministically
+with the expected answer held server-side. These tests assert that contract end
+to end.
 """
 
 import pytest
@@ -45,14 +46,15 @@ def _make_progress(book_id="book1") -> LearningProgress:
 
 
 def test_compute_mastery_single_correct_is_capped_at_half():
-    """A single lucky answer cannot 'master' a point: 1 attempt caps at 0.5."""
-    assert compute_mastery([True]) == 0.5
+    """A single lucky answer cannot 'master' a point: the posterior is 0.66,
+    and the one-attempt cap holds the gate score at 0.5."""
+    assert compute_mastery([True]) == pytest.approx(0.5)
 
 
 def test_compute_mastery_cap_progression():
-    """Cap relaxes as evidence accumulates: 1->0.5, 2->0.8, 3+->uncapped."""
-    assert compute_mastery([True]) == 0.5
-    assert compute_mastery([True, True]) == 0.8
+    """The cap relaxes as evidence accumulates: 1 -> 0.5, 2 -> 0.8, 3+ -> none."""
+    assert compute_mastery([True]) == pytest.approx(0.5)
+    assert compute_mastery([True, True]) == pytest.approx(0.8)
     assert compute_mastery([True, True, True]) == pytest.approx(0.986, abs=0.002)
 
 
@@ -61,8 +63,10 @@ def test_compute_mastery_empty_is_zero():
 
 
 def test_compute_mastery_partial_correctness_scales():
-    """More correct answers within the recency window yield a higher score
-    (below the cap, where attempt count no longer clamps the result)."""
+    """A history with more correct answers scores higher than one with fewer.
+
+    The cap lifts after three attempts, so this compares uncapped histories.
+    """
     one_of_five = compute_mastery([True, False, False, False, False])
     two_of_five = compute_mastery([True, True, False, False, False])
     three_of_five = compute_mastery([True, True, True, False, False])
