@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, m as motion } from "framer-motion";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getModeBadgeLabel } from "@/features/chat/messages";
@@ -81,28 +81,54 @@ function rowHeight(count: number, hot: boolean): number {
   return hot ? 18 : 11;
 }
 
+/**
+ * The row height actually rendered. The fixed tiers above are minimums: when
+ * the track is taller than the tiers need, the rows stretch to fill it, the
+ * way the redesign's minimap spreads its ticks over the full transcript
+ * height instead of clustering them in the middle. Stretch is capped so a
+ * three-question rail does not become three enormous targets.
+ */
+function effectiveRowHeight(count: number, hot: boolean, cap: number | null): number {
+  const base = rowHeight(count, hot);
+  if (!cap || count <= 0) return base;
+  const room = Math.max(0, cap - TRACK_PAD_PX * 2);
+  return Math.min(Math.max(base, Math.floor(room / count)), 64);
+}
+
 /** Tick length: idle reads as a hairline, hover as a legible bar. */
 function tickWidth(weight: number, hot: boolean, emphasised: boolean): number {
   const base = hot ? 9 + weight * 14 : 5 + weight * 7;
   return Math.round(base + (emphasised ? (hot ? 5 : 3) : 0));
 }
 
-export function TurnNavigator({
+function TurnNavigatorView({
   entries,
   scrollRootRef,
   onJump,
   onJumpToBottom,
+  minGutterPx = MIN_GUTTER_PX,
 }: {
   entries: ChatOutlineEntry[];
   scrollRootRef: React.RefObject<HTMLDivElement | null>;
   /** Scroll the bubble carrying ``key`` into view and flash it. */
   onJump: (key: string) => void;
   onJumpToBottom: () => void;
+  /** Gutter width the rail needs before it shows. Surfaces whose
+   *  transcript uses the full window width raise this so the ticks
+   *  appear only when there is genuinely empty margin to spare. */
+  minGutterPx?: number;
 }) {
   const { t } = useTranslation();
   const railRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState<number | null>(null);
+  // The track's pixel cap, measured off the wrapper below. The old cap was a
+  // bare 62vh, which assumed the rail's wrapper was most of the viewport:
+  // on the mastery screen the gate card and composer now sit outside the
+  // scrollport, so 62vh overran it top and bottom and the ticks spilled
+  // over the gate card and the composer.
+  const [trackMaxH, setTrackMaxH] = useState<number | null>(null);
+  const trackCapRef = useRef<number | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [pointerInside, setPointerInside] = useState(false);
@@ -132,6 +158,21 @@ export function TurnNavigator({
     if (!rail || !wrapper) return;
 
     const measure = () => {
+      // Cap the track by the wrapper itself (minus the nav's own vertical
+      // padding), never exceeding the old viewport share. Computed first,
+      // before any early return: a hidden rail (narrow gutter) must still
+      // come back at the right height when the gutter opens up, instead of
+      // at the bare 62vh that overran the scrollport.
+      const cap = Math.floor(
+        Math.min(
+          wrapper.clientHeight - 16,
+          (typeof window === "undefined" ? 800 : window.innerHeight) * TRACK_MAX_VH,
+        ),
+      );
+      if (cap > 0) {
+        trackCapRef.current = cap;
+        setTrackMaxH((prev) => (prev === cap ? prev : cap));
+      }
       const column =
         scrollRootRef.current?.querySelector<HTMLElement>("[data-chat-column]");
       if (!column) return;
@@ -140,7 +181,7 @@ export function TurnNavigator({
         wrapper.getBoundingClientRect().left;
       const textGutter =
         gutter + (parseFloat(getComputedStyle(column).paddingLeft) || 0);
-      if (textGutter < MIN_GUTTER_PX) {
+      if (textGutter < minGutterPx) {
         setLeft(null);
         return;
       }
@@ -153,7 +194,7 @@ export function TurnNavigator({
     const ro = new ResizeObserver(measure);
     ro.observe(wrapper);
     return () => ro.disconnect();
-  }, [scrollRootRef, entries.length]);
+  }, [scrollRootRef, entries.length, minGutterPx]);
 
   // ─── Which tick is current? ───
   // Rect-based and coalesced to one pass per animation frame. Reading n
@@ -235,10 +276,11 @@ export function TurnNavigator({
   // here would anchor to the collapsed layout and then look misplaced.
   // Clamped so the card can never hang off the ends of a long rail.
   const parkCardAt = useCallback((index: number, count: number) => {
-    const row = rowHeight(count, true);
+    const row = effectiveRowHeight(count, true, trackCapRef.current);
     const trackHeight = Math.min(
       count * row + TRACK_PAD_PX * 2,
-      (typeof window === "undefined" ? 800 : window.innerHeight) * TRACK_MAX_VH,
+      trackCapRef.current ??
+        (typeof window === "undefined" ? 800 : window.innerHeight) * TRACK_MAX_VH,
     );
     const raw =
       TRACK_PAD_PX + index * row + row / 2 - (trackRef.current?.scrollTop ?? 0);
@@ -253,7 +295,7 @@ export function TurnNavigator({
   // Below three questions the rail is noise: everything is one flick away.
   if (entries.length < 3) return null;
 
-  const row = rowHeight(entries.length, hot);
+  const row = effectiveRowHeight(entries.length, hot, trackMaxH);
   const hovered = hoveredKey
     ? (entries.find((entry) => entry.key === hoveredKey) ?? null)
     : null;
@@ -262,7 +304,7 @@ export function TurnNavigator({
     <div
       ref={railRef}
       aria-hidden={left === null}
-      className="absolute top-1/2 z-20 -translate-y-1/2"
+      className="absolute inset-y-0 z-20"
       style={{
         left: left ?? 0,
         visibility: left === null ? "hidden" : "visible",
@@ -273,7 +315,7 @@ export function TurnNavigator({
         // Negative margins turn the padding into an invisible grab area:
         // the ticks are hairlines, so the pointer must be able to claim
         // the rail from a few px away in the empty gutter around them.
-        className="relative -my-2 -ml-2 py-2 pl-2 pr-4 transition-transform duration-300 ease-out motion-reduce:transition-none"
+        className="relative -ml-2 flex h-full flex-col py-2 pl-2 pr-4 transition-transform duration-300 ease-out motion-reduce:transition-none"
         style={{
           transform: `translateX(${hot ? 0 : -IDLE_RETREAT_PX}px)`,
         }}
@@ -285,8 +327,8 @@ export function TurnNavigator({
       >
         <div
           ref={trackRef}
-          className="hide-scrollbar flex flex-col overflow-y-auto overscroll-contain"
-          style={{ maxHeight: `${TRACK_MAX_VH * 100}vh` }}
+          className="hide-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+          style={{ maxHeight: trackMaxH ? `${trackMaxH}px` : `${TRACK_MAX_VH * 100}vh` }}
         >
           {entries.map((entry, index) => {
             const isActive = entry.key === activeKey;
@@ -391,3 +433,7 @@ export function TurnNavigator({
     </div>
   );
 }
+
+/** Memoised: callers re-rendering (tab switches, polls) must not rebuild the
+ *  tick rail; its entries only change when the messages do. */
+export const TurnNavigator = memo(TurnNavigatorView);

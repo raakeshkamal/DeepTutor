@@ -1,7 +1,7 @@
 """Image-generation service — text-to-image via the active model catalog.
 
 Public facade used by the chat tool, the API router and the config test runner.
-Config is resolved from ``services.imagegen`` exactly like llm/embedding/tts, so
+Config is resolved from ``services.imagegen`` exactly like llm/embedding, so
 image providers are configured through the same Settings catalog UI.
 """
 

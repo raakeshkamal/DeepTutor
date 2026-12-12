@@ -83,7 +83,6 @@ _CATALOG_MODEL_FIELDS = (
     "dimension",
     "supported_dimensions",
     "capabilities",
-    "voice",
     "response_format",
     "size",
     "quality",

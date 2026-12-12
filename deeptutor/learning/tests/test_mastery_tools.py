@@ -2670,6 +2670,19 @@ async def test_an_empty_profile_call_is_refused_with_the_fields_it_wanted(path_i
 
 
 @pytest.mark.asyncio
+async def test_profile_ignores_the_dispatcher_event_sink(path_id):
+    from deeptutor.tools.mastery_tool import MasteryProfileTool
+
+    result = await MasteryProfileTool().execute(
+        _mastery_path_id=path_id,
+        time_budget="two weeks",
+        event_sink=object(),
+    )
+    assert result.success is True, result.content
+    assert "recorded" in result.content
+
+
+@pytest.mark.asyncio
 async def test_mastery_assess_grades_without_any_source_packet(path_id, monkeypatch):
     """A missing source packet must not withhold a grade.
 

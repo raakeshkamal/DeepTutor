@@ -11,17 +11,20 @@ function source(file: string): string {
  * Renaming a path was implemented, then lost when the topic detail page was
  * rewritten — the component survived with no importer, so nothing failed. A
  * reachability check is the only kind of test that would have caught it.
+ * The overview page is gone now (a path opens straight into its session), so
+ * the editor lives in the session header instead; the guard moves with it.
  */
-test("a learner can rename a path from the topic detail page", () => {
-  const page = source("app/(workspace)/learning/mastery/[pathId]/page.tsx");
+test("a learner can rename a path from the session header", () => {
+  const study = source("components/space/learning/MasteryStudy.tsx");
+  const hook = source("hooks/useMasteryStudySession.ts");
   const title = source("components/space/learning/PathTitle.tsx");
 
-  assert.match(page, /import \{ PathTitle \}/);
-  assert.match(page, /<PathTitle/);
-  assert.match(page, /renameProgress\(pathId, name\)/);
-  // The write must land in local state: this page otherwise rediscovers
+  assert.match(study, /import \{ PathTitle \}/);
+  assert.match(study, /<PathTitle/);
+  assert.match(hook, /renameProgress\(pathId, name\)/);
+  // The write must land in local state: the header otherwise rediscovers
   // changes through the activity feed a poll interval later.
-  assert.match(page, /setTopic\(\(previous\) =>[\s\S]*?name: saved\.name/);
+  assert.match(hook, /setTopic\(\(previous\) =>[\s\S]*?name: saved\.name/);
   assert.match(title, /storedName/);
 });
 

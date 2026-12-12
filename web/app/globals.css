@@ -438,6 +438,15 @@
   scroll-behavior: auto;
 }
 
+/* History rows far outside the viewport skip layout and paint until the
+   reader scrolls near them. ``contain-intrinsic-size: auto`` remembers each
+   row's real height after its first render, so the scrollbar stays honest
+   on a 512-message transcript without paying to lay out all of it up front. */
+[data-chat-message-id] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
 /* ─── Prose: base ─── */
 .prose {
   @apply font-serif text-[16px];

@@ -388,9 +388,17 @@ async def migrate_watching_session(session_id: str):
 
 
 @router.get("/{session_id}")
-async def get_session(session_id: str):
+async def get_session(
+    session_id: str,
+    message_limit: int | None = Query(default=None, ge=1, le=500),
+    before_message_id: int | None = Query(default=None, ge=1),
+):
     store = get_session_store()
-    session = await store.get_session_with_messages(session_id)
+    session = await store.get_session_with_messages(
+        session_id,
+        message_limit=message_limit,
+        before_message_id=before_message_id,
+    )
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     _attach_orphaned_failed_turns(
@@ -745,3 +753,135 @@ async def record_quiz_results(session_id: str, payload: QuizResultsRequest):
         "notebook_count": notebook_count,
         "content": content,
     }
+
+
+# --- HTTP turn endpoint (generic: send one message to an existing session) ---
+from pydantic import BaseModel as _TurnRespBase  # noqa: E402
+
+
+class SessionTurnResponse(_TurnRespBase):
+    session_id: str
+    turn_id: str
+    status: str
+    content: str
+
+
+_TURN_PREFERENCE_FIELDS = (
+    "capability",
+    "workspace_mode",
+    "mastery_path_id",
+    "mastery_session_mode",
+    "knowledge_bases",
+    "language",
+    "tools",
+    "skills",
+    "mcp",
+    "persona",
+    "create_target",
+    "notebook_references",
+    "history_references",
+    "book_references",
+)
+
+
+@router.post("/{session_id}/turns", response_model=SessionTurnResponse)
+async def send_session_turn(session_id: str, body: TurnRequest):
+    """Send one turn to an existing session over plain HTTP and wait for its reply.
+
+    Body is a normal TurnRequest JSON (`content` is the message). Any field left
+    out falls back to the session's stored preferences, so `{"content": "continue"}`
+    continues the conversation as it was. This is the same work the browser does
+    with a `start_turn` WebSocket command, usable with curl/scripts/agents.
+    """
+    from deeptutor.services.session.protocol import NoLlmAccess
+    from deeptutor.services.workspace.models import WorkspaceError
+
+    if body.session_id and body.session_id != session_id:
+        raise HTTPException(status_code=400, detail="session_id in body does not match the path")
+
+    session = await get_session_store().get_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    prefs = session.get("preferences") or {}
+    explicit = body.model_fields_set
+    fill = {k: prefs[k] for k in _TURN_PREFERENCE_FIELDS if k in prefs and k not in explicit}
+    request = body.model_copy(update={"session_id": session_id, **fill})
+
+    turns = _turn_application_service()
+    try:
+        _, turn = await turns.start_turn(request)
+    except NoLlmAccess as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except (RuntimeError, WorkspaceError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    turn_id = str(turn.get("id") or "")
+    parts: list[str] = []
+    status = "completed"
+    async for event in turns.subscribe_turn(turn_id):
+        etype = str(event.get("type") or "")
+        if etype == "content":
+            parts.append(str(event.get("content") or ""))
+        elif etype == "done":
+            status = str((event.get("metadata") or {}).get("status") or "completed")
+            break
+        elif etype == "error":
+            status = "failed"
+            break
+    return SessionTurnResponse(
+        session_id=session_id,
+        turn_id=turn_id,
+        status=status,
+        content="".join(parts),
+    )
+
+
+# --- HTTP read-back endpoint: last N messages of a session, compact ---
+class SessionMessageItem(BaseModel):
+    id: int
+    role: str
+    content: str
+    created_at: float | None = None
+    capability: str | None = None
+
+
+class SessionMessagesResponse(BaseModel):
+    session_id: str
+    total: int
+    has_older: bool
+    messages: list[SessionMessageItem]
+
+
+@router.get("/{session_id}/messages", response_model=SessionMessagesResponse)
+async def list_session_messages(
+    session_id: str,
+    limit: int = Query(default=20, ge=1, le=200),
+    before_message_id: int | None = Query(default=None, ge=1),
+):
+    """Read back the last `limit` messages of a session, compact (id, role, content).
+
+    Same data as `GET /api/sessions/{session_id}` but small and paginated — for
+    reading back the tail of a conversation without downloading the whole transcript.
+    """
+    store = get_session_store()
+    session = await store.get_session_with_messages(
+        session_id, message_limit=limit, before_message_id=before_message_id
+    )
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    messages = [
+        SessionMessageItem(
+            id=int(m.get("id") or 0),
+            role=str(m.get("role") or ""),
+            content=str(m.get("content") or ""),
+            created_at=m.get("created_at"),
+            capability=m.get("capability"),
+        )
+        for m in session.get("messages", [])
+    ]
+    return SessionMessagesResponse(
+        session_id=session_id,
+        total=int(session.get("messages_total") or len(messages)),
+        has_older=bool(session.get("messages_has_older", False)),
+        messages=messages,
+    )

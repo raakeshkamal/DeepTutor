@@ -8,44 +8,30 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import binascii
 from collections.abc import AsyncIterator
+from copy import deepcopy
 
-from deeptutor.services.voice.discovery import selected_catalog
-
-MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_RESULT_BYTES = 40 * 1024 * 1024
-AUDIO_TYPES = {
-    "audio/wav": "sample.wav",
-    "audio/x-wav": "sample.wav",
-    "audio/mpeg": "sample.mp3",
-    "audio/mp3": "sample.mp3",
-    "audio/mp4": "sample.m4a",
-    "audio/x-m4a": "sample.m4a",
-    "audio/webm": "sample.webm",
-    "audio/ogg": "sample.ogg",
-    "audio/flac": "sample.flac",
-}
 
 
-def validate_input(service: str, text: str, audio: str, content_type: str) -> bytes:
-    if service not in {"search", "stt", "imagegen", "videogen"}:
+def selected_catalog(catalog: dict, service: str, profile_id: str, model_id: str | None) -> dict:
+    """A copy of *catalog* with *profile_id* and *model_id* active for *service*."""
+    snapshot = deepcopy(catalog)
+    bucket = snapshot.get("services", {}).get(service, {})
+    profile = next((p for p in bucket.get("profiles", []) if p.get("id") == profile_id), None)
+    if profile is None or (
+        service != "search" and not any(m.get("id") == model_id for m in profile.get("models", []))
+    ):
+        raise ValueError("The selected service configuration no longer exists.")
+    bucket["active_profile_id"], bucket["active_model_id"] = profile_id, model_id
+    return snapshot
+
+
+def validate_input(service: str, text: str) -> None:
+    if service not in {"search", "imagegen", "videogen"}:
         raise ValueError("Unsupported preview service.")
-    if service != "stt":
-        if not text.strip() or len(text) > 2000:
-            raise ValueError("Enter between 1 and 2000 characters.")
-        return b""
-    if content_type not in AUDIO_TYPES:
-        raise ValueError("Choose a WAV, MP3, M4A, WebM, OGG or FLAC audio file.")
-    if len(audio) > ((MAX_AUDIO_BYTES + 2) // 3) * 4:
-        raise ValueError("Audio samples must be at most 8 MB.")
-    try:
-        raw = base64.b64decode(audio, validate=True)
-    except (ValueError, binascii.Error) as exc:
-        raise ValueError("The audio sample could not be read.") from exc
-    if not raw or len(raw) > MAX_AUDIO_BYTES:
-        raise ValueError("Choose a non-empty audio sample of at most 8 MB.")
-    return raw
+    if not text.strip() or len(text) > 2000:
+        raise ValueError("Enter between 1 and 2000 characters.")
 
 
 def media_result(raw: bytes, content_type: str, kind: str) -> dict:
@@ -70,8 +56,6 @@ async def preview_events(
     profile_id: str,
     model_id: str | None,
     text: str,
-    audio: bytes = b"",
-    content_type: str = "",
 ) -> AsyncIterator[dict]:
     catalog = selected_catalog(catalog, service, profile_id, model_id)
     queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=16)
@@ -84,16 +68,6 @@ async def preview_events(
     async def execute() -> dict:
         if service == "search":
             return {"status": "unavailable", "detail": "Search is not part of this build."}
-        if service == "stt":
-            from deeptutor.services.voice import transcribe_audio
-
-            transcript = await transcribe_audio(
-                audio,
-                catalog=catalog,
-                filename=AUDIO_TYPES[content_type],
-                content_type=content_type,
-            )
-            return {"type": "result", "kind": "transcript", "text": transcript[:24000]}
         if service == "imagegen":
             from deeptutor.services.imagegen import generate_image
 

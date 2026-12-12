@@ -4,9 +4,6 @@ Image- and video-generation endpoints across OpenAI, Volcengine Ark (Seedream /
 Seedance) and compatible gateways share the same auth + base-URL conventions as
 the rest of the OpenAI-compatible cluster. This module factors out the few
 helpers both generation services need so each adapter stays thin.
-
-Voice keeps its own copy in ``services/voice/base.py`` — this module is
-deliberately scoped to image/video generation rather than refactoring voice.
 """
 
 from __future__ import annotations

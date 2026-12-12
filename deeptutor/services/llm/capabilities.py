@@ -296,7 +296,7 @@ MODEL_OVERRIDES: dict[str, dict[str, object]] = {
     # DeepSeek-V4.1-Flash is natively multimodal: the vision add-on of the
     # experimental V4 Flash became part of the main model. ``deepseek-flash``
     # is its name on DeepSeek's own API; gateways publish dated ids such as
-    # ``deepseek-v4.1-flash-1017``. Keep these overrides narrow so every other
+    # ``deepseek-v4.1-flash-1214``. Keep these overrides narrow so every other
     # DeepSeek text model stays fail-closed, and keep them vision-only so the
     # broader ``deepseek`` entry still supplies response-format and
     # thinking-tag handling. Gateways that namespace model ids (OpenRouter,

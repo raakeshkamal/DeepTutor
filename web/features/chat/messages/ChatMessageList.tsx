@@ -117,6 +117,7 @@ import { hasSettledFinalRound } from "@/features/chat/trace/selectors";
 import type { MessageTraceMetadata } from "@/features/chat/trace/memory";
 import { supportsSubmissionReplacement, type OrphanedFailedTurn } from "@/lib/session-api";
 import { useConsultationReference } from "@/hooks/useConsultationReference";
+import { useStableToolResultEvents } from "@/hooks/useStableToolResultEvents";
 import { usePartner } from "@/hooks/usePartnerRoster";
 import { AnswererMark } from "@/features/chat/trace/AnswererMark";
 import { answererOf, parseAnswerBy } from "@/features/chat/trace/answerer";
@@ -186,6 +187,10 @@ interface NotebookReferenceGroup {
   notebookName: string;
   count: number;
 }
+
+// One shared empty array: `msg.attachments ?? []` made a fresh array per
+// message on every render, which defeated the memoised file-card provider.
+const EMPTY_ATTACHMENTS: MessageAttachment[] = [];
 
 const MODE_BADGE_LABELS: Record<string, string> = {
   chat: "Chat",
@@ -1745,7 +1750,7 @@ export const UserMessage = memo(function UserMessage({
           </div>
         ) : null}
         {editing ? (
-          <div className="w-[min(620px,75vw)] rounded-2xl border border-[var(--primary)]/40 bg-[var(--secondary)] px-3 py-2.5 text-[14px] leading-relaxed text-[var(--foreground)] shadow-sm">
+          <div className="w-[min(620px,75vw)] rounded-2xl border border-[var(--primary)]/40 bg-[var(--secondary)] px-3 py-2.5 text-[15px] leading-relaxed text-[var(--foreground)] shadow-sm">
             <textarea
               autoFocus
               value={draft}
@@ -1766,7 +1771,7 @@ export const UserMessage = memo(function UserMessage({
               onCompositionStart={onCompositionStart}
               onCompositionEnd={onCompositionEnd}
               rows={Math.min(8, Math.max(2, draft.split("\n").length))}
-              className="w-full resize-none border-0 bg-transparent text-[14px] leading-relaxed text-[var(--foreground)] outline-none focus:outline-none"
+              className="w-full resize-none border-0 bg-transparent text-[15px] leading-relaxed text-[var(--foreground)] outline-none focus:outline-none"
             />
             <div className="mt-1 flex items-center justify-between gap-2">
               <span className="text-[10.5px] text-[var(--muted-foreground)]/80">
@@ -1796,7 +1801,7 @@ export const UserMessage = memo(function UserMessage({
         ) : (
           <div
             data-turn-bubble="true"
-            className="rounded-2xl bg-[var(--secondary)] px-4 py-2.5 text-[14px] leading-relaxed text-[var(--foreground)] shadow-sm"
+            className="rounded-2xl bg-[var(--secondary)] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--foreground)] shadow-sm"
           >
             {snap?.readingSelection ? (
               <ReadingPassageQuote
@@ -1820,7 +1825,7 @@ export const UserMessage = memo(function UserMessage({
                 {quoteText(a)}
               </div>
             ))}
-            <div dir="auto" className="whitespace-pre-wrap"><LearningText size={14}>{msg.content}</LearningText></div>
+            <div dir="auto" className="whitespace-pre-wrap"><LearningText size={15}>{msg.content}</LearningText></div>
           </div>
         )}
         {/* Recovery records are local to this browser. Keep their actions
@@ -1953,6 +1958,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   onOpenThread,
   onDeleteThread,
   onDetachThread,
+  objectiveKeyForMessage,
+  renderObjectiveCard,
 }: {
   messages: ChatMessageItem[];
   isStreaming: boolean;
@@ -2035,6 +2042,13 @@ export const ChatMessageList = memo(function ChatMessageList({
   onDeleteThread?: (thread: SessionSummary) => Promise<void>;
   /** Detach a thread from this message without deleting its conversation. */
   onDetachThread?: (thread: SessionSummary) => Promise<void>;
+  /** Mastery study only: the knowledge point each message belongs to, and
+   *  the card rendered where a new point's run starts. ``undefined`` means
+   *  the delayed lookup has not reached this message yet, so it stays in its
+   *  current section. Absent on the chat page, where the list renders flat
+   *  exactly as before. */
+  objectiveKeyForMessage?: (message: ChatMessageItem) => string | null | undefined;
+  renderObjectiveCard?: (knowledgePointId: string) => ReactNode;
 }) {
   const { t } = useTranslation();
   // One lookup for both bubbles; the map is memoized by the chat page, so a
@@ -2123,17 +2137,20 @@ export const ChatMessageList = memo(function ChatMessageList({
 
   // One pass for the whole conversation: a question posed in one turn can be
   // graded in a later one, and the card that asked it shows the verdict.
+  // Tool results are the only events that can change a verdict, so derive the
+  // three collections from a list that keeps its identity across text tokens.
+  const masteryToolResults = useStableToolResultEvents(visibleMessages);
   const masteryGrades = useMemo(
-    () => collectMasteryGrades(visibleMessages),
-    [visibleMessages],
+    () => collectMasteryGrades([{ events: masteryToolResults }]),
+    [masteryToolResults],
   );
   const masterySkips = useMemo(
-    () => collectMasterySkips(visibleMessages),
-    [visibleMessages],
+    () => collectMasterySkips([{ events: masteryToolResults }]),
+    [masteryToolResults],
   );
   const masteryAnswerRejections = useMemo(
-    () => collectMasteryAnswerRejections(visibleMessages),
-    [visibleMessages],
+    () => collectMasteryAnswerRejections([{ events: masteryToolResults }]),
+    [masteryToolResults],
   );
 
   const outlineStatusByIndex = useMemo(() => {
@@ -2242,9 +2259,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     }
   }
 
-  return (
-    <>
-      {messageRows.map(({ msg, originalIndex, pairedUserMessage }, rowIndex) => {
+  const rowElements = messageRows.map(({ msg, originalIndex, pairedUserMessage }, rowIndex) => {
         const i = originalIndex;
         if (msg.role === "user") {
           const sib =
@@ -2372,7 +2387,7 @@ export const ChatMessageList = memo(function ChatMessageList({
             data-chat-message-role={msg.role}
           >
             <InlineFileCardProvider
-              attachments={msg.attachments ?? []}
+              attachments={msg.attachments ?? EMPTY_ATTACHMENTS}
               events={msg.events}
               onOpen={onPreviewAttachment}
             >
@@ -2396,7 +2411,7 @@ export const ChatMessageList = memo(function ChatMessageList({
               />
             </InlineFileCardProvider>
             <GeneratedFileCards
-              attachments={msg.attachments ?? []}
+              attachments={msg.attachments ?? EMPTY_ATTACHMENTS}
               events={msg.events}
               content={msg.content}
               onOpen={onPreviewAttachment}
@@ -2491,9 +2506,51 @@ export const ChatMessageList = memo(function ChatMessageList({
             })()}
           </div>
         );
-      })}
-    </>
-  );
+      });
+
+  if (!objectiveKeyForMessage || !renderObjectiveCard) {
+    return <>{rowElements}</>;
+  }
+
+  // Wrap each run of one point's messages in its own section, headed by that
+  // point's card. The section is the card's sticky boundary: it docks while
+  // its own messages scroll under it and folds away as the next point's
+  // section arrives.
+  const grouped: ReactNode[] = [];
+  let sectionKey: string | null = null;
+  let sectionStart = 0;
+  let sectionRows: ReactNode[] = [];
+  const flushSection = () => {
+    if (!sectionRows.length) return;
+    if (sectionKey) {
+      grouped.push(
+        <section key={`obj-${sectionKey}-${sectionStart}`} className="objsec">
+          {renderObjectiveCard(sectionKey)}
+          {sectionRows}
+        </section>,
+      );
+    } else {
+      grouped.push(...sectionRows);
+    }
+    sectionRows = [];
+  };
+  messageRows.forEach((row, rowIndex) => {
+    const key = objectiveKeyForMessage(row.msg);
+    if (key === undefined) {
+      // A miss in the delayed lookup is not "no section": keep the reply in
+      // the section it is already in rather than moving it outside and back.
+      sectionRows.push(rowElements[rowIndex]);
+      return;
+    }
+    if (key !== sectionKey) {
+      flushSection();
+      sectionKey = key;
+      sectionStart = row.originalIndex;
+    }
+    sectionRows.push(rowElements[rowIndex]);
+  });
+  flushSection();
+  return <>{grouped}</>;
 });
 
 ChatMessageList.displayName = "ChatMessageList";

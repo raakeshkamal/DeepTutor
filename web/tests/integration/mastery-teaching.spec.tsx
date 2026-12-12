@@ -100,6 +100,8 @@ describe('mastery teaching beside a question', () => {
     expect(preview.some((item) => item.type === 'content')).toBe(false)
     rerender(conversation(preview, false))
     await assertTeaching()
+    // This fold was open while streaming, so its body stays mounted after
+    // settling — hidden under the collapsed fold, not rendered fresh.
     expect(screen.getByText(preamble.trim()).closest('.opacity-0')).not.toBeNull()
   })
 
@@ -112,7 +114,9 @@ describe('mastery teaching beside a question', () => {
       },
     })
     render(conversation([...events, event('done', { status: 'completed' })], false))
-    expect(screen.getByText(teaching).closest('.opacity-0')).not.toBeNull()
+    // Commentary folded before the card is not rendered until opened; the
+    // clarification card itself stays visible.
+    expect(screen.queryByText(teaching)).toBeNull()
     expect(screen.getByText('Which chapter should I check?').closest('.opacity-0')).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 """Video-generation service — text-to-video via the active model catalog.
 
 Public facade used by the chat tool, the API router and the config test runner.
-Config is resolved from ``services.videogen`` exactly like llm/embedding/tts, so
+Config is resolved from ``services.videogen`` exactly like llm/embedding, so
 video providers are configured through the same Settings catalog UI.
 
 Generation is an async task (submit → poll → download); pass ``progress`` to

@@ -2772,20 +2772,103 @@ class SQLiteSessionStore:
             event["session_id"] = session_id
         return events
 
-    def _get_messages_sync(self, session_id: str) -> list[dict[str, Any]]:
+    def _count_messages_sync(self, session_id: str) -> int:
         with self._connect() as conn:
-            rows = conn.execute(
+            row = conn.execute(
+                "SELECT COUNT(*) AS n FROM messages WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()
+            return int(row["n"]) if row is not None else 0
+
+    def _latest_context_budget_sync(self, session_id: str) -> dict[str, Any] | None:
+        """Newest measured context budget, for the composer's budget chip.
+
+        Canonical trace previews strip result-event metadata, so a paged
+        history load carries no budget at all; the newest measurement is
+        read straight from the stored turn events instead.
+        """
+        def extract(meta: Any) -> dict[str, Any] | None:
+            if not isinstance(meta, dict):
+                return None
+            budget = meta.get("context_budget")
+            if not isinstance(budget, dict) and isinstance(meta.get("metadata"), dict):
+                budget = meta["metadata"].get("context_budget")
+            if not isinstance(budget, dict):
+                return None
+            if not all(
+                isinstance(budget.get(key), (int, float))
+                for key in ("window", "used_tokens")
+            ):
+                return None
+            return budget
+
+        with self._connect() as conn:
+            row = conn.execute(
                 """
-                SELECT m.id, m.session_id, m.role, m.content, m.capability,
-                       m.events_json, m.attachments_json, m.metadata_json,
-                       m.created_at, m.parent_message_id, t.id AS trace_turn_id
-                FROM messages AS m
-                LEFT JOIN turns AS t ON t.assistant_message_id = m.id
-                WHERE m.session_id = ?
-                ORDER BY m.id ASC
+                SELECT te.metadata_json FROM turn_events AS te
+                JOIN turns AS t ON t.id = te.turn_id
+                WHERE t.session_id = ? AND te.metadata_json LIKE '%context_budget%'
+                ORDER BY te.id DESC LIMIT 1
                 """,
                 (session_id,),
-            ).fetchall()
+            ).fetchone()
+            if row is not None:
+                budget = extract(_json_loads(row["metadata_json"], {}))
+                if budget is not None:
+                    return budget
+            row = conn.execute(
+                """
+                SELECT events_json FROM messages
+                WHERE session_id = ? AND role = 'assistant'
+                  AND events_json LIKE '%context_budget%'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (session_id,),
+            ).fetchone()
+            if row is not None:
+                events = _json_loads(row["events_json"], [])
+                if isinstance(events, list):
+                    for event in reversed(events):
+                        if isinstance(event, dict) and event.get("type") == "result":
+                            budget = extract(event.get("metadata"))
+                            if budget is not None:
+                                return budget
+            return None
+
+    def _has_older_message_sync(self, session_id: str, before_id: int) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM messages WHERE session_id = ? AND id < ? LIMIT 1",
+                (session_id, before_id),
+            ).fetchone()
+            return row is not None
+
+    def _get_messages_sync(
+        self,
+        session_id: str,
+        limit: int | None = None,
+        before_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            where = "WHERE m.session_id = ?"
+            params: list[Any] = [session_id]
+            if before_id is not None:
+                where += " AND m.id < ?"
+                params.append(before_id)
+            sql = (
+                "SELECT m.id, m.session_id, m.role, m.content, m.capability, "
+                "m.events_json, m.attachments_json, m.metadata_json, "
+                "m.created_at, m.parent_message_id, t.id AS trace_turn_id "
+                "FROM messages AS m "
+                "LEFT JOIN turns AS t ON t.assistant_message_id = m.id "
+                f"{where} "
+            )
+            if limit is not None:
+                sql += "ORDER BY m.id DESC LIMIT ?"
+                params.append(limit)
+            else:
+                sql += "ORDER BY m.id ASC"
+            rows = conn.execute(sql, tuple(params)).fetchall()
             result: list[dict[str, Any]] = []
             for row in rows:
                 turn_id = row["trace_turn_id"]
@@ -2805,6 +2888,8 @@ class SQLiteSessionStore:
                     )
                     continue
                 result.append(self._serialize_message(row))
+        if limit is not None:
+            result.reverse()
         return result
 
     def _get_message_path_sync(self, session_id: str, leaf_message_id: int) -> list[dict[str, Any]]:
@@ -2893,8 +2978,14 @@ class SQLiteSessionStore:
 
         return await self._run(read)
 
-    async def get_messages(self, session_id: str) -> list[dict[str, Any]]:
-        return await self._run(self._get_messages_sync, session_id)
+    async def get_messages(
+        self,
+        session_id: str,
+        *,
+        limit: int | None = None,
+        before_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        return await self._run(self._get_messages_sync, session_id, limit, before_id)
 
     def _get_message_role_sync(self, session_id: str, message_id: int | str) -> str | None:
         with self._connect() as conn:
@@ -3360,12 +3451,35 @@ class SQLiteSessionStore:
             touch,
         )
 
-    async def get_session_with_messages(self, session_id: str) -> dict[str, Any] | None:
+    async def get_session_with_messages(
+        self,
+        session_id: str,
+        *,
+        message_limit: int | None = None,
+        before_message_id: int | None = None,
+    ) -> dict[str, Any] | None:
         session = await self.get_session(session_id)
         if session is None:
             return None
-        session["messages"] = await self.get_messages(session_id)
+        session["messages"] = await self.get_messages(
+            session_id, limit=message_limit, before_id=before_message_id
+        )
         redact_private_message_metadata(session["messages"])
+        if message_limit is not None:
+            session["context_budget"] = await self._run(
+                self._latest_context_budget_sync, session_id
+            )
+            session["messages_total"] = await self._run(
+                self._count_messages_sync, session_id
+            )
+            first = session["messages"][0] if session["messages"] else None
+            session["messages_has_older"] = bool(
+                first is not None
+                and isinstance(first.get("id"), int)
+                and await self._run(
+                    self._has_older_message_sync, session_id, int(first["id"])
+                )
+            )
         session["active_turns"] = await self.list_active_turns(session_id)
         return session
 

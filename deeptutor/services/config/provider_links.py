@@ -49,11 +49,6 @@ def provider_endpoint(
         "/api/embed",
         "/api/embeddings",
         "/v2/embed",
-        "/audio/speech",
-        "/audio/transcriptions",
-        "/tts/unidirectional/sse",
-        "/tts/unidirectional",
-        "/auc/bigmodel/recognize/flash",
         "/images/generations",
         "/videos/generations",
         "/chat/completions",
@@ -85,8 +80,6 @@ def _source_default_url(source: dict, service: str | None) -> str:
     from deeptutor.services.config.provider_runtime import (
         EMBEDDING_PROVIDERS,
         IMAGEGEN_PROVIDERS,
-        STT_PROVIDERS,
-        TTS_PROVIDERS,
         VIDEOGEN_PROVIDERS,
     )
     from deeptutor.services.provider_registry import (
@@ -108,8 +101,6 @@ def _source_default_url(source: dict, service: str | None) -> str:
     else:
         tables: dict[str, Any] = {
             "embedding": EMBEDDING_PROVIDERS,
-            "tts": TTS_PROVIDERS,
-            "stt": STT_PROVIDERS,
             "imagegen": IMAGEGEN_PROVIDERS,
             "videogen": VIDEOGEN_PROVIDERS,
         }

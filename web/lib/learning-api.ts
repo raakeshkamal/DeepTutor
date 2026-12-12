@@ -496,6 +496,8 @@ export interface MasteryTopic extends LearningOrigin {
   /** Null until the tutor has asked the learner about themselves. */
   learner_profile: LearnerProfile | null;
   session_count: number;
+  /** The session this path was last studied in; empty until the first one. */
+  latest_session_id?: string;
   updated_at: number;
 }
 

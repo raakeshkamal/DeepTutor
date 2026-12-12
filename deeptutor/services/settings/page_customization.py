@@ -21,7 +21,6 @@ class ComposerControls(BaseModel):
     mcp: bool = True
     partners: bool = True
     preferences: bool = True
-    voice: bool = True
 
 
 class ChatPageCustomization(BaseModel):

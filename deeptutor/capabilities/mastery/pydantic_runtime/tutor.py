@@ -70,6 +70,10 @@ If a step fails, report the result and stop that step when it is not retryable.
 When a tool result starts with "Retryable error:", correct only the named arguments
 and retry that same tool once in this turn. Do not repeat an unchanged call, and do
 not retry after a card was posted or a grade was saved.
+For mastery_quiz choice questions, expected_answer may be the option label or the
+exact option body. Any fenced code in an option body counts as a code choice, even
+a short snippet or single call; set code_task on that question, and inside a
+questions group put it on each code question leaf.
 Ask about learner preferences only when the current request needs clarification.
 Use ordinary text for the final reply. Do not call finish_mastery_turn yourself.
 """

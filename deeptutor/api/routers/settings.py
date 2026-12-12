@@ -153,13 +153,6 @@ DEFAULT_UI_SETTINGS = {
     # and the user hasn't seen yet) are ignored on read; missing names from a
     # legacy file fall back to the default (all on).
     "enabled_optional_tools": list(USER_TOGGLEABLE_TOOL_NAMES),
-    # When true, chat auto-plays each assistant reply via TTS. Per-user UI
-    # preference (not catalog); the chat surface also keeps a per-session
-    # override on top of this global default.
-    "voice_autoplay": False,
-    # When true, TTS verbalizes LaTeX into spoken math. When false, formulas
-    # are unwrapped from $ / $$ only. Default true (matches INTERFACE_DEFAULTS).
-    "voice_math_speak": True,
     # Seconds the chat UI waits for any turn event before declaring the
     # connection timed out. Bumped from 60 → 180 so slow tools (image/video
     # generation) don't trip it; user-adjustable in Settings > Network.
@@ -229,14 +222,6 @@ class UISettingsUpdate(DisplaySettings):
     content_line_spacing: Literal["compact", "normal", "relaxed"] = "normal"
 
 
-class VoiceAutoplayUpdate(BaseModel):
-    voice_autoplay: bool
-
-
-class VoiceMathSpeakUpdate(BaseModel):
-    voice_math_speak: bool
-
-
 class ChatResponseTimeoutUpdate(BaseModel):
     chat_response_timeout: int = Field(ge=CHAT_RESPONSE_TIMEOUT_MIN, le=CHAT_RESPONSE_TIMEOUT_MAX)
 
@@ -261,26 +246,11 @@ class EnabledToolsUpdate(BaseModel):
     enabled_tools: List[str]
 
 
-class VoicePreviewPayload(BaseModel):
-    catalog: dict[str, Any]
-    profile_id: str
-    model_id: str
-    text: str = Field(min_length=1, max_length=500)
-
-
-class VoiceDiscoveryPayload(BaseModel):
-    catalog: dict[str, Any]
-    profile_id: str
-    model_id: str
-
-
 class ServicePreviewPayload(BaseModel):
     catalog: dict[str, Any]
     profile_id: str
     model_id: str | None = None
     text: str = Field(default="", max_length=2000)
-    audio: str = Field(default="", max_length=11184812)
-    content_type: str = ""
 
 
 class CatalogPayload(BaseModel):
@@ -288,7 +258,7 @@ class CatalogPayload(BaseModel):
 
 
 class ProviderEditPayload(BaseModel):
-    service: Literal["llm", "task", "embedding", "search", "tts", "stt", "imagegen", "videogen"]
+    service: Literal["llm", "task", "embedding", "search", "imagegen", "videogen"]
     profile: dict[str, Any]
     connection: dict[str, Any] | None = None
     active_model_id: str | None = None
@@ -301,7 +271,7 @@ class RegistryEditPayload(BaseModel):
     ref: dict[str, Any] | None = None
     fields: dict[str, Any] | None = None
     service: (
-        Literal["llm", "task", "embedding", "search", "tts", "stt", "imagegen", "videogen"] | None
+        Literal["llm", "task", "embedding", "search", "imagegen", "videogen"] | None
     ) = None
     profile_id: str | None = None
     model_id: str | None = None
@@ -318,8 +288,6 @@ class CatalogServicePayload(BaseModel):
         "task",
         "embedding",
         "search",
-        "tts",
-        "stt",
         "imagegen",
         "videogen",
     ]
@@ -637,8 +605,6 @@ def _provider_choices() -> dict[str, list[dict[str, Any]]]:
         EMBEDDING_PROVIDERS,
         IMAGEGEN_PROVIDERS,
         SEARCH_PROVIDERS,
-        STT_PROVIDERS,
-        TTS_PROVIDERS,
         VIDEOGEN_PROVIDERS,
     )
     from deeptutor.services.provider_registry import PROVIDERS
@@ -719,35 +685,6 @@ def _provider_choices() -> dict[str, list[dict[str, Any]]]:
         }
         for name in sorted(DEPRECATED_SEARCH_PROVIDERS)
     ]
-    from deeptutor.services.voice.options import voice_options
-
-    tts = sorted(
-        [
-            {
-                "value": name,
-                "label": spec.label,
-                "base_url": spec.default_api_base,
-                "default_model": spec.default_model,
-                "default_voice": spec.default_voice,
-                "voice_options": voice_options(name, "tts"),
-            }
-            for name, spec in TTS_PROVIDERS.items()
-        ],
-        key=lambda p: p["label"].lower(),
-    )
-    stt = sorted(
-        [
-            {
-                "value": name,
-                "label": spec.label,
-                "base_url": spec.default_api_base,
-                "default_model": spec.default_model,
-                "voice_options": voice_options(name, "stt"),
-            }
-            for name, spec in STT_PROVIDERS.items()
-        ],
-        key=lambda p: p["label"].lower(),
-    )
     imagegen = sorted(
         [
             {
@@ -778,8 +715,6 @@ def _provider_choices() -> dict[str, list[dict[str, Any]]]:
         "task": llm,
         "embedding": embedding,
         "search": search,
-        "tts": tts,
-        "stt": stt,
         "imagegen": imagegen,
         "videogen": videogen,
     }
@@ -817,16 +752,12 @@ def _connection_targets() -> list[dict[str, Any]]:
     from deeptutor.services.config.provider_runtime import (
         EMBEDDING_PROVIDERS,
         IMAGEGEN_PROVIDERS,
-        STT_PROVIDERS,
-        TTS_PROVIDERS,
         VIDEOGEN_PROVIDERS,
     )
     from deeptutor.services.provider_registry import PROVIDERS
 
     service_tables: dict[str, dict[str, Any]] = {
         "embedding": {k: v for k, v in EMBEDDING_PROVIDERS.items() if k != "custom_openai_sdk"},
-        "tts": TTS_PROVIDERS,
-        "stt": STT_PROVIDERS,
         "imagegen": IMAGEGEN_PROVIDERS,
         "videogen": VIDEOGEN_PROVIDERS,
     }
@@ -858,8 +789,6 @@ def _connection_targets() -> list[dict[str, Any]]:
                 entry["default_dim"] = (
                     str(service_spec.default_dim) if service_spec.default_dim else ""
                 )
-            if service_name == "tts":
-                entry["default_voice"] = service_spec.default_voice
             services[service_name] = entry
         targets.append(
             {
@@ -1850,7 +1779,7 @@ async def apply_catalog_service(payload: CatalogServicePayload):
 
     Provider dialogs use this narrower commit path for their Done action. A
     user may still have unrelated edits elsewhere in Settings, and closing an
-    STT dialog must not silently promote those edits too.
+    provider dialog must not silently promote those edits too.
     """
 
     _require_settings_admin()
@@ -1879,7 +1808,7 @@ async def apply_catalog_service(payload: CatalogServicePayload):
 
     # A previously saved draft contains a full catalog. Keep it, but advance
     # this one service to the value that is now live; otherwise reloading the
-    # page would resurrect the pre-apply STT configuration over the live one.
+    # page would resurrect the pre-apply configuration over the live one.
     draft_catalog = stored_draft.get("catalog")
     if isinstance(draft_catalog, dict):
         draft_catalog.setdefault("services", {})[payload.service] = deepcopy(
@@ -2072,29 +2001,6 @@ async def update_language(update: LanguageUpdate):
     return {"language": update.language}
 
 
-@router.put("/voice-autoplay")
-async def update_voice_autoplay(update: VoiceAutoplayUpdate):
-    """Persist the global default for auto-playing chat replies via TTS.
-
-    A personal UI preference (any authenticated user); the chat surface layers
-    a per-session override on top of this value.
-    """
-    patch_ui_settings(voice_autoplay=update.voice_autoplay)
-    return {"voice_autoplay": update.voice_autoplay}
-
-
-@router.put("/voice-math-speak")
-async def update_voice_math_speak(update: VoiceMathSpeakUpdate):
-    """Persist whether TTS verbalizes LaTeX as spoken math.
-
-    A personal UI preference (any authenticated user). The voice router reads
-    this on each synthesis call; chat does not send a per-request override.
-    Dollar-sign delimiters are stripped even when this is off.
-    """
-    patch_ui_settings(voice_math_speak=update.voice_math_speak)
-    return {"voice_math_speak": update.voice_math_speak}
-
-
 @router.put("/chat-response-timeout")
 async def update_chat_response_timeout(update: ChatResponseTimeoutUpdate):
     """Persist how long the chat UI waits for a turn event before timing out.
@@ -2232,70 +2138,18 @@ async def update_enabled_tools(update: EnabledToolsUpdate):
     return {"enabled_optional_tools": sanitized}
 
 
-@router.post("/voice/voices")
-async def list_voice_choices(payload: VoiceDiscoveryPayload):
-    """Read live account voices for a draft selection, without applying it."""
-    _require_settings_admin()
-    from deeptutor.services.voice.discovery import discover_voices
-
-    service = get_model_catalog_service()
-    current = service.load()
-    saved = get_settings_draft_service().load().get("catalog")
-    source = restore_catalog_secrets(saved, current) if isinstance(saved, dict) else current
-    catalog = service.resolve_connections(restore_catalog_secrets(payload.catalog, source))
-    try:
-        result = await discover_voices(catalog, payload.profile_id, payload.model_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return Response(
-        json.dumps(result), media_type="application/json", headers={"Cache-Control": "no-store"}
-    )
-
-
-@router.post(
-    "/voice/preview",
-    response_class=Response,
-    responses={200: {"content": {"audio/wav": {}, "audio/mpeg": {}}}},
-)
-async def preview_voice(payload: VoicePreviewPayload) -> Response:
-    """Audition the model being edited without saving or activating its catalog."""
-    _require_settings_admin()
-    from deeptutor.services.voice.base import VoiceProviderError, VoiceProviderTimeout
-    from deeptutor.services.voice.preview import preview_failure_message, synthesize_preview
-
-    service = get_model_catalog_service()
-    current = service.load()
-    saved = get_settings_draft_service().load().get("catalog")
-    # Restore the saved draft against live first; a missing draft secret must
-    # not replace an incoming mask with None before live can resolve it.
-    source = restore_catalog_secrets(saved, current) if isinstance(saved, dict) else current
-    catalog = restore_catalog_secrets(payload.catalog, source)
-    catalog = service.resolve_connections(catalog)
-    try:
-        audio, content_type = await synthesize_preview(
-            catalog, payload.profile_id, payload.model_id, payload.text
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except VoiceProviderTimeout as exc:
-        raise HTTPException(status_code=504, detail=str(exc)) from exc
-    except VoiceProviderError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=preview_failure_message(exc),
-        ) from exc
-    return Response(audio, media_type=content_type, headers={"Cache-Control": "no-store"})
-
-
 @router.post("/services/{service}/preview")
 async def preview_service(service: str, payload: ServicePreviewPayload):
     """Stream a real result from the selected draft without applying it."""
     _require_settings_admin()
-    from deeptutor.services.settings.service_preview import preview_events, validate_input
-    from deeptutor.services.voice.discovery import selected_catalog
+    from deeptutor.services.settings.service_preview import (
+        preview_events,
+        selected_catalog,
+        validate_input,
+    )
 
     try:
-        audio = validate_input(service, payload.text, payload.audio, payload.content_type)
+        validate_input(service, payload.text)
         catalog_service = get_model_catalog_service()
         current = catalog_service.load()
         saved = get_settings_draft_service().load().get("catalog")
@@ -2314,8 +2168,6 @@ async def preview_service(service: str, payload: ServicePreviewPayload):
             payload.profile_id,
             payload.model_id,
             payload.text,
-            audio,
-            payload.content_type,
         ):
             yield json.dumps(event, ensure_ascii=False) + "\n"
 

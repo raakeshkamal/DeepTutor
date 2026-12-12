@@ -30,9 +30,13 @@ export function PathTitle({
   displayName,
   storedName,
   onRename,
+  titleClass = PAGE_TITLE_CLASS,
 }: {
   /** What the learner sees — may be derived when the path has no name yet. */
   displayName: string;
+  /** Title sizing: the page-title face by default, the session header's
+   *  compact face when embedded there. */
+  titleClass?: string;
   /**
    * What is actually stored, which is what the editor opens with. Seeding the
    * field with a derived label would let "save" pin that placeholder as the
@@ -82,7 +86,7 @@ export function PathTitle({
     setEditing(false);
   };
 
-  const TITLE_TYPE = PAGE_TITLE_CLASS;
+  const TITLE_TYPE = titleClass;
 
   if (!editing) {
     return (

@@ -1,0 +1,284 @@
+/* ==========================================================================
+   Home page. Same shell, same cards, same rings as the session page.
+   The objective card does not dock or fold here: on home it is at rest.
+   ========================================================================== */
+.gatehead{position:static}
+.gatehead.slim{padding:20px 24px;margin-bottom:30px;box-shadow:none}
+
+.home-head{margin:2px 0 22px}
+.home-head h1{
+  margin:0;font-size:25px;font-weight:700;letter-spacing:-.015em;color:var(--ink);
+}
+.home-head p{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--muted);max-width:62ch}
+
+.hero-foot{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  border-top:1px solid var(--line-soft);margin-top:18px;padding-top:16px;
+}
+.hero-foot .see-map{color:var(--blue);font-weight:600;font-size:14px}
+.hero-foot .hero-note{margin-left:auto;font-size:12.5px;color:var(--faint)}
+
+.home-list{padding:8px 18px 10px;margin-top:22px}
+.home-list-head{padding:10px 4px 4px}
+.home-row{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:12px 4px;border-top:1px solid var(--line-soft);
+  color:inherit;text-decoration:none;
+}
+.home-row:hover{background:var(--line-soft);border-radius:8px}
+.home-row .oring{margin-top:1px}
+.home-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.home-row-title{font-size:14.5px;font-weight:650;color:var(--ink);line-height:1.4}
+.home-row-sub{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:1px}
+.home-row-when{flex:none;font-size:11.5px;color:var(--faint);white-space:nowrap;padding-top:3px}
+
+.pathlink{display:flex;flex:1;min-width:0;color:inherit;text-decoration:none}
+.pathmeta{display:flex;flex-direction:column;min-width:0}
+.osub{display:block;font-size:11px;color:var(--faint);margin-top:1px;font-variant-numeric:tabular-nums}
+
+.home-foot{margin-top:20px;font-size:12px;line-height:1.6;color:var(--faint)}
+.home-foot code{font-family:var(--mono);font-size:11.5px}
+
+@media (max-width:980px){
+  .home-head h1{font-size:22px}
+  .hero-foot .hero-note{display:none}
+}
+
+/* Plain header actions (not the session tab pill), and no fold caps on home:
+   the transition max-heights in chat-extra would clip long titles here. */
+.head-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.gatehead .qhead,
+.gatehead .gatetitle,
+.gatehead .gatesentence,
+.gatehead .whynow{max-height:none;overflow:visible}
+
+/* ==========================================================================
+   Topic atlas — the live grid (TopicAtlas / TopicMapCard), improved:
+   titles wrap to two lines, due and waiting facts appear once per card.
+   ========================================================================== */
+.atlas{max-width:1680px;margin:0 auto;padding:30px 34px 70px}
+.atlas-sub{margin:0 0 20px;font-size:14.5px;line-height:1.55;color:var(--muted);max-width:72ch}
+
+.review-banner{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--line-soft);
+  padding:14px 16px;color:var(--ink);
+}
+.banner-icon{
+  flex:none;width:36px;height:36px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);
+}
+.banner-text{flex:1;min-width:220px}
+.banner-title{font-size:14.5px;font-weight:600}
+.banner-sub{margin-top:2px;font-size:12px;color:var(--muted);line-height:1.5}
+.banner-btn{display:inline-flex;align-items:center;gap:6px;flex:none}
+.banner-btn svg{display:block}
+
+.path-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;
+  margin-top:22px;align-items:stretch;
+}
+.path-card{
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  color:inherit;text-decoration:none;
+  transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+}
+.path-card:hover{
+  border-color:#bdb39a;
+  box-shadow:0 1px 2px rgba(48,40,20,.05),0 10px 26px rgba(48,40,20,.08);
+  transform:translateY(-1px);
+}
+body[data-theme="dark"] .path-card:hover{border-color:var(--muted);box-shadow:none}
+.path-main{display:flex;gap:12px;padding:16px;flex:1;min-width:0}
+.path-icon{
+  flex:none;width:40px;height:40px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--line-soft);color:var(--muted);
+}
+.path-text{flex:1;min-width:0}
+.path-text h3{
+  margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.path-desc{
+  margin:4px 0 0;font-size:12px;line-height:1.5;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.path-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.path-side time{font-size:11px;color:var(--faint);white-space:nowrap}
+.progress-ring{position:relative;width:34px;height:34px;flex:none}
+.progress-ring svg{transform:rotate(-90deg);display:block}
+.pring-track{fill:none;stroke:var(--line)}
+.pring-arc{fill:none;stroke:var(--ink-soft);stroke-linecap:round}
+.pring-arc.full{stroke-linecap:butt}
+.progress-ring>span{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-soft);
+}
+.path-foot{
+  display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;
+  border-top:1px solid var(--line);padding:10px 16px;
+  font-size:11px;line-height:1.5;color:var(--muted);
+}
+.chip-due{color:var(--rust);font-weight:650}
+.chip-wait{color:var(--blue);font-weight:650}
+
+@media (max-width:1360px){
+  .path-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .atlas{padding:20px 18px 44px}
+  .path-grid{grid-template-columns:minmax(0,1fr)}
+  .banner-btn{width:100%;justify-content:center}
+}
+
+/* ==========================================================================
+   Learning tracker — inspired by the reference stats page: streak card with
+   last-seven-days bars over a year heatmap. Colours stay on the mockup blues.
+   ========================================================================== */
+.tracker{position:relative;margin-top:22px;padding:22px 24px 14px;overflow:visible}
+.tracker-top{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap}
+.tracker-streak{min-width:240px}
+.tracker-streak h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.streak-big{margin-top:10px;font-size:34px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
+.streak-big span{font-size:17px;font-weight:600}
+.streak-status{margin-top:6px;font-size:13px;font-weight:600}
+.streak-hit{color:var(--blue);display:inline-flex;align-items:center;gap:5px}
+.streak-miss{color:var(--muted);font-weight:500}
+.goal-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.goal-legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+.tracker-week{display:flex;gap:10px;margin-left:auto;align-items:flex-end}
+.tracker-week .bar{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  background:none;border:0;padding:0;cursor:pointer;width:34px;
+}
+.bar-track{
+  width:16px;height:104px;border-radius:99px;background:var(--line-soft);
+  display:flex;align-items:flex-end;overflow:hidden;position:relative;
+}
+.bar-fill{
+  width:100%;border-radius:99px;display:flex;align-items:flex-end;justify-content:center;
+  color:#fff;padding-bottom:5px;transition:height .3s ease;
+}
+.bar-fill svg{display:block}
+.bar-day{font-size:11px;color:var(--muted);font-weight:600}
+.bar-num{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;min-height:14px}
+.bar.today .bar-day{color:var(--ink)}
+.bar:hover .bar-track,.bar:focus-visible .bar-track{box-shadow:inset 0 0 0 2px var(--blue-tint)}
+
+.lvl0{background:var(--line-soft)}
+.lvl1{background:#b3ab97}
+.lvl2{background:#8aa8ea}
+.lvl3{background:var(--blue)}
+.lvl4{background:var(--blue-dark,#1b3f96)}
+body[data-theme="dark"] .lvl1{background:#565b4a}
+body[data-theme="dark"] .lvl2{background:#4a5a86}
+body[data-theme="dark"] .lvl4{background:#bcd0fa}
+
+.tracker-stats{
+  display:flex;flex-wrap:wrap;gap:18px 56px;
+  border-top:1px solid var(--line-soft);margin-top:20px;padding-top:16px;
+}
+.tstat-label{display:block;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted)}
+.tstat-value{display:block;margin-top:2px;font-size:24px;font-weight:750;color:var(--ink)}
+.tstat-value small{font-size:13px;font-weight:500;color:var(--muted)}
+
+.heat-wrap{margin-top:18px;overflow-x:auto;padding-bottom:4px}
+.heat-months{
+  display:grid;grid-template-columns:repeat(26,minmax(13px,1fr));gap:3px;
+  font-size:11px;color:var(--muted);margin-bottom:6px;min-width:520px;
+}
+.heat-body{display:flex;gap:8px;align-items:stretch;min-width:560px}
+.heat-grid{
+  display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;gap:3px;
+  grid-auto-columns:13px;flex:1;
+}
+.heat-cell{
+  width:13px;height:13px;border-radius:3px;border:0;padding:0;cursor:pointer;
+  transition:transform .1s ease;
+}
+.heat-cell:hover,.heat-cell:focus-visible{transform:scale(1.25);outline:2px solid var(--blue);outline-offset:1px}
+.heat-cell.future{background:transparent;cursor:default}
+.heat-cell.today{box-shadow:inset 0 0 0 1.5px var(--rust)}
+.heat-days{
+  display:grid;grid-template-rows:repeat(7,13px);gap:3px;
+  font-size:9.5px;color:var(--faint);align-content:start;
+}
+.heat-days span{display:flex;align-items:center;height:13px}
+.heat-legend{
+  display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;
+  font-size:11px;color:var(--muted);
+}
+.heat-legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block}
+.tracker-note{margin:10px 0 0;font-size:11.5px;color:var(--faint)}
+
+.tracker-pop{
+  position:absolute;z-index:35;width:min(300px,calc(100vw - 32px));
+  padding:14px 16px 12px;border-radius:14px;
+  border:1px solid var(--blue-line);background:var(--blue-tint);
+  box-shadow:0 18px 44px -16px rgba(20,18,10,.35);
+}
+body[data-theme="dark"] .tracker-pop{box-shadow:0 18px 44px -16px rgba(0,0,0,.6)}
+.tracker-pop .pop-date{
+  display:inline-block;padding:3px 10px;border-radius:6px;
+  background:color-mix(in srgb,var(--blue) 14%,transparent);
+  color:var(--blue);font-size:12.5px;font-weight:650;
+}
+.tracker-pop .pop-count{margin-top:10px;font-size:14px;color:var(--ink-soft)}
+.tracker-pop .pop-count strong{font-size:24px;font-weight:750;color:var(--ink)}
+.tracker-pop .pop-rows{
+  margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);
+}
+.tracker-pop .pop-row{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;
+  font-size:13px;font-weight:650;color:var(--green);
+}
+.tracker-pop .pop-row + .pop-row{border-top:1px solid var(--line-soft)}
+.tracker-pop .pop-row.miss{color:var(--muted);font-weight:550}
+.tracker-pop .pop-row .pop-val{margin-left:auto;font-variant-numeric:tabular-nums}
+.tracker-pop .pop-paths{margin-top:10px;font-size:11px;font-weight:650;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted)}
+.tracker-pop .pop-path{
+  display:flex;justify-content:space-between;gap:12px;margin-top:6px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 12px;font-size:12.5px;color:var(--ink-soft);
+}
+.tracker-pop .pop-path b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+@media (max-width:760px){
+  .tracker{padding:18px 16px 12px}
+  .tracker-week{margin-left:0}
+  .bar-track{height:76px;width:14px}
+}
+
+/* Heatmap columns stretch to the box width, months aligned to the same tracks. */
+.heat-wrap{max-width:920px}
+.heat-months{grid-template-columns:repeat(26,minmax(0,1fr));min-width:0}
+.heat-body{min-width:0}
+.heat-grid{grid-template-columns:repeat(26,minmax(0,1fr))}
+.heat-cell{width:auto}
+body[data-theme="dark"] .lvl4{background:#7fa1e8}
+
+/* Tracker day rows are facts, not goals: neutral ink, no checkmarks. */
+.tracker-pop .pop-row{color:var(--ink-soft);font-weight:550}
+.tracker-pop .pop-row .pop-val{color:var(--ink);font-weight:650}
+
+/* Tracker colours come from our own rust scale, not the reference's blues. */
+.lvl1{background:#c9bda6}
+.lvl2{background:#e0aa7e}
+.lvl3{background:#c47a45}
+.lvl4{background:var(--rust)}
+body[data-theme="dark"] .lvl2{background:#8a5a36}
+body[data-theme="dark"] .lvl3{background:#c47a45}
+body[data-theme="dark"] .lvl4{background:#e0916b}
+.tracker-pop .pop-date{
+  background:color-mix(in srgb,var(--rust) 14%,transparent);
+  color:var(--rust);
+}
+.heat-cell:hover,.heat-cell:focus-visible{outline-color:var(--rust)}

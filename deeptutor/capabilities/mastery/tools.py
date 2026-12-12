@@ -315,7 +315,7 @@ def _normalize_quiz_contract(
         raise ValueError(
             "Choice expected_answer must be an option label such as A/B/C/D, "
             "or uniquely match one full option body. Retry mastery_quiz with "
-            "the correct label."
+            "the option label or exact option body."
         )
     return question_type, options, resolved_expected
 
@@ -1400,10 +1400,11 @@ class MasteryQuizTool(BaseTool):
                 "open the qualitative gate; that still needs the learner's explanation via "
                 "mastery_assess. Code choices must be fenced and indented in EACH "
                 "options[].body, not only in question; unformatted code is rejected — "
-                "fix the formatting and retry this turn. Set code_task for code choices: "
-                "select_program puts candidate programs only in options, predict_output "
-                "shows input but not its output, debug_code shows faulty code but not "
-                "the fix."
+                "fix the formatting and retry this turn. Any fenced code block in an "
+                "option body counts as a code choice, even a short snippet or a single "
+                "call, and requires code_task: select_program puts candidate programs "
+                "only in options, predict_output shows input but not its output, "
+                "debug_code shows faulty code but not the fix."
             ),
             parameters=[
                 ToolParameter(
@@ -1433,17 +1434,23 @@ class MasteryQuizTool(BaseTool):
                     required=False,
                     enum=list(CODE_TASKS),
                     description=(
-                        "Required for code choices; omit otherwise. select_program: "
-                        "programs only in options. predict_output: input code shown, "
-                        "output hidden. debug_code: faulty code shown, fix hidden. "
-                        "Declare the real task; never change it to bypass validation. "
-                        "In groups, set it on each code question."
+                        "Required for code choices; omit otherwise. Any fenced code block "
+                        "in an option body counts as a code choice, even a short snippet "
+                        "or a single call. select_program: programs only in options. "
+                        "predict_output: input code shown, output hidden. debug_code: "
+                        "faulty code shown, fix hidden. Declare the real task; never "
+                        "change it to bypass validation. In groups, set it on each code "
+                        "question leaf, not on the group wrapper."
                     ),
                 ),
                 ToolParameter(
                     name="expected_answer",
                     type="string",
-                    description="The correct answer, used only server-side for grading. For choice questions, pass the exact full body text of the correct option, never its letter.",
+                    description=(
+                        "The correct answer, used only server-side for grading. For "
+                        "choice questions, pass the option label such as A/B/C/D, or "
+                        "the exact full body text of the correct option."
+                    ),
                     # The learner is looking at this question, and the trace
                     # that records the call is theirs to expand.
                     sensitive=True,
@@ -2586,8 +2593,9 @@ def _assessment_packet_blocked(store: Any, progress: Any, kp_id: str) -> bool:
     """True when a selected-material objective has no assessment-usable packet.
 
     Teaching-first turns only ever store focus-scoped packets, which the
-    assessment gate always refuses. Text-only objectives never need a packet,
-    and material/scope problems keep their existing error path.
+    assessment gate always refuses. Objectives with no selected material
+    never need a packet, and material/scope problems keep their existing
+    error path.
     """
     from deeptutor.learning.lesson_evidence import (
         SCHEMA,
@@ -3122,7 +3130,41 @@ class MasteryProfileTool(BaseTool):
                         "or your own explanation. Upsert supplies the whole entry; remove "
                         "supplies only kind/op/key. Limits: 6 preferences, 12 observations."
                     ),
-                    items=TeachingUpdate.model_json_schema(),
+                    items={
+                        **TeachingUpdate.model_json_schema(),
+                        # The Python validator can say "upsert needs text", but the
+                        # model only sees this JSON schema. State the conditional
+                        # requirements here so a missing field is rejected at the
+                        # boundary with a named error instead of after a round trip.
+                        "allOf": [
+                            {
+                                "if": {
+                                    "properties": {"op": {"const": "upsert"}},
+                                    "required": ["op"],
+                                },
+                                "then": {"required": ["text"]},
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "op": {"const": "upsert"},
+                                        "kind": {"const": "observation"},
+                                    },
+                                    "required": ["op", "kind"],
+                                },
+                                "then": {"required": ["knowledge_point_id"]},
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "basis": {"const": "learner_report"}
+                                    },
+                                    "required": ["basis"],
+                                },
+                                "then": {"required": ["evidence"]},
+                            },
+                        ],
+                    },
                 ),
                 ToolParameter(
                     name="expected_revision",
@@ -3172,6 +3214,37 @@ class MasteryProfileTool(BaseTool):
             )
             if key in kwargs and kwargs[key] is not None and str(kwargs[key]).strip()
         }
+        unknown = sorted(
+            str(key)
+            for key in kwargs
+            if not str(key).startswith("_")
+            and str(key)
+            not in {
+                "prior_knowledge",
+                "target_level",
+                "time_budget",
+                "preferences",
+                "teaching_strategy",
+                "notes",
+                "teaching_updates",
+                "expected_revision",
+                "clear_fields",
+                "clear_request",
+                # Injected by the turn dispatcher for streaming progress, not
+                # a learner-profile field. Other tools consume it; this one
+                # simply has no use for it.
+                "event_sink",
+            }
+        )
+        if unknown:
+            return ToolResult(
+                content=(
+                    "mastery_profile does not accept field(s): "
+                    + ", ".join(unknown)
+                    + ". Nothing was recorded."
+                ),
+                success=False,
+            )
         updates = kwargs.get("teaching_updates")
         clear_fields = kwargs.get("clear_fields")
         if not fields and updates is None and not clear_fields:
@@ -4258,7 +4331,7 @@ __all__ = [
 
 
 class MasteryPrepareLessonTool(BaseTool):
-    """Demand-driven preparation; the loop only delivers validated cached pages."""
+    """Demand-driven preparation; the loop only delivers validated cached sources."""
 
     def get_definition(self) -> ToolDefinition:
         return ToolDefinition(
@@ -4340,6 +4413,6 @@ class MasteryPrepareLessonTool(BaseTool):
         return ToolResult(
             content=lesson_context(evidence)
             if evidence
-            else "This objective has no selected PDF materials.",
+            else "This objective has no indexed source materials.",
             public_result={"content": "Lesson source evidence prepared privately."},
         )

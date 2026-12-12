@@ -129,7 +129,7 @@ PARSER_REPORT_REASONS: frozenset[str] = frozenset(
     {"not_configured", "update_required", "models_missing", "cli_missing"}
 )
 
-#: Catalog services the install cannot do without.  Everything else -- speech,
+#: Catalog services the install cannot do without.  Everything else --
 #: image and video generation, even web search -- is opt-in, and reporting it
 #: as a fault for being unset is how a readiness view turns into noise.
 #: ``embedding`` joins this set only once a knowledge base exists to need it.
@@ -140,8 +140,6 @@ _SERVICE_LABELS = {
     "task": "Task model",
     "embedding": "Embedding model",
     "search": "Web search",
-    "tts": "Text to speech",
-    "stt": "Speech to text",
     "imagegen": "Image generation",
     "videogen": "Video generation",
 }
@@ -168,8 +166,6 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
         "Task model",
         "Embedding model",
         "Web search",
-        "Text to speech",
-        "Speech to text",
         "Image generation",
         "Video generation",
         "Brainstorm tool",

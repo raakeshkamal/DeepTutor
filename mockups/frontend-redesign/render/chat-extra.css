@@ -1,0 +1,858 @@
+/* ==========================================================================
+   Additions for the six ported features.
+   Kept in a separate file so chat.css stays the untouched light baseline.
+   1 activity footer  2 question states  3 grouped questions
+   4 rings + minimap  5 message actions  6 dark theme
+   ========================================================================== */
+
+/* ---------- 1. turn activity footer ---------- */
+.actfoot{margin:-4px 0 14px;display:flex;flex-direction:column;gap:6px}
+.actbtn{display:inline-flex;align-items:baseline;gap:8px;background:none;border:0;padding:0;
+  font-size:11.5px;font-weight:600;color:var(--faint);letter-spacing:.01em;text-align:left;
+  flex-wrap:wrap;line-height:1.7}
+.actbtn:hover{color:var(--ink-soft)}
+.actdot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none;
+  align-self:center}
+.actmeta{color:var(--faint);font-weight:500;margin-left:5px}
+.actcaret{font-size:10px;color:var(--faint);transition:transform .15s;align-self:center;margin-left:5px}
+.actbtn[aria-expanded="true"] .actcaret{transform:rotate(90deg)}
+.actlist{list-style:none;margin:0;padding:2px 0 2px 13px;border-left:1px solid var(--line);
+  display:flex;flex-direction:column;gap:4px}
+.actlist li{font-size:11.5px;color:var(--muted)}
+.actlist li::before{content:"·";margin-right:7px;color:var(--faint)}
+
+/* ---------- 5. per-message actions and branches ---------- */
+.msg{position:relative}
+.msg.user .uhold{display:flex;flex-direction:column;align-items:flex-end;min-width:0;flex:1}
+.msg.user .uhold .ububble{max-width:72%}
+.msg.user .uhold .owncard{max-width:84%}
+.qfactions{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.msgacts{display:flex;gap:2px;opacity:0;transition:opacity .12s;margin-top:4px}
+.msg:hover .msgacts,.msg:focus-within .msgacts,.msgacts.show{opacity:1}
+.msgact{background:none;border:0;font-size:11px;font-weight:600;color:var(--faint);
+  padding:3px 7px;border-radius:6px;line-height:1.4}
+.msgact:hover{background:var(--line-soft);color:var(--ink-soft)}
+.msg.user .msgacts{justify-content:flex-end}
+.editwrap{display:flex;flex-direction:column;gap:8px;min-width:min(420px,60vw)}
+.editwrap textarea{width:100%;border:1px solid var(--blue-line);border-radius:9px;padding:9px 12px;
+  font-family:var(--sans);font-size:14.5px;line-height:1.6;color:var(--ink);background:var(--card);resize:vertical}
+.editwrap textarea:focus{outline:none;border-color:var(--blue)}
+.editrow{display:flex;gap:8px}
+.editrow .msgact{border:1px solid var(--line);padding:4px 10px}
+.editedstamp{font-size:10px;color:var(--faint);margin-left:6px;font-style:italic}
+.branchbar{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:10.5px;color:var(--faint)}
+.branchbar button{background:none;border:1px solid var(--line);border-radius:6px;font-size:10.5px;
+  color:var(--ink-soft);padding:1px 7px;font-weight:600}
+.branchbar button:hover:not(:disabled){border-color:var(--muted);color:var(--ink)}
+.branchbar button:disabled{opacity:.35;cursor:not-allowed}
+
+/* ---------- 4. mastery rings and the outline minimap ---------- */
+.ringwrap{flex:none;width:17px;height:17px;margin-top:1px;display:inline-flex;align-items:center;
+  justify-content:center}
+.ring{display:block;transform:rotate(-90deg);overflow:visible}
+.ring .ring-track{fill:none;stroke:var(--line);stroke-width:2}
+.ring .ring-arc{fill:none;stroke-width:2;stroke-linecap:round}
+.ring.mastered .ring-arc{stroke:var(--green)}
+.ring.now .ring-arc{stroke:var(--rust)}
+.ring .ring-check{stroke:var(--green);stroke-width:1.6;fill:none;stroke-linecap:round;
+  stroke-linejoin:round}
+
+/* The rail is already position:sticky in chat.css, which anchors the minimap.
+   Never set position here: it would replace sticky and the map would scroll away. */
+.rail{padding-right:28px}
+.rail{padding:0}
+.minimap{position:absolute;right:9px;top:16px;bottom:16px;width:5px;border-radius:99px;
+  background:var(--line-soft);cursor:pointer;z-index:2}
+.minimap-thumb{position:absolute;left:0;width:5px;border-radius:99px;background:var(--muted);
+  opacity:.55;min-height:20px;transition:top .05s linear}
+.minimap:hover{background:var(--line)}
+.minimap:hover .minimap-thumb{opacity:.85;background:var(--ink-soft)}
+.minimap-marks{position:absolute;inset:0;pointer-events:none}
+.minimap-marks i{position:absolute;left:1px;width:3px;height:2px;border-radius:2px;
+  background:var(--blue);opacity:.45}
+
+/* ---------- 2 and 3. question states, grouped questions ---------- */
+.qgroup{padding:26px 30px}
+.qpart{padding:16px 0;border-top:1px solid var(--line-soft)}
+.qpart:first-of-type{border-top:0;padding-top:2px}
+.qpk{display:flex;align-items:center;gap:9px;font-size:10px;font-weight:750;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.qpt{font-family:var(--serif);font-size:16.5px;line-height:1.6;color:#1e2330;margin-bottom:11px}
+.qwrite{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 14px;
+  font-family:var(--serif);font-size:15.5px;line-height:1.6;color:var(--ink);resize:vertical;
+  background:#fff}
+.qwrite:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-tint)}
+.qwrite:disabled{opacity:.65;cursor:not-allowed}
+.qfootbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line-soft);
+  padding-top:16px;margin-top:8px}
+.qhint{font-size:12px;color:var(--muted);flex:1;min-width:170px;line-height:1.5}
+.qfootbar .qskip{margin-left:auto}
+.qstate{margin-top:12px;border-radius:10px;padding:11px 14px;font-size:12.5px;line-height:1.55;
+  display:flex;gap:9px;align-items:flex-start}
+.qstate.sending{background:var(--blue-tint);border:1px solid var(--blue-line);color:var(--blue)}
+.qstate.ok{background:var(--green-tint);border:1px solid #c4ddcd;color:#155433}
+.qstate.err{background:var(--red-tint);border:1px solid #f2cac6;color:var(--red)}
+.qstate.ungraded{background:#f4f0e4;border:1px solid var(--line);color:var(--ink-soft)}
+.qstate .spin{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;
+  border-top-color:transparent;animation:spin .7s linear infinite;flex:none;margin-top:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.qmodehead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.qmode{background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;
+  font-size:12px;font-weight:600;color:var(--ink-soft)}
+.qmode:hover{border-color:var(--muted)}
+.qmode.active{border-color:var(--blue);background:var(--blue-tint);color:var(--blue)}
+.qmodenote{font-size:11px;color:var(--faint);line-height:1.5}
+
+/* review card answer states reuse the same banner */
+.rcard .qfootbar{margin-top:4px;padding-top:14px}
+.rcard .rfoot{display:none}
+.selfassess{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* ---------- 6. dark theme ---------- */
+body[data-theme="dark"]{
+  --ink:#ece6d9; --ink-soft:#c9c3b4; --muted:#9b9385; --faint:#8d8678;
+  --bg:#14151a; --paper:#1a1c22; --card:#1f2229;
+  --line:#33363f; --line-soft:#2a2d35;
+  --blue:#89a9f2; --blue-tint:#1b2334; --blue-line:#2e3d5c;
+  --rust:#e0916b; --green:#6ecb92; --green-tint:#18291f; --red:#f1938b; --red-tint:#2c1b1b;
+  --track:#2e313a; --veil:rgba(26,28,34,.94); --tint:#242730; --mid-bg:#2b2a22;
+  --mid-line:#4a4433; --mid-ink:#e0cf9a; --ok-line:#3a5c46; --ok-ink:#8fd8a8;
+  --bad-line:#5c3a37;
+}
+body[data-theme="dark"] .thread-head{background:var(--veil);border-bottom-color:var(--line)}
+body[data-theme="dark"] .mode-tabs{background:var(--tint);border-color:var(--line)}
+body[data-theme="dark"] .mode-tabs button.active{background:#2c303a;color:var(--ink);box-shadow:none}
+body[data-theme="dark"] .mode-tabs .badge{background:var(--rust);color:#1a1208}
+body[data-theme="dark"] .back-link:hover{background:var(--line-soft)}
+body[data-theme="dark"] .mark{background:#23262e;border-color:var(--line)}
+body[data-theme="dark"] .prose{color:#e3ded1}
+body[data-theme="dark"] .prose strong{color:#f2ecde}
+body[data-theme="dark"] .prose h5{color:#ded8ca}
+body[data-theme="dark"] .prose li::marker{color:#6f6a5e}
+body[data-theme="dark"] .prose ol>li::marker{color:#8a8266}
+body[data-theme="dark"] .prose code{background:#262933;color:#dcd7c9}
+body[data-theme="dark"] .prose blockquote{color:#c9c3b4;border-left-color:var(--blue-line)}
+body[data-theme="dark"] .tablewrap{background:var(--card);border-color:var(--line)}
+body[data-theme="dark"] .prose .tablewrap th{background:#242832;color:var(--muted)}
+body[data-theme="dark"] .codeblock{box-shadow:none}
+body[data-theme="dark"] .ububble{color:#e2e9fa;background:var(--blue-tint);border-color:var(--blue-line)}
+body[data-theme="dark"] .ububble .stamp{color:#8fa0c4}
+body[data-theme="dark"] .pick{color:#e2e9fa}
+body[data-theme="dark"] .utext code{background:rgba(137,169,242,.16)}
+body[data-theme="dark"] .paste{color:#93a0b8}
+body[data-theme="dark"] .paste pre{background:#191c23;color:#ded9cc;border-color:var(--blue-line)}
+body[data-theme="dark"] .grade.ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .grade.mid{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid-ink)}
+body[data-theme="dark"] .grade.bad{background:var(--red-tint);border-color:var(--bad-line);color:var(--red)}
+body[data-theme="dark"] .sidechip{background:var(--tint);color:var(--ink-soft);border-color:var(--line)}
+body[data-theme="dark"] .calrow .ct{background:var(--track)}
+body[data-theme="dark"] .bar.segments .seg{background:var(--track)}
+body[data-theme="dark"] .bar.segments .seg.now{background:#4a5a86}
+body[data-theme="dark"] .gatebar{background:var(--track)}
+body[data-theme="dark"] .gatetick{background:#ece6d9}
+body[data-theme="dark"] .mini-bar{background:var(--track)}
+body[data-theme="dark"] .owncard{background:#1d2027;box-shadow:none}
+body[data-theme="dark"] .qcard.concept{background:#1d2027}
+body[data-theme="dark"] .owntext{color:#ddd8cb}
+body[data-theme="dark"] .owntext code{background:#2a2d36;color:#dcd7c9}
+body[data-theme="dark"] .ownmeta{background:var(--tint);color:var(--muted)}
+body[data-theme="dark"] .btn-secondary{background:var(--card);color:var(--ink)}
+body[data-theme="dark"] .btn-secondary:hover{border-color:var(--muted)}
+body[data-theme="dark"] .viewhead h2{color:#ece6d9}
+body[data-theme="dark"] .rcard{box-shadow:none}
+body[data-theme="dark"] .rq{color:#ece6d9}
+body[data-theme="dark"] .ropt{background:var(--card);color:var(--ink)}
+body[data-theme="dark"] .ropt:hover{border-color:#4a4d57}
+body[data-theme="dark"] .ropt .letter{border-color:#4a4d57;color:var(--muted)}
+body[data-theme="dark"] .ropt.picked{background:var(--blue-tint);border-color:var(--blue)}
+body[data-theme="dark"] .ropt.right{background:var(--green-tint);border-color:var(--ok-line)}
+body[data-theme="dark"] .ranswer{background:var(--green-tint);border-color:var(--ok-line)}
+body[data-theme="dark"] .ranswer p{color:var(--ok-ink)}
+body[data-theme="dark"] .ranswer .rlabel{color:var(--green)}
+body[data-theme="dark"] .rwritten textarea{background:var(--card);color:var(--ink);border-color:var(--line)}
+body[data-theme="dark"] .rrow{background:var(--card)}
+body[data-theme="dark"] .qcard{background:var(--card);box-shadow:none}
+body[data-theme="dark"] .qcount{background:var(--tint);color:var(--ink-soft);border-color:var(--line)}
+body[data-theme="dark"] .qstem{color:#ece6d9}
+body[data-theme="dark"] .qpt{color:#e6e1d4}
+body[data-theme="dark"] .gatetitle{color:#ece6d9}
+body[data-theme="dark"] .qwrite{background:#171a20;color:var(--ink);border-color:var(--line)}
+body[data-theme="dark"] .option{background:var(--card);color:var(--ink)}
+body[data-theme="dark"] .option:hover{border-color:#4a4d57;background:#242832}
+body[data-theme="dark"] .option.selected{background:var(--blue-tint);border-color:var(--blue)}
+body[data-theme="dark"] .option .letter{border-color:#4a4d57}
+body[data-theme="dark"] .option .otag.ok{background:var(--card);color:var(--ok-ink);border-color:var(--ok-line)}
+body[data-theme="dark"] .option .otag.bad{background:var(--card);border-color:var(--bad-line)}
+body[data-theme="dark"] .option .otag.me{background:var(--blue-tint);border-color:var(--blue-line)}
+body[data-theme="dark"] .option.correct{background:var(--green-tint);border-color:var(--ok-line)}
+body[data-theme="dark"] .option.incorrect{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .conf-btn{background:var(--card);color:var(--ink-soft)}
+body[data-theme="dark"] .conf-btn:hover{border-color:var(--muted)}
+body[data-theme="dark"] .conf-btn.selected{background:var(--blue-tint);border-color:var(--blue);color:var(--blue)}
+body[data-theme="dark"] .chip.tone-ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .chip.tone-mid{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid-ink)}
+body[data-theme="dark"] .chip.tone-bad{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .verdict.ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .verdict.mid{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid-ink)}
+body[data-theme="dark"] .verdict.bad{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .composer .box{background:var(--card);box-shadow:none}
+body[data-theme="dark"] .composer .hint{color:var(--faint)}
+body[data-theme="dark"] .omod{background:var(--card)}
+body[data-theme="dark"] .omod[open] summary::after{color:var(--ink-soft)}
+body[data-theme="dark"] .icox{background:var(--card)}
+body[data-theme="dark"] .qstate.ungraded{background:var(--tint);border-color:var(--line);color:var(--ink-soft)}
+body[data-theme="dark"] .qstate.ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .qstate.err{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .qstate.sending{background:var(--blue-tint);border-color:var(--blue-line);color:var(--blue)}
+body[data-theme="dark"] .actlist{border-left-color:var(--line)}
+body[data-theme="dark"] .minimap{background:var(--line)}
+body[data-theme="dark"] .minimap-thumb{background:var(--faint)}
+body[data-theme="dark"] .editwrap textarea{background:#171a20;border-color:var(--blue-line)}
+body[data-theme="dark"] .msgact:hover{background:var(--tint)}
+
+/* ---------- the objective card docks and folds to its bar ---------- */
+.gatehead{
+  position:sticky;
+  top:var(--head-h,71px);
+  z-index:20;
+  transition:padding .24s cubic-bezier(.4,0,.2,1), margin-bottom .24s ease, box-shadow .24s ease;
+}
+.gatehead.slim{
+  padding:10px 20px 11px;
+  margin-bottom:12px;
+  box-shadow:0 10px 24px rgba(20,18,10,.13), 0 1px 2px rgba(20,18,10,.08);
+}
+.gatehead .qhead,
+.gatehead .gatetitle,
+.gatehead .gatesentence,
+.gatehead .whynow{
+  overflow:hidden;
+  transition:max-height .24s cubic-bezier(.4,0,.2,1), opacity .16s ease,
+             margin .24s ease, padding .24s ease, border-top-width .24s ease;
+}
+.gatehead .qhead{max-height:40px;opacity:1}
+.gatehead .gatetitle{max-height:130px;opacity:1}
+.gatehead .gatesentence{max-height:70px;opacity:1}
+.gatehead .whynow{max-height:140px;opacity:1}
+.gatehead.slim .qhead,
+.gatehead.slim .gatetitle,
+.gatehead.slim .gatesentence,
+.gatehead.slim .whynow{
+  max-height:0;
+  opacity:0;
+  margin-top:0;
+  margin-bottom:0;
+  padding-top:0;
+  padding-bottom:0;
+  border-top-width:0;
+}
+.gatehead.slim .gateprog{margin:0}
+body[data-theme="dark"] .gatehead.slim{box-shadow:0 10px 26px rgba(0,0,0,.5)}
+
+/* ---------- composer pinned to the bottom ---------- */
+.composer{
+  position:sticky;
+  bottom:14px;
+  z-index:18;
+  margin-top:44px;
+}
+/* Mask the thread behind the floating box, so nothing shows through the gap
+   or under the hint line. */
+.composer::before{
+  content:"";
+  position:absolute;
+  left:-48px;
+  right:-48px;
+  top:-26px;
+  bottom:-26px;
+  background:linear-gradient(to top, var(--bg) 58%, transparent);
+  pointer-events:none;
+  z-index:-1;
+}
+.composer .box{
+  align-items:flex-end;
+  background:var(--card);
+  box-shadow:0 12px 30px rgba(48,40,20,.14), 0 2px 6px rgba(48,40,20,.08);
+}
+.composer .reply{
+  flex:1;
+  min-width:0;
+  border:0;
+  background:transparent;
+  resize:none;
+  overflow-y:auto;
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.5;
+  color:var(--ink);
+  padding:9px 0;
+  max-height:132px;
+}
+.composer .reply::placeholder{color:var(--faint)}
+.composer .reply:focus{outline:none}
+.composer .reply-send{align-self:flex-end;flex:none}
+.composer .hint{transition:color .2s ease}
+.composer .hint.changed{color:var(--ink-soft)}
+body[data-theme="dark"] .composer .box{
+  box-shadow:0 14px 34px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.35);
+}
+@media (max-width:980px){
+  .composer{bottom:10px}
+  .composer .box{padding:8px 8px 8px 14px;border-radius:13px}
+}
+
+/* ---------- objective sections: each card pins only inside its own objective ---------- */
+.objsec{position:relative;margin-bottom:4px}
+.objsec + .daybreak{margin-top:34px}
+
+/* ---------- icon action buttons ---------- */
+.msgact{display:inline-flex;align-items:center;justify-content:center;width:26px;height:24px;padding:0}
+.msgact svg{display:block;pointer-events:none}
+.msgact.copied{color:var(--green)}
+
+/* The card no longer scrolls itself: the inner list does, so the minimap stays
+   put instead of scrolling away with the modules. */
+.card.rail{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.rail-scroll{overflow:auto;min-height:0;padding:18px 26px 14px 18px;scrollbar-width:none}
+.rail-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+
+/* ---------- dashed turn rail ---------- */
+.minimap.has-dashes{background:none;width:9px;right:7px}
+.rail-head{flex-wrap:nowrap}
+.rail-head .count{white-space:nowrap;font-size:11px}
+.minimap-dashes{position:absolute;inset:0;pointer-events:none;z-index:2}
+.minimap-dashes i{position:absolute;left:50%;margin-left:-4px;display:block;
+  width:8px;height:2px;border-radius:1px;background:var(--faint);opacity:.55;
+  transition:background .12s ease, opacity .12s ease}
+.minimap-dashes i.on{background:var(--blue);opacity:1}
+.minimap.has-dashes .minimap-thumb{display:none}
+.minimap.has-dashes:hover .minimap-dashes i{background:var(--muted);opacity:.85}
+.minimap.has-dashes:hover .minimap-dashes i.on{background:var(--blue);opacity:1}
+
+/* theme toggle */
+.themebtn{background:none;border:1px solid var(--line);border-radius:9px;width:34px;height:34px;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--ink-soft);
+  font-size:15px;line-height:1;flex:none;margin-left:6px}
+.themebtn:hover{background:var(--line-soft);color:var(--ink)}
+.themebtn svg{display:block}
+.themebtn .ic-sun{display:none}
+body[data-theme="dark"] .themebtn .ic-moon{display:none}
+body[data-theme="dark"] .themebtn .ic-sun{display:block}
+
+@media (max-width:1360px){
+  /* Keep three columns, just narrower. Dropping to two columns used to push the
+     whole right rail to the bottom of a 31,000px page. */
+  .layout{grid-template-columns:232px minmax(0,1fr) 264px;gap:26px}
+  .sidecol{grid-column:auto;flex-direction:column;flex-wrap:nowrap;
+    position:sticky;top:88px;max-height:calc(100vh - 112px)}
+  .sidecol .sidecard{flex:0 0 auto}
+}
+@media (max-width:1120px){
+  .layout{grid-template-columns:232px minmax(0,1fr)}
+  .sidecol{display:none}
+  /* Keep the header on one line: the module label is the first thing to go. */
+  .thread-title .mod{display:none}
+  .thread-head{gap:12px;padding:13px 22px}
+}
+
+@media (max-width:980px){
+  .qwrite{font-size:16px}
+  .qgroup{padding:20px 18px}
+  .minimap{display:none}
+  .rail{padding-right:18px}
+  .msgacts{opacity:1}
+}
+
+/* ==========================================================================
+   The dashed turn rail is its own column beside the Path map, not inside it.
+   The wrapper is what sticks; the card keeps its own inner scroll.
+   ========================================================================== */
+.railwrap{
+  position:sticky;
+  top:92px;
+  display:flex;
+  align-items:stretch;
+  gap:9px;
+  max-height:calc(100vh - 116px);
+}
+.railwrap .card.rail{
+  position:static;
+  flex:1;
+  min-width:0;
+  max-height:none;
+  display:flex;
+  flex-direction:column;
+  padding:0;
+  overflow:hidden;
+}
+.railwrap .rail-scroll{
+  overflow:auto;
+  flex:1;
+  min-height:0;
+  padding:18px 18px 14px;
+  scrollbar-width:none;
+}
+.railwrap .rail-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+
+.railwrap .minimap{
+  position:relative;
+  inset:auto;
+  right:auto;
+  left:auto;
+  top:auto;
+  bottom:auto;
+  flex:none;
+  width:10px;
+  background:none;
+  border-radius:0;
+  cursor:pointer;
+  z-index:2;
+}
+.railwrap .minimap-dashes{position:absolute;inset:0;pointer-events:none;z-index:2}
+
+/* Wider first column so the card does not lose width to the ticks. */
+.layout{grid-template-columns:282px minmax(0,1fr) 312px}
+@media (max-width:1360px){
+  .layout{grid-template-columns:252px minmax(0,1fr) 264px}
+}
+@media (max-width:1120px){
+  .layout{grid-template-columns:252px minmax(0,1fr)}
+}
+@media (max-width:980px){
+  .railwrap{position:static;max-height:none;display:block}
+  .railwrap .minimap{display:none}
+  .railwrap .card.rail{max-height:none}
+  .railwrap .rail-scroll{max-height:none;overflow:visible}
+}
+
+/* ==========================================================================
+   Outline rail — ported from web/components/space/learning/StudyOutline.tsx
+   The "dashed line" is this: one continuous hairline behind the rings, which
+   the ring holes interrupt, so it reads as segments. There is no minimap in
+   the real app; it was my invention and it is gone.
+   ========================================================================== */
+.railwrap{position:sticky;top:92px;display:block;max-height:calc(100vh - 116px)}
+.railwrap .card.rail{
+  position:static;max-height:none;height:100%;display:flex;flex-direction:column;
+  padding:0;overflow:hidden;
+}
+.railwrap .rail-scroll{
+  overflow:auto;flex:1;min-height:0;padding:18px 16px 16px;
+  scrollbar-width:none;
+}
+.railwrap .rail-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rail-head .eyebrow{
+  font-size:10px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);
+}
+.rail-count{font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--muted);opacity:.55}
+
+.omod2 + .omod2{margin-top:24px}
+.omodhead{display:flex;align-items:baseline;gap:8px}
+.omnum{
+  width:18px;flex:none;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;
+  color:var(--muted);opacity:.45;
+}
+.omtitle{margin:0;font-size:12.5px;font-weight:600;line-height:20px;color:var(--ink)}
+
+.olist2{position:relative;margin:6px 0 0;padding:0;list-style:none}
+/* The spine: one hairline behind the rings. The ring interiors are transparent,
+   so the line shows through each hole and the gaps read as dashes. */
+.olist2::before{
+  content:"";position:absolute;left:8px;top:14px;bottom:14px;width:1px;
+  background:var(--line);
+}
+.oitem{
+  position:relative;display:flex;align-items:flex-start;gap:8px;
+  padding:5px 8px 5px 0;border-radius:6px;
+}
+.oring{
+  position:relative;z-index:1;flex:none;display:inline-flex;
+  align-items:center;justify-content:center;
+}
+.oname{min-width:0;font-size:12px;line-height:18px;color:var(--muted)}
+.oitem.here{background:var(--blue-tint)}
+.oitem.here .oname{color:var(--ink);font-weight:500}
+
+/* No second column any more: the first one holds the card alone again. */
+.layout{grid-template-columns:262px minmax(0,1fr) 312px}
+@media (max-width:1360px){
+  .layout{grid-template-columns:232px minmax(0,1fr) 264px}
+}
+@media (max-width:1120px){
+  .layout{grid-template-columns:232px minmax(0,1fr)}
+}
+@media (max-width:980px){
+  .railwrap{position:static;max-height:none}
+  .railwrap .card.rail{max-height:none}
+  .railwrap .rail-scroll{max-height:none;overflow:visible}
+}
+
+/* ==========================================================================
+   Turn navigator — ported from web/components/chat/home/TurnNavigator.tsx
+   A rail of ticks in the transcript's left gutter, one per question.
+   Idle it retreats 7px and stays faint; near it, it slides in and widens.
+   ========================================================================== */
+.view[data-view="study"]{position:relative;padding-left:56px}
+/* Fixed, not absolute: the document scrolls here, so centring inside the view
+   would park the rail in the middle of a 34,000px column. The left edge is set
+   by the script from the transcript column's own geometry. */
+.tnav{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:60}
+.tnav-inner{
+  position:relative;
+  padding:8px 16px 8px 8px;
+  margin:-8px -16px -8px -8px;           /* invisible grab area around hairlines */
+  transform:translateX(-7px);
+  transition:transform .3s ease-out;
+}
+.tnav.hot .tnav-inner,.tnav:hover .tnav-inner{transform:translateX(0)}
+.tnav-track{
+  display:flex;flex-direction:column;
+  max-height:62vh;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:none;
+}
+.tnav-track::-webkit-scrollbar{width:0;height:0;display:none}
+.tnav-row{
+  display:flex;align-items:center;flex:none;
+  background:none;border:0;padding:0;outline:none;cursor:pointer;
+  transition:height .24s ease-out;
+}
+.tnav-tick{
+  height:2px;border-radius:999px;
+  background:var(--muted);opacity:.25;
+  transition:width .24s ease-out,opacity .24s ease-out,background-color .24s ease-out;
+}
+.tnav.hot .tnav-tick{opacity:.55}
+.tnav-row.active .tnav-tick{background:var(--ink);opacity:.8}
+.tnav-row.hovered .tnav-tick{background:var(--ink);opacity:1}
+.tnav-row:focus-visible .tnav-tick{background:var(--blue);opacity:1}
+
+.tnav-card{
+  position:absolute;left:100%;margin-left:8px;top:50%;transform:translateY(-50%);
+  width:290px;padding:12px 14px;border-radius:16px;
+  border:1px solid var(--line);background:var(--card);
+  box-shadow:0 16px 44px -18px rgba(20,18,10,.38);
+  pointer-events:none;z-index:10;
+}
+.tnav-meta{
+  display:flex;align-items:baseline;gap:8px;
+  font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);
+}
+.tnav-ord{font-variant-numeric:tabular-nums}
+.tnav-badge{text-transform:none;letter-spacing:normal;color:var(--blue)}
+.tnav-title{
+  margin-top:6px;font-size:12.5px;font-weight:500;line-height:1.5;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+.tnav-reply{
+  margin-top:6px;font-size:11.5px;line-height:1.55;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+body[data-theme="dark"] .tnav-card{box-shadow:0 18px 46px -18px rgba(0,0,0,.6)}
+@media (max-width:980px){
+  .view[data-view="study"]{padding-left:0}
+  .tnav{display:none}
+}
+
+/* ==========================================================================
+   Mastery rings — geometry from MasteryRing.tsx: faint full ring in the tone's
+   own colour, arc for the share earned, round cap on the moving end.
+   ========================================================================== */
+.ring .ring-track{fill:none;stroke:currentColor;opacity:.18}
+.ring .ring-arc{fill:none;stroke:currentColor;stroke-linecap:round;
+  transition:stroke-dashoffset .5s ease-out}
+.ringwrap.tone-green{color:var(--green)}
+.ringwrap.tone-blue{color:var(--blue)}
+.ringwrap.tone-red{color:var(--red)}
+.ringwrap.tone-none{color:var(--muted)}
+
+/* ==========================================================================
+   Panel toggles: hide either side box so the chat stands alone.
+   ========================================================================== */
+.panelbtn{
+  background:none;border:1px solid var(--line);border-radius:9px;
+  width:34px;height:34px;flex:none;display:inline-flex;align-items:center;
+  justify-content:center;color:var(--ink-soft);
+}
+.panelbtn:hover{background:var(--line-soft);color:var(--ink)}
+.panelbtn[aria-pressed="false"]{color:var(--faint);border-style:dashed}
+.panelbtn svg{display:block}
+
+.layout.rail-hidden > aside:first-child{display:none}
+.layout.side-hidden .sidecol{display:none}
+
+.layout.rail-hidden{grid-template-columns:minmax(0,1fr) 312px}
+.layout.side-hidden{grid-template-columns:262px minmax(0,1fr)}
+.layout.rail-hidden.side-hidden{grid-template-columns:minmax(0,1fr)}
+
+@media (max-width:1360px){
+  .layout.rail-hidden{grid-template-columns:minmax(0,1fr) 264px}
+  .layout.side-hidden{grid-template-columns:232px minmax(0,1fr)}
+  .layout.rail-hidden.side-hidden{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:1120px){
+  .layout.rail-hidden{grid-template-columns:minmax(0,1fr)}
+  .layout.side-hidden{grid-template-columns:232px minmax(0,1fr)}
+}
+
+/* The spine passes behind the rings, but it must not cross the ring interior:
+   the disc under each ring punches the hairline out, so the line reads as
+   segments between objectives rather than a strike-through. */
+.oitem{--row-bg:var(--card)}
+.oitem.here{--row-bg:var(--blue-tint)}
+.oring{
+  background:var(--row-bg);
+  border-radius:50%;
+  padding:1px;
+  margin:-1px;
+}
+
+/* Panel buttons: a solid frame, and the "off" state reads by weight, not dashes. */
+.panelbtn{border-style:solid}
+.panelbtn[aria-pressed="true"]{color:var(--ink-soft);background:none}
+.panelbtn[aria-pressed="false"]{color:var(--faint);border-color:var(--line);background:var(--line-soft)}
+.panelbtn[aria-pressed="false"]:hover{color:var(--ink)}
+
+/* Half-pixel nudge: a 1px line centred on an 18px ring's 9px centre. */
+.olist2::before{left:8.5px}
+
+/* A completed ring is a plain circle: no dash seam, no doubled round cap. */
+.ring .ring-arc.full{stroke-linecap:butt}
+
+/* ==========================================================================
+   Narrow screens. My later grid rules were overriding the single-column
+   breakpoint, so the page kept a 232px rail column even at 390px wide and the
+   outline was crushed into the leftover sliver.
+   ========================================================================== */
+@media (max-width:980px){
+  .layout,
+  .layout.rail-hidden,
+  .layout.side-hidden,
+  .layout.rail-hidden.side-hidden{grid-template-columns:minmax(0,1fr)}
+  .layout>aside:first-child{order:2}
+
+  .omod summary{flex-wrap:wrap;gap:6px 10px}
+  .omod .otitle{flex:1 1 calc(100% - 30px)}
+  .omod .mini-bar{display:none}
+
+  .omod .oitem{flex-wrap:wrap;gap:4px 10px}
+  .omod .oname{flex:1 1 100%}
+  .omod .otype{display:none}
+  .omod .ostate{min-width:0;text-align:left;margin-left:28px;font-size:11px}
+}
+
+/* Narrow rows: ring and name share the first line, the state drops beneath.
+   The module header keeps its own line and lets the title wrap inside it. */
+@media (max-width:980px){
+  .omod summary{flex-wrap:nowrap}
+  .omod .otitle{flex:1 1 auto;min-width:0}
+  .omod .oitem{flex-wrap:wrap}
+  .omod .oname{flex:1 1 calc(100% - 28px);min-width:0}
+  .omod .ostate{flex:1 1 100%;margin-left:28px;text-align:left;min-width:0}
+}
+
+
+/* Outline table rows, in the wide view only. The rail shares .oitem, so
+   these must stay scoped behind the tab's own card. */
+@media (min-width:981px){
+  .omod .oitem{padding:9px 14px 9px 18px;gap:10px;align-items:flex-start}
+  .omod .ringwrap{margin-top:1px}
+  .omod .oname{line-height:1.45}
+}
+@media (max-width:980px){
+  .omod .oitem{padding-top:9px;padding-bottom:9px;padding-left:16px}
+}
+
+/* ==========================================================================
+   Header layout: one row for the title and tabs, a second quiet row for the
+   panel toggles. They never share a line with the tabs again.
+   ========================================================================== */
+.thread-head{display:block}
+.head-row{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.mode-tabs{margin-left:auto}
+.panels{display:flex;align-items:center;gap:8px}
+.panels-row{display:flex;gap:8px}
+.panels{margin-left:auto}
+
+@media (max-width:980px){
+  .head-row{gap:12px}
+  .panels{margin-left:0}
+  .panels-row{width:100%}
+}
+
+/* Panel toggles belong to the page edge. They are detached from the header so
+   the header keeps only the title, the tabs and the theme control. */
+#panelDock{
+  position:fixed;
+  right:14px;
+  top:88px;
+  z-index:40;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+#panelDock .panelbtn{
+  width:30px;height:30px;border-radius:8px;
+  background:var(--card);
+  box-shadow:0 4px 14px rgba(20,18,10,.10);
+}
+body[data-theme="dark"] #panelDock .panelbtn{box-shadow:0 4px 14px rgba(0,0,0,.45)}
+@media (max-width:980px){
+  #panelDock{right:10px;top:132px}
+}
+
+/* Panel toggles are slim tabs on the viewport edges, centred vertically.
+   They sit in the page padding, so they cover no heading or body text. */
+#panelDock{
+  left:auto;right:auto;top:auto;bottom:auto;
+  position:static;display:block;
+}
+#panelDock .panelbtn[data-panel="left"],
+#panelDock .panelbtn[data-panel="right"]{
+  position:fixed;
+  top:50%;
+  transform:translateY(-50%);
+  z-index:40;
+  width:18px;
+  height:46px;
+  opacity:.55;
+  transition:opacity .15s ease;
+}
+#panelDock .panelbtn[data-panel="left"]{
+  left:0;
+  border-left:0;
+  border-radius:0 10px 10px 0;
+}
+#panelDock .panelbtn[data-panel="right"]{
+  right:0;
+  border-right:0;
+  border-radius:10px 0 0 10px;
+}
+#panelDock .panelbtn[data-panel="left"]:hover,
+#panelDock .panelbtn[data-panel="right"]:hover,
+#panelDock .panelbtn[data-panel="left"]:focus-visible,
+#panelDock .panelbtn[data-panel="right"]:focus-visible{
+  opacity:1;
+}
+
+/* The divider in each panel glyph points at the edge that panel lives on. */
+.panelbtn[data-panel="left"] .pb-line{d:"M9 4.5v15"}
+.panelbtn[data-panel="right"] .pb-line{d:"M15 4.5v15"}
+
+/* ==========================================================================
+   Composer actions — ported from ChatComposer.tsx and ContextBudgetChip.tsx.
+   One button for the whole turn: arrow while composing, a spinning ring and
+   a stop square while it works. The glyph crossfades in place.
+   ========================================================================== */
+.composer .box{align-items:flex-end}
+.reply-actions{
+  display:flex;align-items:center;gap:8px;flex:none;
+  margin-left:12px;padding-bottom:2px;position:relative;
+}
+.budget{position:relative}
+.composer .reply{padding-bottom:6px}
+
+.budget-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  height:32px;padding:0 8px;border:0;border-radius:8px;
+  background:transparent;color:var(--muted);
+  font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;
+}
+.budget-chip:hover{background:var(--line-soft);color:var(--ink)}
+.budget-chip[aria-expanded="true"]{background:var(--line-soft);color:var(--ink)}
+.usage-ring{transform:rotate(-90deg);flex:none}
+.usage-ring .usage-track{stroke:currentColor;opacity:.25}
+.usage-ring .usage-arc{stroke:currentColor;stroke-linecap:round}
+
+.budget-pop{
+  position:absolute;right:0;bottom:calc(100% + 6px);
+  width:min(300px,calc(100vw - 32px));
+  padding:14px 16px 12px;
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--card);color:var(--ink);
+  box-shadow:0 16px 44px -16px rgba(20,18,10,.35);
+  z-index:30;
+}
+body[data-theme="dark"] .budget-pop{box-shadow:0 16px 44px -16px rgba(0,0,0,.6)}
+.budget-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.budget-title{
+  font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);white-space:nowrap;
+}
+.budget-model{
+  font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0;
+}
+.budget-usage{
+  margin-top:8px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;
+  display:flex;align-items:baseline;gap:6px;
+}
+.budget-est{font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.budget-bar{
+  margin-top:10px;height:6px;border-radius:99px;overflow:hidden;
+  background:var(--line-soft);display:flex;
+}
+.budget-bar span{display:block;height:100%}
+.budget-rows{margin-top:10px;display:flex;flex-direction:column}
+.budget-row{
+  display:flex;align-items:center;gap:8px;padding:3.5px 0;
+  font-size:13px;line-height:1.4;
+}
+.budget-sw{flex:none;width:8px;height:8px;border-radius:2px}
+.budget-row.free .budget-sw{background:transparent;border:1px solid var(--line)}
+.budget-label{flex:1;min-width:0;color:var(--ink-soft)}
+.budget-tokens{
+  font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px;text-align:right;
+}
+.budget-share{
+  font-variant-numeric:tabular-nums;color:var(--muted);width:36px;text-align:right;flex:none;
+}
+.budget-notes{
+  margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft);
+  font-size:11.5px;line-height:1.5;color:var(--muted);
+}
+
+.sendbtn{
+  position:relative;flex:none;
+  width:32px;height:32px;border-radius:999px;
+  display:grid;place-items:center;
+  transition:background-color .2s ease,box-shadow .2s ease,transform .2s ease,color .2s ease,opacity .2s ease;
+}
+.sendbtn:active{transform:scale(.95)}
+.sendbtn svg{grid-area:1/1;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.sendbtn .glyph-arrow{transform:scale(1);opacity:1}
+.sendbtn .glyph-square{transform:scale(.5);opacity:0}
+.send-spin{
+  position:absolute;inset:-3px;border-radius:999px;pointer-events:none;
+  border:2px solid color-mix(in srgb,var(--rust) 15%,transparent);
+  border-top-color:var(--rust);
+  animation:spin 1s linear infinite;
+  opacity:0;transition:opacity .2s ease;
+}
+.sendbtn[data-state="idle"]{
+  color:var(--muted);background:transparent;
+  box-shadow:inset 0 0 0 1px var(--line);
+  cursor:default;
+}
+.sendbtn[data-state="ready"]{
+  background:var(--rust);color:#fff;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--rust) 18%,transparent);
+}
+.sendbtn[data-state="ready"]:hover{transform:translateY(-1px);box-shadow:0 0 0 5px color-mix(in srgb,var(--rust) 18%,transparent)}
+.sendbtn[data-state="ready"]:active{transform:scale(.95)}
+.sendbtn[data-state="streaming"]{background:var(--rust);color:#fff}
+.sendbtn[data-state="streaming"] .send-spin{opacity:1}
+.sendbtn[data-state="streaming"]:hover .send-spin{opacity:.3}
+.sendbtn[data-state="streaming"] .glyph-arrow{transform:scale(.5);opacity:0}
+.sendbtn[data-state="streaming"] .glyph-square{transform:scale(1);opacity:1}
+body[data-theme="dark"] .sendbtn[data-state="ready"],
+body[data-theme="dark"] .sendbtn[data-state="streaming"]{color:#241207}
+
+/* The composer floats above the docked objective cards, so its popover can
+   open upward over them instead of disappearing underneath. */
+.composer{z-index:70}

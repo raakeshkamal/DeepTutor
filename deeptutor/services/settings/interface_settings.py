@@ -27,9 +27,6 @@ DEFAULT_UI_SETTINGS: dict[str, Any] = {
     "response_language": "en",
     "content_font_scale": 100,
     "content_line_spacing": "normal",
-    # When true, TTS verbalizes LaTeX (fractions, powers, Greek). Dollar
-    # delimiters are stripped either way so the voice never says "dollar".
-    "voice_math_speak": True,
 }
 
 

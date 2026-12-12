@@ -169,6 +169,19 @@ deeptutor session rename <id> --title "..."         # Rename a session
 deeptutor session delete <id>                       # Delete a session
 ```
 
+### Sending a turn over HTTP (any session, any capability)
+
+`POST /api/sessions/{session_id}/turns` starts one turn on an existing session and waits for the reply. The body is a normal TurnRequest JSON; only `content` is required — any field left out is filled from the session's stored preferences (capability, knowledge_bases, mastery_path_id, mastery_session_mode, workspace_mode, language, …). The reply is `{session_id, turn_id, status, content}`.
+
+```bash
+curl -s -X POST http://127.0.0.1:8001/api/sessions/<session_id>/turns \
+  -H 'Content-Type: application/json' -d '{"content":"continue"}'
+```
+
+To answer a mastery question card add `"mastery_answer": {"question_id": "<id>", "text": "...", "answers": {"<sub_id>": "A"}}` (an open card is `pending_question` in `GET /api/mastery-paths/progress/{path_id}`; for a group card `question_id` is the group id and `answers` maps each sub-question id to its letter).
+
+Read back without sending: `GET /api/sessions/{session_id}/messages?limit=N&before_message_id=<id>` returns `{session_id, total, has_older, messages:[{id, role, content, created_at, capability}]}` (compact, paginated; the full `GET /api/sessions/{id}` also accepts `?message_limit=N`). On the host: `dt-read <session_id> [-n N]` (last N messages), `dt-read <session_id> --status` (session summary + pending-card yes/no), `dt-read <session_id> --pending` (the open mastery question card, if any).
+
 ### Notebooks
 
 ```bash

@@ -1,6 +1,7 @@
 "use client";
 
 import { supportsSubmissionReplacement } from "@/lib/session-api";
+import type { ContextBudget } from "@/components/chat/home/ContextBudgetChip";
 
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import {
@@ -254,6 +255,12 @@ export interface ChatState {
    *  that never opened the pickers keeps sending. */
   resourceSelection: ResourceSelection;
   messages: MessageItem[];
+  /** Full server-side count when the session loaded as a page; null when unknown. */
+  messagesTotal: number | null;
+  hasOlderMessages: boolean;
+  loadingOlderMessages: boolean;
+  /** Server-seeded budget for paged loads whose previews carry none. */
+  contextBudget: ContextBudget | null;
   isStreaming: boolean;
   currentStage: string;
   /** Latest live progress text for the running turn (LEAR-158). */
@@ -438,6 +445,9 @@ interface SessionSnapshot {
   sessionId: string;
   title?: string;
   messages: MessageItem[];
+  messagesTotal?: number | null;
+  hasOlderMessages?: boolean;
+  contextBudget?: ContextBudget | null;
   activeTurnId?: string | null;
   status?: SessionRuntimeStatus;
   serverStatus?: SessionRuntimeStatus;
@@ -515,6 +525,14 @@ type Action =
     }
   | ({ type: "LOAD_SESSION" } & SessionSnapshot)
   | ({ type: "REVALIDATE_SESSION" } & SessionSnapshot)
+  | {
+      type: "PREPEND_OLDER_MESSAGES";
+      key: string;
+      messages: MessageItem[];
+      messagesTotal: number | null;
+      hasOlderMessages: boolean;
+    }
+  | { type: "SET_LOADING_OLDER_MESSAGES"; key: string; loading: boolean }
   | { type: "SELECT_SESSION"; key: string }
   | { type: "SET_SESSION_TITLE"; key: string; title: string }
   | {
@@ -586,6 +604,10 @@ function createSessionEntry(
     answerBy: null,
     resourceSelection: emptyResourceSelection(),
     messages: [],
+    messagesTotal: null,
+    hasOlderMessages: false,
+    loadingOlderMessages: false,
+    contextBudget: null,
     isStreaming: false,
     currentStage: "",
     currentProgress: "",
@@ -1437,6 +1459,26 @@ function reduce(state: ProviderState, action: Action): ProviderState {
       const existing =
         state.sessions[action.key] ??
         createSessionEntry(action.key, action.sessionId);
+      // A paged revalidate carries only the latest page. Merge it into the
+      // history already on screen (older pages the learner loaded stay,
+      // fetched rows win, id-less live rows keep their place at the tail)
+      // instead of replacing the whole transcript with the page.
+      const mergedMessages =
+        action.messages === existing.messages
+          ? existing.messages
+          : action.type === "REVALIDATE_SESSION" && action.messagesTotal != null
+          ? [
+              ...existing.messages.filter(
+                (m) =>
+                  typeof m.id === "number" &&
+                  (action.messages[0]?.id === undefined ||
+                    m.id < action.messages[0].id) &&
+                  !action.messages.some((f) => f.id === m.id),
+              ),
+              ...action.messages,
+              ...existing.messages.filter((m) => typeof m.id !== "number"),
+            ]
+          : action.messages;
       return {
         ...state,
         selectedKey:
@@ -1491,7 +1533,23 @@ function reduce(state: ProviderState, action: Action): ProviderState {
               action.resourceSelection !== undefined
                 ? action.resourceSelection
                 : existing.resourceSelection,
-            messages: action.messages,
+            messages: mergedMessages,
+            messagesTotal:
+              action.messagesTotal !== undefined
+                ? action.messagesTotal
+                : existing.messagesTotal,
+            hasOlderMessages:
+              action.hasOlderMessages !== undefined
+                ? action.hasOlderMessages ||
+                  (action.messagesTotal != null &&
+                    mergedMessages.length < (action.messagesTotal ?? 0) &&
+                    existing.hasOlderMessages)
+                : existing.hasOlderMessages,
+            loadingOlderMessages: false,
+            contextBudget:
+              action.contextBudget !== undefined
+                ? action.contextBudget
+                : existing.contextBudget,
             isStreaming: (action.status || "idle") === "running",
             currentStage: "",
             currentProgress: "",
@@ -1510,6 +1568,56 @@ function reduce(state: ProviderState, action: Action): ProviderState {
               action.selectedBranches ?? existing.selectedBranches,
             updatedAt: Date.now(),
           },
+        },
+      };
+    }
+    case "PREPEND_OLDER_MESSAGES": {
+      const session = state.sessions[action.key];
+      if (!session) return state;
+      const known = new Set(
+        session.messages.flatMap((m) => (typeof m.id === "number" ? [m.id] : [])),
+      );
+      const older = action.messages.filter(
+        (m) => typeof m.id !== "number" || !known.has(m.id),
+      );
+      if (!older.length && !action.hasOlderMessages) {
+        return {
+          ...state,
+          sessions: {
+            ...state.sessions,
+            [action.key]: {
+              ...session,
+              loadingOlderMessages: false,
+              hasOlderMessages: false,
+              messagesTotal: action.messagesTotal ?? session.messagesTotal,
+              updatedAt: Date.now(),
+            },
+          },
+        };
+      }
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: {
+            ...session,
+            messages: [...older, ...session.messages],
+            messagesTotal: action.messagesTotal ?? session.messagesTotal,
+            hasOlderMessages: action.hasOlderMessages,
+            loadingOlderMessages: false,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    }
+    case "SET_LOADING_OLDER_MESSAGES": {
+      const session = state.sessions[action.key];
+      if (!session || session.loadingOlderMessages === action.loading) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: { ...session, loadingOlderMessages: action.loading },
         },
       };
     }
@@ -1877,8 +1985,16 @@ interface ChatContextValue {
    *  dropped rather than applied if a turn started meanwhile. */
   loadSession: (
     sessionId: string,
-    options?: { signal?: AbortSignal; revalidate?: boolean },
+    options?: {
+      signal?: AbortSignal;
+      revalidate?: boolean;
+      /** Latest N messages only; older pages load on demand. */
+      initialMessageLimit?: number;
+    },
   ) => Promise<MessageItem[] | undefined>;
+  /** Fetch the next older page of the selected session. Resolves with the
+   *  number of messages prepended (0 when nothing older remains). */
+  loadOlderMessages: (limit?: number) => Promise<number>;
   /** Select an already-loaded session without fetching. Returns false when
    *  it isn't in memory, i.e. the caller must load it. */
   showCachedSession: (sessionId: string) => boolean;
@@ -2176,6 +2292,7 @@ export function ChatStateAdapterProvider({
   const resumedParkedTurnsRef = useRef<Set<string>>(new Set());
   const traceCacheRef = useRef<TraceCache>(new TraceCache());
   const traceRequestsRef = useRef<Map<string, AbortController>>(new Map());
+  const loadingOlderRef = useRef(false);
   // Forward-declared so ``handleRunnerEvent`` (created above
   // ``loadSession`` in source order) can trigger a server refresh after
   // a turn finishes without taking a stale closure of ``loadSession``.
@@ -2184,6 +2301,12 @@ export function ChatStateAdapterProvider({
   >(null);
   const principalRef = useRef(recoveryPrincipal());
   const principalResolvedRef = useRef(principalRef.current !== null);
+  // Streamed tokens can arrive dozens of times a second. Plain stream events
+  // wait for one dispatch per animation frame so React renders once a frame;
+  // control events (session bind, metadata, done, errors) flush the queue
+  // first to keep their order.
+  const pendingStreamEventsRef = useRef<Array<() => void>>([]);
+  const streamFlushFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onPrincipalChanged = () => {
@@ -2196,6 +2319,11 @@ export function ChatStateAdapterProvider({
         runtimeGeneration.current += 1;
         runnersRef.current.forEach(({ client }) => client.disconnect());
         runnersRef.current.clear();
+        if (streamFlushFrameRef.current != null) {
+          cancelAnimationFrame(streamFlushFrameRef.current);
+          streamFlushFrameRef.current = null;
+        }
+        pendingStreamEventsRef.current = [];
         retryTimersRef.current.forEach(clearTimeout);
         retryTimersRef.current.clear();
         traceRequestsRef.current.forEach((controller) => controller.abort());
@@ -2246,6 +2374,11 @@ export function ChatStateAdapterProvider({
       runtimeGeneration.current += 1;
       runnersRef.current.forEach(({ client }) => client.disconnect());
       runnersRef.current.clear();
+      if (streamFlushFrameRef.current != null) {
+        cancelAnimationFrame(streamFlushFrameRef.current);
+        streamFlushFrameRef.current = null;
+      }
+      pendingStreamEventsRef.current = [];
       retryTimersRef.current.forEach((id) => clearTimeout(id));
       retryTimersRef.current.clear();
       traceRequestsRef.current.forEach((controller) => controller.abort());
@@ -2320,6 +2453,29 @@ export function ChatStateAdapterProvider({
     runner.key = newKey;
     runnersRef.current.set(newKey, runner);
   }, []);
+
+  const flushPendingStreamEvents = useCallback(() => {
+    if (streamFlushFrameRef.current != null) {
+      cancelAnimationFrame(streamFlushFrameRef.current);
+      streamFlushFrameRef.current = null;
+    }
+    const pending = pendingStreamEventsRef.current;
+    if (pending.length === 0) return;
+    pendingStreamEventsRef.current = [];
+    for (const run of pending) run();
+  }, []);
+
+  const queueStreamEvent = useCallback(
+    (run: () => void) => {
+      pendingStreamEventsRef.current.push(run);
+      if (streamFlushFrameRef.current != null) return;
+      streamFlushFrameRef.current = requestAnimationFrame(() => {
+        streamFlushFrameRef.current = null;
+        flushPendingStreamEvents();
+      });
+    },
+    [flushPendingStreamEvents],
+  );
 
   const handleRunnerEvent = useCallback(
     (runnerKey: string, event: StreamEvent) => {
@@ -2438,6 +2594,13 @@ export function ChatStateAdapterProvider({
           }
         }
         pendingSubmissionIdsRef.current.delete(effectiveKey);
+        // Keep the DONE frame on the reply. It is the only event carrying
+        // ``usage_summary`` (the server attaches it in ``_publish_live_event``),
+        // and the usage footer under the message reads that summary from the
+        // message's own events (see ``messageUsage``). Without it the footer
+        // stays hidden until a reload or a trace fetch rebuilds the events
+        // from the server.
+        dispatch({ type: "STREAM_EVENT", key: effectiveKey, event });
         dispatch({
           type: "STREAM_END",
           key: effectiveKey,
@@ -2594,10 +2757,21 @@ export function ChatStateAdapterProvider({
         key,
         client: new UnifiedTurnClient(
           (event) => {
-            if (generation === runtimeGeneration.current) handleRunnerEvent(record.key, event);
+            if (generation !== runtimeGeneration.current) return;
+            // Only ordinary text tokens are coalesced: consecutive content
+            // frames wait for the next animation frame so a burst of tokens
+            // becomes one render. Any other event flushes them first to keep
+            // order, and is handled immediately itself.
+            if (event.type === "content") {
+              queueStreamEvent(() => handleRunnerEvent(record.key, event));
+              return;
+            }
+            flushPendingStreamEvents();
+            handleRunnerEvent(record.key, event);
           },
           () => {
             if (generation !== runtimeGeneration.current) return;
+            flushPendingStreamEvents();
             const session = stateRef.current.sessions[record.key];
             if (session?.isStreaming) {
               if (
@@ -2638,7 +2812,7 @@ export function ChatStateAdapterProvider({
       record.client.connect();
       return record;
     },
-    [handleRunnerEvent],
+    [flushPendingStreamEvents, handleRunnerEvent, queueStreamEvent],
   );
 
   const sendThroughRunner = useCallback(
@@ -2660,6 +2834,7 @@ export function ChatStateAdapterProvider({
       if (!runner.client.connected) {
         if (attempt >= SUBMIT_CONNECT_RETRY_LIMIT) {
           console.error("WebSocket failed to connect after retries");
+          flushPendingStreamEvents();
           dispatch({
             type: "STREAM_END",
             key,
@@ -2699,7 +2874,7 @@ export function ChatStateAdapterProvider({
       runner.client.send(msg);
       return Promise.resolve(true);
     },
-    [ensureRunner],
+    [ensureRunner, flushPendingStreamEvents],
   );
 
   /** Select a session we already hold in memory, if we do.
@@ -2821,13 +2996,59 @@ export function ChatStateAdapterProvider({
     [],
   );
 
+  const loadOlderMessages = useCallback(
+    async (limit = 80): Promise<number> => {
+      const full = stateRef.current;
+      const session =
+        (full.selectedKey ? full.sessions[full.selectedKey] : undefined) ??
+        Object.values(full.sessions).find((s) => s.sessionId);
+      if (!session?.sessionId || !session.hasOlderMessages) return 0;
+      if (loadingOlderRef.current) return 0;
+      const oldest = session.messages.find((m) => typeof m.id === "number");
+      if (!oldest || typeof oldest.id !== "number") return 0;
+      const key = session.sessionId;
+      loadingOlderRef.current = true;
+      dispatch({ type: "SET_LOADING_OLDER_MESSAGES", key, loading: true });
+      try {
+        const page = await getSession(key, undefined, {
+          limit,
+          beforeId: oldest.id,
+        });
+        const older = hydrateMessages(page.messages ?? []);
+        dispatch({
+          type: "PREPEND_OLDER_MESSAGES",
+          key,
+          messages: older,
+          messagesTotal: page.messages_total ?? session.messagesTotal,
+          hasOlderMessages: page.messages_has_older ?? false,
+        });
+        return older.length;
+      } catch (reason) {
+        dispatch({ type: "SET_LOADING_OLDER_MESSAGES", key, loading: false });
+        if (!(reason instanceof DOMException && reason.name === "AbortError")) {
+          console.warn("Failed to load older messages", reason);
+        }
+        return 0;
+      } finally {
+        loadingOlderRef.current = false;
+      }
+    },
+    [hydrateMessages],
+  );
+
   const loadSession = useCallback(
     async (
       sessionId: string,
-      options?: { signal?: AbortSignal; revalidate?: boolean },
+      options?: {
+        signal?: AbortSignal;
+        revalidate?: boolean;
+        initialMessageLimit?: number;
+      },
     ) => {
       const generation = runtimeGeneration.current;
-      const session = await getSession(sessionId, options?.signal);
+      const session = await getSession(sessionId, options?.signal, {
+        limit: options?.initialMessageLimit,
+      });
       if (options?.signal?.aborted || generation !== runtimeGeneration.current) return;
       const key = session.session_id || session.id;
       const activeTurn = Array.isArray(session.active_turns)
@@ -2921,12 +3142,38 @@ export function ChatStateAdapterProvider({
           restoredStatus = "failed";
         }
       }
+      // A repeat load of the same page (the study hook's second cycle)
+      // must not repaint the transcript: when the fetched rows match what
+      // is already on screen, dispatch the existing array identity so the
+      // memoised message list skips the re-render entirely.
+      const localNow = stateRef.current.sessions[key];
+      let messagesForDispatch = restoredMessages;
+      if (
+        localNow &&
+        !localNow.isStreaming &&
+        localNow.messages.length === restoredMessages.length &&
+        localNow.messages.length > 0
+      ) {
+        const fingerprint = (list: MessageItem[]) =>
+          list
+            .map(
+              (m) =>
+                `${m.id ?? ""}:${m.role}:${m.content ?? ""}:${m.events?.length ?? 0}:${m.trace?.total ?? ""}`,
+            )
+            .join("|");
+        if (fingerprint(localNow.messages) === fingerprint(restoredMessages)) {
+          messagesForDispatch = localNow.messages;
+        }
+      }
       dispatch({
         type: options?.revalidate ? "REVALIDATE_SESSION" : "LOAD_SESSION",
         key,
         sessionId: key,
         title: session.title || "",
-        messages: restoredMessages,
+        messages: messagesForDispatch,
+        messagesTotal: session.messages_total ?? null,
+        hasOlderMessages: session.messages_has_older ?? false,
+        contextBudget: session.context_budget ?? null,
         activeTurnId: activeTurn?.turn_id || activeTurn?.id || null,
         status: restoredStatus,
         serverStatus: loadedStatus,
@@ -3631,6 +3878,7 @@ export function ChatStateAdapterProvider({
     const stoppedSession = stateRef.current.sessions[stoppedKey] ?? session;
     const turnId = stoppedSession.activeTurnId;
     if (stoppedSession.isStreaming) {
+      flushPendingStreamEvents();
       // Stop is not proof that the server accepted the user row. In
       // particular, before a turn ID exists another tab may have stored a
       // newer attempt with this same logical submission ID. Keep the record
@@ -3643,7 +3891,7 @@ export function ChatStateAdapterProvider({
         submissionFailed: Boolean(pendingSubmission && !turnId),
       });
     }
-  }, []);
+  }, [flushPendingStreamEvents]);
 
   const submitUserReply = useCallback(
     async (
@@ -3863,6 +4111,10 @@ export function ChatStateAdapterProvider({
       answerBy: current.answerBy,
       resourceSelection: current.resourceSelection,
       messages: current.messages,
+      messagesTotal: current.messagesTotal,
+      hasOlderMessages: current.hasOlderMessages,
+      loadingOlderMessages: current.loadingOlderMessages,
+      contextBudget: current.contextBudget,
       isStreaming: current.isStreaming,
       currentStage: current.currentStage,
       currentProgress: current.currentProgress,
@@ -4413,6 +4665,7 @@ export function ChatStateAdapterProvider({
       newSession,
       configureSession,
       loadSession,
+      loadOlderMessages,
       showCachedSession,
       loadMessageTrace,
       releaseMessageTrace,
@@ -4450,6 +4703,7 @@ export function ChatStateAdapterProvider({
       newSession,
       configureSession,
       loadSession,
+      loadOlderMessages,
       showCachedSession,
       loadMessageTrace,
       releaseMessageTrace,

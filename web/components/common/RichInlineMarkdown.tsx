@@ -10,6 +10,29 @@ type Plugins = {
   rehypeKatex?: unknown;
 };
 
+let pluginsPromise: Promise<Plugins> | null = null;
+let cachedPlugins: Plugins | null = null;
+
+/** Load the math plugins once per page. Re-importing them for every newly
+ *  mounted message left `$…$` visible as raw text for a frame. */
+function loadPlugins(): Promise<Plugins> {
+  if (!pluginsPromise) {
+    pluginsPromise = Promise.all([
+      import("remark-math"),
+      import("rehype-katex"),
+      import("katex/dist/katex.min.css"),
+    ]).then(([remarkMath, rehypeKatex]) => {
+      const loaded: Plugins = {
+        remarkMath: remarkMath.default,
+        rehypeKatex: rehypeKatex.default,
+      };
+      cachedPlugins = loaded;
+      return loaded;
+    });
+  }
+  return pluginsPromise;
+}
+
 /**
  * Phrasing-only components.
  *
@@ -49,25 +72,13 @@ const COMPONENTS = {
 } as const;
 
 export default function RichInlineMarkdown({ content }: { content: string }) {
-  const [plugins, setPlugins] = useState<Plugins>({});
+  const [plugins, setPlugins] = useState<Plugins>(() => cachedPlugins ?? {});
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      // KaTeX styles load with the math plugins, not at first import
-      // (LEAR-151).
-      const [remarkMath, rehypeKatex] = await Promise.all([
-        import("remark-math"),
-        import("rehype-katex"),
-        import("katex/dist/katex.min.css"),
-      ]);
-      if (!cancelled) {
-        setPlugins({
-          remarkMath: remarkMath.default,
-          rehypeKatex: rehypeKatex.default,
-        });
-      }
-    })();
+    void loadPlugins().then((loaded) => {
+      if (!cancelled) setPlugins(loaded);
+    });
     return () => {
       cancelled = true;
     };

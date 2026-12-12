@@ -54,9 +54,9 @@ router:
   deployments:
     - model_name: dt-main
       litellm_params:
-        # StepFun Step-5 through OpenRouter. Reasoning is mandatory on this
-        # model; group 1 asks for high. Reads text, image and video.
-        model: openai/stepfun/step-5
+        # DeepSeek V4.1 Flash 1214 through OpenRouter. Reasoning defaults to
+        # high on this model; group 1 asks for high. Reads text and image.
+        model: openai/deepseek/deepseek-v4.1-flash-1214
         api_base: https://openrouter.ai/api/v1
         api_key: ${DEEPTUTOR_ROUTER_PRIMARY_KEY}
         allowed_openai_params: [reasoning_effort]
@@ -78,16 +78,16 @@ router:
           # warm. The router substitutes the placeholder per request.
           x-session-id: __deeptutor_conversation__
       model_info:
-        id: dt-main-step5
+        id: dt-main-deepseek-1214
         mode: chat
         max_tokens: 1048576
         max_input_tokens: 1048576
         max_output_tokens: 943718
     - model_name: dt-fast
       litellm_params:
-        # DeepSeek V4.1 Flash 1017 through OpenRouter. Bounded judgments and
+        # DeepSeek V4.1 Flash 1214 through OpenRouter. Bounded judgments and
         # short compression. Also accepts reasoning_effort: max.
-        model: openai/deepseek/deepseek-v4.1-flash-1017
+        model: openai/deepseek/deepseek-v4.1-flash-1214
         api_base: https://openrouter.ai/api/v1
         api_key: ${DEEPTUTOR_ROUTER_PRIMARY_KEY}
         allowed_openai_params: [reasoning_effort]
@@ -109,11 +109,11 @@ router:
           # warm. The router substitutes the placeholder per request.
           x-session-id: __deeptutor_conversation__
       model_info:
-        id: dt-fast-deepseek
+        id: dt-fast-deepseek-1214
         mode: chat
         max_tokens: 1048576
         max_input_tokens: 1048576
-        max_output_tokens: 393216
+        max_output_tokens: 943718
     - model_name: dt-embeddings
       litellm_params:
         # The one knowledge-base embedding profile: Cohere Embed 5 Fast, 2048
@@ -147,27 +147,27 @@ router:
 pricing:
   models:
     dt-main:
-      input_per_million: 1.0
-      output_per_million: 2.7
-      cache_read_per_million: 0.1
+      input_per_million: 0.034
+      output_per_million: 0.6
+      cache_read_per_million: 0.0165
     dt-fast:
-      input_per_million: 0.0498
-      output_per_million: 0.1992
-      cache_read_per_million: 0.000996
+      input_per_million: 0.034
+      output_per_million: 0.6
+      cache_read_per_million: 0.0165
 
 # Capabilities are data that tests can assert, not assumptions in code.
 # Every alias names a deployment above; every deployment is named here.
 aliases:
   dt-main:
     capabilities: [tools, vision, json_output, reasoning]
-    # Exactly what stepfun/step-5 advertises on OpenRouter.
-    reasoning_effort_levels: [low, medium, high, xhigh, max]
+    # Exactly what deepseek/deepseek-v4.1-flash-1214 advertises on OpenRouter.
+    reasoning_effort_levels: [none, low, high, max]
     context_window: 1048576
     profile:
       supports_thinking: true
       openai_supports_reasoning: true
       openai_chat_supports_max_reasoning_effort: true
-      openai_reasoning_efforts: [low, medium, high, xhigh, max]
+      openai_reasoning_efforts: [none, low, high, max]
   dt-fast:
     capabilities: [tools, vision, json_output, reasoning]
     reasoning_effort_levels: [none, low, high, max]
@@ -176,7 +176,7 @@ aliases:
       supports_thinking: true
       openai_supports_reasoning: true
       openai_chat_supports_max_reasoning_effort: true
-      openai_reasoning_efforts: [none, high, max]
+      openai_reasoning_efforts: [none, low, high, max]
   dt-embeddings:
     capabilities: [embeddings]
     reasoning_effort_levels: []

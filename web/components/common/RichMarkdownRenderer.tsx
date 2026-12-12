@@ -68,6 +68,31 @@ type PluginBundle = {
   rehypeRaw?: unknown;
 };
 
+type MathPlugins = Pick<PluginBundle, "remarkMath" | "rehypeKatex">;
+
+let mathPluginsPromise: Promise<MathPlugins> | null = null;
+let cachedMathPlugins: MathPlugins | null = null;
+
+/** Load the math plugins once per page. Re-importing them for every newly
+ *  mounted message left `$…$` visible as raw text for a frame. */
+function loadMathPlugins(): Promise<MathPlugins> {
+  if (!mathPluginsPromise) {
+    mathPluginsPromise = Promise.all([
+      import("remark-math"),
+      import("rehype-katex"),
+      import("katex/dist/katex.min.css"),
+    ]).then(([remarkMathModule, rehypeKatexModule]) => {
+      const loaded: MathPlugins = {
+        remarkMath: remarkMathModule.default,
+        rehypeKatex: rehypeKatexModule.default,
+      };
+      cachedMathPlugins = loaded;
+      return loaded;
+    });
+  }
+  return mathPluginsPromise;
+}
+
 function sourceLineAttr(node: any): { "data-source-line"?: number } {
   const line = node?.position?.start?.line;
   if (typeof line === "number" && Number.isFinite(line)) {
@@ -131,7 +156,9 @@ export default function RichMarkdownRenderer({
         : normalizeMarkdownForDisplay(content),
     [content, trackSourceLines],
   );
-  const [plugins, setPlugins] = useState<PluginBundle>({});
+  const [plugins, setPlugins] = useState<PluginBundle>(() =>
+    enableMath && cachedMathPlugins ? { ...cachedMathPlugins } : {}
+  );
   const isTrace = variant === "trace";
   const gap = isTrace ? "my-1" : variant === "compact" ? "my-2" : "my-4";
   const cellPad = isTrace
@@ -151,13 +178,7 @@ export default function RichMarkdownRenderer({
       if (enableMath) {
         // KaTeX styles ride the same async chunk as the math plugins so
         // first load carries no math CSS (LEAR-151).
-        const [remarkMathModule, rehypeKatexModule] = await Promise.all([
-          import("remark-math"),
-          import("rehype-katex"),
-          import("katex/dist/katex.min.css"),
-        ]);
-        nextPlugins.remarkMath = remarkMathModule.default;
-        nextPlugins.rehypeKatex = rehypeKatexModule.default;
+        Object.assign(nextPlugins, await loadMathPlugins());
       }
 
       if (allowHtml) {

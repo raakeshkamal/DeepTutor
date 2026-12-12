@@ -294,3 +294,6 @@ dmypy.json
 *.mp3
 *.wav
 *.ogg
+
+# Graphify code graph (generated locally; rebuild with `graphify update .`)
+graphify-out/

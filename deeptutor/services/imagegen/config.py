@@ -1,10 +1,9 @@
 """Resolved runtime configuration for image-generation providers.
 
 This dataclass is the read-side adapter between the model catalog
-(``services.imagegen``) and the HTTP adapter. It mirrors the shape of
-:class:`TTSConfig` so a single OpenAI-compatible adapter can cover OpenAI
-DALL·E / gpt-image, Volcengine Ark Seedream and compatible gateways by swapping
-``base_url`` + ``api_key`` + ``model``.
+(``services.imagegen``) and the HTTP adapter, so a single OpenAI-compatible
+adapter can cover OpenAI DALL·E / gpt-image, Volcengine Ark Seedream and
+compatible gateways by swapping ``base_url`` + ``api_key`` + ``model``.
 """
 
 from __future__ import annotations

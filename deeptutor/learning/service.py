@@ -58,20 +58,29 @@ _LEARNER_PROFILE_FIELDS: tuple[str, ...] = (
 
 
 def _source_page_key(source: dict) -> tuple | None:
-    """Conservative physical-page identity, shared by native lesson refs."""
+    """Conservative source identity, shared by native lesson refs.
+
+    Paged PDF evidence keeps its exact page identity. Other indexed source
+    files bind the document digest plus their chunk id when available.
+    """
     ref = source.get("source_ref") or source.get("ref") or source
     if not isinstance(ref, dict):
         return None
     kb = ref.get("kb_ref") or ref.get("kb_name")
     document = ref.get("document_key") or ref.get("source_path")
     digest = ref.get("source_digest") or ref.get("source_hash")
+    if not kb or not document or not digest:
+        return None
     page = ref.get("page_index")
     if page is None and type(ref.get("page")) is int:
         page = ref["page"] - 1
-    if not kb or not document or not digest or type(page) is not int or page < 0:
-        return None
-    # Crops do not establish that a nearby printed answer was absent.
-    return kb, document, digest, page
+    if type(page) is int and page >= 0:
+        # Crops do not establish that a nearby printed answer was absent.
+        return kb, document, digest, page
+    node = str(ref.get("node_id") or ref.get("chunk_id") or "").strip()
+    if ref.get("page_index") is None and node:
+        return kb, document, digest, "text", node
+    return None
 
 
 def _question_source_pages(question: PendingQuestion) -> set[tuple]:
@@ -790,14 +799,14 @@ class LearningService:
         from deeptutor.services.rag.source_pages import SourceRef, public_source, resolve_source
 
         if purpose not in {"teaching", "reveal"} or not 1 <= len(sources) <= 6:
-            raise MasteryInteractionError("Presentation needs one to six exact source pages")
+            raise MasteryInteractionError("Presentation needs one to six exact sources")
         refs = []
         for source in sources:
             try:
                 ref = SourceRef.model_validate(source.get("source_ref"))
             except ValueError as exc:
                 raise MasteryInteractionError(
-                    "Presentation requires an exact verified source page"
+                    "Presentation requires an exact verified source"
                 ) from exc
             resolve_source(ref)
             refs.append(ref)

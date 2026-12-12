@@ -2319,6 +2319,29 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/sessions/{session_id}/messages": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /**
+     * List Session Messages
+     * @description Read back the last `limit` messages of a session, compact (id, role, content).
+     *
+     *     Same data as `GET /api/sessions/{session_id}` but small and paginated — for
+     *     reading back the tail of a conversation without downloading the whole transcript.
+     */
+    readonly get: operations["list_session_messages_api_sessions__session_id__messages_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/sessions/{session_id}/messages/{message_id}": {
     readonly parameters: {
       readonly query?: never;
@@ -2484,6 +2507,31 @@ export interface paths {
     readonly get: operations["list_session_threads_api_sessions__session_id__threads_get"];
     readonly put?: never;
     readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/{session_id}/turns": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Send Session Turn
+     * @description Send one turn to an existing session over plain HTTP and wait for its reply.
+     *
+     *     Body is a normal TurnRequest JSON (`content` is the message). Any field left
+     *     out falls back to the session's stored preferences, so `{"content": "continue"}`
+     *     continues the conversation as it was. This is the same work the browser does
+     *     with a `start_turn` WebSocket command, usable with curl/scripts/agents.
+     */
+    readonly post: operations["send_session_turn_api_sessions__session_id__turns_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -2664,7 +2712,7 @@ export interface paths {
      *
      *     Provider dialogs use this narrower commit path for their Done action. A
      *     user may still have unrelated edits elsewhere in Settings, and closing an
-     *     STT dialog must not silently promote those edits too.
+     *     provider dialog must not silently promote those edits too.
      */
     readonly post: operations["apply_catalog_service_api_settings_apply_service_post"];
     readonly delete?: never;
@@ -3792,93 +3840,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/settings/voice-autoplay": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /**
-     * Update Voice Autoplay
-     * @description Persist the global default for auto-playing chat replies via TTS.
-     *
-     *     A personal UI preference (any authenticated user); the chat surface layers
-     *     a per-session override on top of this value.
-     */
-    readonly put: operations["update_voice_autoplay_api_settings_voice_autoplay_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/settings/voice-math-speak": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /**
-     * Update Voice Math Speak
-     * @description Persist whether TTS verbalizes LaTeX as spoken math.
-     *
-     *     A personal UI preference (any authenticated user). The voice router reads
-     *     this on each synthesis call; chat does not send a per-request override.
-     *     Dollar-sign delimiters are stripped even when this is off.
-     */
-    readonly put: operations["update_voice_math_speak_api_settings_voice_math_speak_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/settings/voice/preview": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Preview Voice
-     * @description Audition the model being edited without saving or activating its catalog.
-     */
-    readonly post: operations["preview_voice_api_settings_voice_preview_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/settings/voice/voices": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * List Voice Choices
-     * @description Read live account voices for a draft selection, without applying it.
-     */
-    readonly post: operations["list_voice_choices_api_settings_voice_voices_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/settings/web-fetch": {
     readonly parameters: {
       readonly query?: never;
@@ -4313,14 +4274,7 @@ export interface components {
        * @enum {string}
        */
       readonly service:
-        | "llm"
-        | "task"
-        | "embedding"
-        | "search"
-        | "tts"
-        | "stt"
-        | "imagegen"
-        | "videogen";
+        "llm" | "task" | "embedding" | "search" | "imagegen" | "videogen";
     };
     /**
      * ChangePasswordRequest
@@ -4411,11 +4365,6 @@ export interface components {
        * @default true
        */
       readonly skills: boolean;
-      /**
-       * Voice
-       * @default true
-       */
-      readonly voice: boolean;
     };
     /** ConfirmTopicRequest */
     readonly ConfirmTopicRequest: {
@@ -5312,14 +5261,7 @@ export interface components {
        * @enum {string}
        */
       readonly service:
-        | "llm"
-        | "task"
-        | "embedding"
-        | "search"
-        | "tts"
-        | "stt"
-        | "imagegen"
-        | "videogen";
+        "llm" | "task" | "embedding" | "search" | "imagegen" | "videogen";
     };
     /**
      * ProviderModeUpdate
@@ -5505,16 +5447,7 @@ export interface components {
       } | null;
       /** Service */
       readonly service?:
-        | (
-            | "llm"
-            | "task"
-            | "embedding"
-            | "search"
-            | "tts"
-            | "stt"
-            | "imagegen"
-            | "videogen"
-          )
+        | ("llm" | "task" | "embedding" | "search" | "imagegen" | "videogen")
         | null;
       /** Task */
       readonly task?: {
@@ -5630,20 +5563,10 @@ export interface components {
     };
     /** ServicePreviewPayload */
     readonly ServicePreviewPayload: {
-      /**
-       * Audio
-       * @default
-       */
-      readonly audio: string;
       /** Catalog */
       readonly catalog: {
         readonly [key: string]: unknown;
       };
-      /**
-       * Content Type
-       * @default
-       */
-      readonly content_type: string;
       /** Model Id */
       readonly model_id?: string | null;
       /** Profile Id */
@@ -5705,6 +5628,30 @@ export interface components {
       /** Code */
       readonly code: string;
     };
+    /** SessionMessageItem */
+    readonly SessionMessageItem: {
+      /** Capability */
+      readonly capability?: string | null;
+      /** Content */
+      readonly content: string;
+      /** Created At */
+      readonly created_at?: number | null;
+      /** Id */
+      readonly id: number;
+      /** Role */
+      readonly role: string;
+    };
+    /** SessionMessagesResponse */
+    readonly SessionMessagesResponse: {
+      /** Has Older */
+      readonly has_older: boolean;
+      /** Messages */
+      readonly messages: readonly components["schemas"]["SessionMessageItem"][];
+      /** Session Id */
+      readonly session_id: string;
+      /** Total */
+      readonly total: number;
+    };
     /**
      * SessionOrganizationRequest
      * @description User-controlled organization metadata stored with the conversation.
@@ -5757,6 +5704,17 @@ export interface components {
        * @default null
        */
       readonly updated_at: number | null;
+    };
+    /** SessionTurnResponse */
+    readonly SessionTurnResponse: {
+      /** Content */
+      readonly content: string;
+      /** Session Id */
+      readonly session_id: string;
+      /** Status */
+      readonly status: string;
+      /** Turn Id */
+      readonly turn_id: string;
     };
     /**
      * SetRoleRequest
@@ -6470,40 +6428,6 @@ export interface components {
       /** Error Type */
       readonly type: string;
     };
-    /** VoiceAutoplayUpdate */
-    readonly VoiceAutoplayUpdate: {
-      /** Voice Autoplay */
-      readonly voice_autoplay: boolean;
-    };
-    /** VoiceDiscoveryPayload */
-    readonly VoiceDiscoveryPayload: {
-      /** Catalog */
-      readonly catalog: {
-        readonly [key: string]: unknown;
-      };
-      /** Model Id */
-      readonly model_id: string;
-      /** Profile Id */
-      readonly profile_id: string;
-    };
-    /** VoiceMathSpeakUpdate */
-    readonly VoiceMathSpeakUpdate: {
-      /** Voice Math Speak */
-      readonly voice_math_speak: boolean;
-    };
-    /** VoicePreviewPayload */
-    readonly VoicePreviewPayload: {
-      /** Catalog */
-      readonly catalog: {
-        readonly [key: string]: unknown;
-      };
-      /** Model Id */
-      readonly model_id: string;
-      /** Profile Id */
-      readonly profile_id: string;
-      /** Text */
-      readonly text: string;
-    };
     /**
      * WebFetchSettingsUpdate
      * @description Web fetch backend selection — the ``web_fetch.backend`` settings row.
@@ -6692,6 +6616,10 @@ export type SchemaSessionHandoffCreateRequest =
   components["schemas"]["SessionHandoffCreateRequest"];
 export type SchemaSessionHandoffExchangeRequest =
   components["schemas"]["SessionHandoffExchangeRequest"];
+export type SchemaSessionMessageItem =
+  components["schemas"]["SessionMessageItem"];
+export type SchemaSessionMessagesResponse =
+  components["schemas"]["SessionMessagesResponse"];
 export type SchemaSessionOrganizationRequest =
   components["schemas"]["SessionOrganizationRequest"];
 export type SchemaSessionRenameRequest =
@@ -6701,6 +6629,8 @@ export type SchemaSessionReplyLanguageRequest =
 export type SchemaSessionStoreCapabilities =
   components["schemas"]["SessionStoreCapabilities"];
 export type SchemaSessionSummary = components["schemas"]["SessionSummary"];
+export type SchemaSessionTurnResponse =
+  components["schemas"]["SessionTurnResponse"];
 export type SchemaSetRoleRequest = components["schemas"]["SetRoleRequest"];
 export type SchemaSetSessionModeRequest =
   components["schemas"]["SetSessionModeRequest"];
@@ -6743,14 +6673,6 @@ export type SchemaUsageStatistics = components["schemas"]["UsageStatistics"];
 export type SchemaUsageTotals = components["schemas"]["UsageTotals"];
 export type SchemaUserInfo = components["schemas"]["UserInfo"];
 export type SchemaValidationError = components["schemas"]["ValidationError"];
-export type SchemaVoiceAutoplayUpdate =
-  components["schemas"]["VoiceAutoplayUpdate"];
-export type SchemaVoiceDiscoveryPayload =
-  components["schemas"]["VoiceDiscoveryPayload"];
-export type SchemaVoiceMathSpeakUpdate =
-  components["schemas"]["VoiceMathSpeakUpdate"];
-export type SchemaVoicePreviewPayload =
-  components["schemas"]["VoicePreviewPayload"];
 export type SchemaWebFetchSettingsUpdate =
   components["schemas"]["WebFetchSettingsUpdate"];
 export type $defs = Record<string, never>;
@@ -11305,7 +11227,10 @@ export interface operations {
   };
   readonly get_session_api_sessions__session_id__get: {
     readonly parameters: {
-      readonly query?: never;
+      readonly query?: {
+        readonly before_message_id?: number | null;
+        readonly message_limit?: number | null;
+      };
       readonly header?: {
         readonly Authorization?: string | null;
       };
@@ -11438,6 +11363,44 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly list_session_messages_api_sessions__session_id__messages_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly before_message_id?: number | null;
+        readonly limit?: number;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SessionMessagesResponse"];
         };
       };
       /** @description Validation Error */
@@ -11805,6 +11768,45 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly send_session_turn_api_sessions__session_id__turns_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["TurnRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SessionTurnResponse"];
         };
       };
       /** @description Validation Error */
@@ -14464,155 +14466,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["UsageStatistics"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_voice_autoplay_api_settings_voice_autoplay_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["VoiceAutoplayUpdate"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_voice_math_speak_api_settings_voice_math_speak_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["VoiceMathSpeakUpdate"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly preview_voice_api_settings_voice_preview_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["VoicePreviewPayload"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "audio/mpeg": unknown;
-          readonly "audio/wav": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly list_voice_choices_api_settings_voice_voices_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["VoiceDiscoveryPayload"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
         };
       };
       /** @description Validation Error */

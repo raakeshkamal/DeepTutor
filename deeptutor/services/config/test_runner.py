@@ -130,10 +130,6 @@ class ConfigTestRunner:
                 asyncio.run(self._test_embedding(run, model or {}, catalog))
             elif service == "search":
                 self._test_search(run, catalog)
-            elif service == "tts":
-                asyncio.run(self._test_tts(run, catalog))
-            elif service == "stt":
-                asyncio.run(self._test_stt(run, catalog))
             elif service == "imagegen":
                 asyncio.run(self._test_imagegen(run, catalog))
             elif service == "videogen":
@@ -143,7 +139,6 @@ class ConfigTestRunner:
             if not run.cancelled and run.status == "running":
                 run.status = "completed"
                 message = {
-                    "stt": "Speech endpoint responded to a silent connection probe. Recognition quality was not tested.",
                     "videogen": "Video task submitted. Generation and playback were not verified.",
                 }.get(service, f"{service.upper()} test completed successfully.")
                 run.emit("completed", message)
@@ -483,69 +478,6 @@ class ConfigTestRunner:
 
     def _test_search(self, run: TestRun, catalog: dict[str, Any]) -> None:
         run.emit("error", "Search is not part of this build.")
-
-    async def _test_tts(self, run: TestRun, catalog: dict[str, Any]) -> None:
-        import base64
-
-        from deeptutor.services.config.provider_runtime import resolve_tts_runtime_config
-        from deeptutor.services.voice import synthesize_speech
-
-        run.emit("info", "Loading TTS config from the active catalog selection.")
-        resolved = resolve_tts_runtime_config(catalog=catalog)
-        run.emit(
-            "info",
-            f"Resolved model `{resolved.model}` (provider `{resolved.provider_name}`, "
-            f"voice `{resolved.voice or '(default)'}`).",
-        )
-        run.emit("info", f"Request target: {resolved.base_url}")
-        sample = "DeepTutor voice check. This is a short speech synthesis test."
-        run.emit("info", "Synthesizing a short sample clip.")
-        audio, content_type = await synthesize_speech(sample, catalog=catalog)
-        run.emit(
-            "response",
-            f"Received {len(audio)} bytes of {content_type}.",
-            audio_base64=base64.b64encode(audio).decode("ascii"),
-            content_type=content_type,
-            bytes=len(audio),
-        )
-
-    async def _test_stt(self, run: TestRun, catalog: dict[str, Any]) -> None:
-        import io
-        import wave
-
-        from deeptutor.services.config.provider_runtime import resolve_stt_runtime_config
-        from deeptutor.services.voice import transcribe_audio
-
-        run.emit("info", "Loading STT config from the active catalog selection.")
-        resolved = resolve_stt_runtime_config(catalog=catalog)
-        run.emit(
-            "info",
-            f"Resolved model `{resolved.model}` (provider `{resolved.provider_name}`, "
-            f"style `{resolved.request_style}`).",
-        )
-        run.emit("info", f"Request target: {resolved.base_url}")
-
-        # One second of 16 kHz mono silence — a valid WAV that exercises the
-        # full upload + auth + model path. Most providers return empty/near-empty
-        # text; a clean HTTP 200 confirms the connection is configured correctly.
-        buffer = io.BytesIO()
-        with wave.open(buffer, "wb") as wav:
-            wav.setnchannels(1)
-            wav.setsampwidth(2)
-            wav.setframerate(16000)
-            wav.writeframes(b"\x00\x00" * 16000)
-        run.emit("info", "Uploading a 1s silent probe clip to validate the endpoint.")
-        transcript = await transcribe_audio(
-            buffer.getvalue(),
-            catalog=catalog,
-            filename="probe.wav",
-            content_type="audio/wav",
-        )
-        run.emit(
-            "response",
-            "Transcription endpoint responded successfully.",
-            snippet=(transcript or "(empty — expected for a silent clip)")[:200],
-        )
 
     async def _test_imagegen(self, run: TestRun, catalog: dict[str, Any]) -> None:
         import base64

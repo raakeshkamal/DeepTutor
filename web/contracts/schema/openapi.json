@@ -426,8 +426,6 @@
               "task",
               "embedding",
               "search",
-              "tts",
-              "stt",
               "imagegen",
               "videogen"
             ],
@@ -633,11 +631,6 @@
           "skills": {
             "default": true,
             "title": "Skills",
-            "type": "boolean"
-          },
-          "voice": {
-            "default": true,
-            "title": "Voice",
             "type": "boolean"
           }
         },
@@ -2544,8 +2537,6 @@
               "task",
               "embedding",
               "search",
-              "tts",
-              "stt",
               "imagegen",
               "videogen"
             ],
@@ -2971,8 +2962,6 @@
                   "task",
                   "embedding",
                   "search",
-                  "tts",
-                  "stt",
                   "imagegen",
                   "videogen"
                 ],
@@ -3229,21 +3218,10 @@
       },
       "ServicePreviewPayload": {
         "properties": {
-          "audio": {
-            "default": "",
-            "maxLength": 11184812,
-            "title": "Audio",
-            "type": "string"
-          },
           "catalog": {
             "additionalProperties": true,
             "title": "Catalog",
             "type": "object"
-          },
-          "content_type": {
-            "default": "",
-            "title": "Content Type",
-            "type": "string"
           },
           "model_id": {
             "anyOf": [
@@ -3387,6 +3365,82 @@
           "code"
         ],
         "title": "SessionHandoffExchangeRequest",
+        "type": "object"
+      },
+      "SessionMessageItem": {
+        "properties": {
+          "capability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capability"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "content"
+        ],
+        "title": "SessionMessageItem",
+        "type": "object"
+      },
+      "SessionMessagesResponse": {
+        "properties": {
+          "has_older": {
+            "title": "Has Older",
+            "type": "boolean"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SessionMessageItem"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "total",
+          "has_older",
+          "messages"
+        ],
+        "title": "SessionMessagesResponse",
         "type": "object"
       },
       "SessionOrganizationRequest": {
@@ -3570,6 +3624,34 @@
           "title"
         ],
         "title": "SessionSummary",
+        "type": "object"
+      },
+      "SessionTurnResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "turn_id",
+          "status",
+          "content"
+        ],
+        "title": "SessionTurnResponse",
         "type": "object"
       },
       "SetRoleRequest": {
@@ -5024,87 +5106,6 @@
           "type"
         ],
         "title": "ValidationError",
-        "type": "object"
-      },
-      "VoiceAutoplayUpdate": {
-        "properties": {
-          "voice_autoplay": {
-            "title": "Voice Autoplay",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "voice_autoplay"
-        ],
-        "title": "VoiceAutoplayUpdate",
-        "type": "object"
-      },
-      "VoiceDiscoveryPayload": {
-        "properties": {
-          "catalog": {
-            "additionalProperties": true,
-            "title": "Catalog",
-            "type": "object"
-          },
-          "model_id": {
-            "title": "Model Id",
-            "type": "string"
-          },
-          "profile_id": {
-            "title": "Profile Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "catalog",
-          "profile_id",
-          "model_id"
-        ],
-        "title": "VoiceDiscoveryPayload",
-        "type": "object"
-      },
-      "VoiceMathSpeakUpdate": {
-        "properties": {
-          "voice_math_speak": {
-            "title": "Voice Math Speak",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "voice_math_speak"
-        ],
-        "title": "VoiceMathSpeakUpdate",
-        "type": "object"
-      },
-      "VoicePreviewPayload": {
-        "properties": {
-          "catalog": {
-            "additionalProperties": true,
-            "title": "Catalog",
-            "type": "object"
-          },
-          "model_id": {
-            "title": "Model Id",
-            "type": "string"
-          },
-          "profile_id": {
-            "title": "Profile Id",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "catalog",
-          "profile_id",
-          "model_id",
-          "text"
-        ],
-        "title": "VoicePreviewPayload",
         "type": "object"
       },
       "WebFetchSettingsUpdate": {
@@ -14757,6 +14758,41 @@
             }
           },
           {
+            "in": "query",
+            "name": "message_limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Message Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_message_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Message Id"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": false,
@@ -14972,6 +15008,110 @@
           }
         },
         "summary": "Update Branch Selection",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/messages": {
+      "get": {
+        "description": "Read back the last `limit` messages of a session, compact (id, role, content).\n\nSame data as `GET /api/sessions/{session_id}` but small and paginated — for\nreading back the tail of a conversation without downloading the whole transcript.",
+        "operationId": "list_session_messages_api_sessions__session_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_message_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Message Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionMessagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Session Messages",
         "tags": [
           "sessions"
         ]
@@ -15769,6 +15909,91 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/turns": {
+      "post": {
+        "description": "Send one turn to an existing session over plain HTTP and wait for its reply.\n\nBody is a normal TurnRequest JSON (`content` is the message). Any field left\nout falls back to the session's stored preferences, so `{\"content\": \"continue\"}`\ncontinues the conversation as it was. This is the same work the browser does\nwith a `start_turn` WebSocket command, usable with curl/scripts/agents.",
+        "operationId": "send_session_turn_api_sessions__session_id__turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionTurnResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Session Turn",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/settings": {
       "get": {
         "operationId": "get_settings_api_settings_get",
@@ -16063,7 +16288,7 @@
     },
     "/api/settings/apply/service": {
       "post": {
-        "description": "Apply one model service while leaving every other draft untouched.\n\nProvider dialogs use this narrower commit path for their Done action. A\nuser may still have unrelated edits elsewhere in Settings, and closing an\nSTT dialog must not silently promote those edits too.",
+        "description": "Apply one model service while leaving every other draft untouched.\n\nProvider dialogs use this narrower commit path for their Done action. A\nuser may still have unrelated edits elsewhere in Settings, and closing an\nprovider dialog must not silently promote those edits too.",
         "operationId": "apply_catalog_service_api_settings_apply_service_post",
         "parameters": [
           {
@@ -20731,301 +20956,6 @@
           }
         },
         "summary": "Get Usage Statistics",
-        "tags": [
-          "settings"
-        ]
-      }
-    },
-    "/api/settings/voice-autoplay": {
-      "put": {
-        "description": "Persist the global default for auto-playing chat replies via TTS.\n\nA personal UI preference (any authenticated user); the chat surface layers\na per-session override on top of this value.",
-        "operationId": "update_voice_autoplay_api_settings_voice_autoplay_put",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "dt_token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Dt Token"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoiceAutoplayUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Voice Autoplay",
-        "tags": [
-          "settings"
-        ]
-      }
-    },
-    "/api/settings/voice-math-speak": {
-      "put": {
-        "description": "Persist whether TTS verbalizes LaTeX as spoken math.\n\nA personal UI preference (any authenticated user). The voice router reads\nthis on each synthesis call; chat does not send a per-request override.\nDollar-sign delimiters are stripped even when this is off.",
-        "operationId": "update_voice_math_speak_api_settings_voice_math_speak_put",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "dt_token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Dt Token"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoiceMathSpeakUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Voice Math Speak",
-        "tags": [
-          "settings"
-        ]
-      }
-    },
-    "/api/settings/voice/preview": {
-      "post": {
-        "description": "Audition the model being edited without saving or activating its catalog.",
-        "operationId": "preview_voice_api_settings_voice_preview_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "dt_token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Dt Token"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoicePreviewPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "audio/mpeg": {},
-              "audio/wav": {}
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Preview Voice",
-        "tags": [
-          "settings"
-        ]
-      }
-    },
-    "/api/settings/voice/voices": {
-      "post": {
-        "description": "Read live account voices for a draft selection, without applying it.",
-        "operationId": "list_voice_choices_api_settings_voice_voices_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "dt_token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Dt Token"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoiceDiscoveryPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Voice Choices",
         "tags": [
           "settings"
         ]

@@ -16,6 +16,7 @@ import { useMasteryPathActivity } from "@/hooks/useMasteryPathActivity";
 import {
   fetchMasteryTopic,
   fetchMasteryTopicSessions,
+  renameProgress,
   type MasteryTopic,
 } from "@/lib/learning-api";
 import {
@@ -134,6 +135,17 @@ export function useMasteryStudySession(
   );
   useLiveMasteryMap({ pathId, apply: applyLiveMap });
 
+  // Renaming lands in local state at once. The activity feed would
+  // rediscover it a poll interval later; the header should not sit under the
+  // old name until then.
+  const renameTopic = useCallback(
+    async (name: string) => {
+      const saved = await renameProgress(pathId, name);
+      setTopic((previous) => (previous ? { ...previous, name: saved.name } : previous));
+    },
+    [pathId],
+  );
+
   const knowledgeBases = useMemo(
     () =>
       topic?.sources
@@ -238,6 +250,9 @@ export function useMasteryStudySession(
         return loadSession(routeSessionId, {
           signal: controller.signal,
           revalidate: Boolean(cached),
+          // Latest page first; older history loads on demand as the
+          // learner scrolls up (see loadOlderMessages in the adapter).
+          initialMessageLimit: 80,
         });
       })
       .then(() => {
@@ -346,5 +361,6 @@ export function useMasteryStudySession(
     sessionError,
     sessionLoading,
     sessionMode,
+    renameTopic,
   };
 }

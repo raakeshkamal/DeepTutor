@@ -200,7 +200,6 @@ def get_agent_params(module_name: str) -> dict:
             - "brainstorm": Brainstorm tool settings
             - "co_writer": CoWriter module agents
             - "book": Book module agents (ideation / explore / spine / page plan)
-            - "narrator": Narrator agent (independent, for TTS)
             - "llm_probe": Settings → LLM diagnostic probe
 
     Returns:

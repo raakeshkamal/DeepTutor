@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 /**
@@ -34,12 +34,17 @@ export function FoldCaret({ open }: { open: boolean }) {
 }
 
 /**
- * Content that folds away without being unmounted.
+ * Content that folds away without being built until first opened.
  *
  * Animates on `grid-template-rows` between `0fr` and `1fr`, which is the one
  * way to transition to a height the content decides — no measuring, no
  * `max-height` guess that either clips a long trace or makes a short one
  * crawl open.
+ *
+ * Children mount on first open and stay mounted after that, so a history
+ * full of closed turns pays the trace-rendering cost only for the turns
+ * the learner actually expands. Closed children are also inert, so hidden
+ * controls stay out of the tab order and the accessibility tree.
  */
 export function ActivityFold({
   open,
@@ -50,13 +55,19 @@ export function ActivityFold({
   children: ReactNode;
   className?: string;
 }) {
+  const [hasBeenOpen, setHasBeenOpen] = useState(open);
+  useEffect(() => {
+    if (open) setHasBeenOpen(true);
+  }, [open]);
   return (
     <div
       className={`grid transition-[grid-template-rows,opacity] ${FOLD_EASE} ${
         open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
       } ${className}`}
     >
-      <div className="overflow-hidden">{children}</div>
+      <div className="overflow-hidden" inert={!open} aria-hidden={!open}>
+        {hasBeenOpen ? children : null}
+      </div>
     </div>
   );
 }

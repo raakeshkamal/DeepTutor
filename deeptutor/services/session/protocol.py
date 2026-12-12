@@ -152,7 +152,13 @@ class MessageRepository(Protocol):
         parent_message_id: int | str | None = None,
     ) -> int | str: ...
 
-    async def get_messages(self, session_id: str) -> list[dict[str, Any]]: ...
+    async def get_messages(
+        self,
+        session_id: str,
+        *,
+        limit: int | None = None,
+        before_id: int | None = None,
+    ) -> list[dict[str, Any]]: ...
 
 
 @runtime_checkable
@@ -232,7 +238,13 @@ class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository,
         self, session_id: str, role: str | None = None
     ) -> dict[str, Any] | None: ...
 
-    async def get_messages(self, session_id: str) -> list[dict[str, Any]]: ...
+    async def get_messages(
+        self,
+        session_id: str,
+        *,
+        limit: int | None = None,
+        before_id: int | None = None,
+    ) -> list[dict[str, Any]]: ...
 
     async def get_messages_for_context(
         self, session_id: str, leaf_message_id: int | None = None
@@ -282,7 +294,13 @@ class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository,
         """
         ...
 
-    async def get_session_with_messages(self, session_id: str) -> dict[str, Any] | None: ...
+    async def get_session_with_messages(
+        self,
+        session_id: str,
+        *,
+        message_limit: int | None = None,
+        before_message_id: int | None = None,
+    ) -> dict[str, Any] | None: ...
 
 
 __all__ = [
