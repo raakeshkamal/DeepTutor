@@ -630,11 +630,11 @@ plain list, and the shipped contract currently declares none. Every role serves
 only the model it names. `tests/runtime/test_inference_router.py` covers both
 shapes.
 
-**Two chat models, one YAML.** `dt-main` runs `openai/stepfun/step-5` through
-OpenRouter and serves tutor and lesson at `thinking: high`. `dt-fast` runs
-`openai/deepseek/deepseek-v4.1-flash-1017` through OpenRouter and serves
-assessor and card_writer at `thinking: max` and context_compactor with
-thinking off. `dt-embeddings` is the one embedding profile. Those efforts are
+**Two chat aliases, one YAML.** Both `dt-main` and `dt-fast` run
+`openai/deepseek/deepseek-v4.1-flash-1214` through OpenRouter. `dt-main`
+serves tutor and lesson at `thinking: high`; `dt-fast` serves assessor and
+card_writer at `thinking: max` and context_compactor with thinking off.
+`dt-embeddings` is the one embedding profile. Those efforts are
 declared under `roles` in the YAML, and `AgentFactory` reads them through
 `ResolvedRole.thinking`. No effort value lives in Python. The old Go endpoint,
 its secondary credential, and its session placeholder headers are gone.

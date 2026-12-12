@@ -56,6 +56,13 @@ def test_a_program_is_detected_even_without_a_language_tag():
         validate_code_question(_STEM, _options(body), None)
 
 
+def test_a_fenced_source_snippet_still_demands_a_purpose():
+    body = "```c\nk_sched_time_slice_set(20, 3);\n```"
+
+    with pytest.raises(ValueError, match="code_task is required"):
+        validate_code_question(_STEM, _options(body), None)
+
+
 def test_a_program_choice_passes_once_the_purpose_is_declared():
     body = "```rust\nfn main() {\n    run();\n}\n```"
 

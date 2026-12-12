@@ -4,6 +4,7 @@ import { notifySessionsChanged } from "@/lib/session-events";
 import { apiFetch, apiUrl } from "@/lib/api";
 import { invalidateClientCache, withClientCache } from "@/lib/client-cache";
 import type { LLMSelection, StreamEvent } from "@/features/chat/model/protocol";
+import type { ContextBudget } from "@/components/chat/home/ContextBudgetChip";
 import { browserReturnPath, loginHref } from "@/shared/auth/return-url";
 
 /** Fail closed when the configured backend cannot fence an uncertain send. */
@@ -210,6 +211,11 @@ export interface SessionDetail {
   preferences?: SessionPreferences;
   messages: SessionMessage[];
   active_turns?: ActiveTurnSummary[];
+  /** Present only on a paged load (``message_limit``): the full count. */
+  messages_total?: number;
+  messages_has_older?: boolean;
+  /** Newest measured context budget; previews strip it from events. */
+  context_budget?: ContextBudget | null;
 }
 
 export interface QuizResultItem {
@@ -330,15 +336,56 @@ export async function searchAllSessions(
   }
 }
 
-export async function getSession(
+export interface GetSessionPageOptions {
+  /** Latest ``limit`` messages instead of the whole history. */
+  limit?: number;
+  /** Only messages older than this id (the previous page). */
+  beforeId?: number;
+}
+
+// One in-flight download per (session, page). React Strict Mode mounts,
+// unmounts, and remounts effects in development, and the study hook's
+// abort-on-cleanup used to turn that into two full session downloads.
+// The underlying fetch ignores any one caller's signal; each caller still
+// observes its own abort, and the shared promise settles for the next
+// caller that arrives while it is running.
+const inflightSessionLoads = new Map<string, Promise<SessionDetail>>();
+
+export function getSession(
   sessionId: string,
   signal?: AbortSignal,
+  options?: GetSessionPageOptions,
 ): Promise<SessionDetail> {
-  const response = await apiFetch(apiUrl(`/api/sessions/${sessionId}`), {
-    cache: "no-store",
-    signal,
+  const params = new URLSearchParams();
+  if (options?.limit !== undefined) params.set("message_limit", String(options.limit));
+  if (options?.beforeId !== undefined) params.set("before_message_id", String(options.beforeId));
+  const query = params.toString();
+  const key = `${sessionId}|${query}`;
+  let shared = inflightSessionLoads.get(key);
+  if (!shared) {
+    shared = (async () => {
+      const response = await apiFetch(
+        apiUrl(`/api/sessions/${sessionId}${query ? `?${query}` : ""}`),
+        { cache: "no-store" },
+      );
+      return expectJson<SessionDetail>(response);
+    })();
+    inflightSessionLoads.set(key, shared);
+    const settle = () => {
+      if (inflightSessionLoads.get(key) === shared) inflightSessionLoads.delete(key);
+    };
+    shared.then(settle, settle);
+  }
+  if (!signal) return shared;
+  if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  return new Promise<SessionDetail>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    shared.then(
+      (value) => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      (error) => { signal.removeEventListener("abort", onAbort); reject(error); },
+    );
   });
-  return expectJson<SessionDetail>(response);
 }
 
 export type SubmissionReplacementReceipt = {

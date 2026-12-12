@@ -1807,6 +1807,7 @@ class LearningStore:
             MasteryTopic,
             int,
             MasteryInteraction | None,
+            str,
         ]
     ]:
         """Read the atlas in a constant number of bounded SQLite queries."""
@@ -1853,6 +1854,20 @@ class LearningStore:
                     (status,),
                 ).fetchall()
             }
+            # The most recently seen session per path: the atlas links a path
+            # straight into it, so the walk carries it alongside the count.
+            latest_session_ids: dict[str, str] = {}
+            for row in conn.execute(
+                """
+                SELECT b.path_id, b.session_id
+                FROM mastery_path_sessions b
+                JOIN mastery_topic_meta m ON m.path_id = b.path_id
+                WHERE m.status = ?
+                ORDER BY b.path_id, b.last_seen_at DESC
+                """,
+                (status,),
+            ).fetchall():
+                latest_session_ids.setdefault(str(row["path_id"]), str(row["session_id"]))
             placeholders = ",".join("?" for _ in _ACTIVE_INTERACTION_STATES)
             active_rows = {
                 str(row["path_id"]): row
@@ -1881,6 +1896,7 @@ class LearningStore:
                     ),
                     session_counts.get(path_id, 0),
                     LearningTransaction._interaction_from_row(active_rows.get(path_id)),
+                    latest_session_ids.get(path_id, ""),
                 )
             )
         return snapshots

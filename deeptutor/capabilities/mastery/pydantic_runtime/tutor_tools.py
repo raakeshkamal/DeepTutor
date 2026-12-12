@@ -62,6 +62,26 @@ def _binary_parts(outcome: DispatchOutcome) -> list[BinaryContent]:
     return parts
 
 
+def _argument_error(schema: dict[str, Any], args: dict[str, Any], error: Any) -> str:
+    """Return a tool result that names the invalid field so the model can correct it."""
+    path = [str(part) for part in error.absolute_path]
+    where = ".".join(path) or "arguments"
+    if error.validator == "additionalProperties":
+        target = error.instance if isinstance(error.instance, dict) else {}
+        props = (error.schema or {}).get("properties", {}) if isinstance(error.schema, dict) else {}
+        unknown = sorted(str(key) for key in target if key not in props)
+        if unknown:
+            allowed = ", ".join(sorted(str(key) for key in props)) or "none"
+            return (
+                f"Unknown argument(s) at {where}: {', '.join(unknown)}. "
+                f"Allowed fields: {allowed}. No action was taken."
+            )
+    return (
+        f"Invalid tool arguments at {where}: {error.message}. "
+        "No action was taken."
+    )
+
+
 class MasteryTools(AbstractToolset[None]):
     """Expose only registered mastery tools and keep the existing event projections."""
 
@@ -111,6 +131,7 @@ class MasteryTools(AbstractToolset[None]):
             ):
                 continue
             schema = deepcopy(definition.to_openai_schema()["function"]["parameters"])
+            schema["additionalProperties"] = False
             if definition.name == "mastery_mode":
                 schema["properties"]["mode"].update(
                     enum=["outline", "study"], description="outline | study"
@@ -147,8 +168,13 @@ class MasteryTools(AbstractToolset[None]):
         if self.finished:
             return "The turn is finished. No action was taken."
         args = {key: value for key, value in tool_args.items() if not key.startswith("_")}
-        if not Draft202012Validator(tool.tool_def.parameters_json_schema).is_valid(args):
-            return "The tool arguments were invalid. No action was taken."
+        schema = tool.tool_def.parameters_json_schema
+        errors = sorted(
+            Draft202012Validator(schema).iter_errors(args),
+            key=lambda error: [str(part) for part in error.absolute_path],
+        )
+        if errors:
+            return _argument_error(schema, args, errors[0])
         if name == "rag" and args.get("kb_name") not in self.context.knowledge_bases:
             return "That knowledge base was not attached to this turn."
 

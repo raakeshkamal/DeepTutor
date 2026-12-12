@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepTutor — Mastery Path</title>
+<link rel="icon" href="../../web/public/brand/favicon-32x32.png">
+<style>
+:root{
+  --ink:#20242f; --ink-soft:#3b4252; --muted:#6f6a5b; --faint:#746e5c;
+  --bg:#f5f2ea; --paper:#fffdf8; --card:#ffffff;
+  --line:#e3ddcd; --line-soft:#ece7d9;
+  --blue:#2456c8; --blue-tint:#eef2fc; --blue-line:#d7e1f7;
+  --rust:#8f3a14; --green:#1e7a46; --green-tint:#e8f3ec; --red:#b3261e; --red-tint:#fdeceb;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55}
+a{color:var(--blue);text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+
+/* ---------- header ---------- */
+.thread-head{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:16px;
+  padding:15px 52px;background:rgba(255,253,248,.94);border-bottom:1px solid var(--line);
+  backdrop-filter:saturate(140%) blur(10px);flex-wrap:wrap}
+.thread-head .brand{display:inline-flex;flex:none}
+.thread-head .brand img{width:27px;height:27px;border-radius:7px;display:block}
+.back-link{color:var(--ink);font-size:18px;line-height:1;padding:7px;border-radius:9px}
+.back-link:hover{background:var(--line-soft);text-decoration:none}
+.thread-title{font-weight:700;font-size:15px;letter-spacing:-.005em}
+.thread-title .mod{color:var(--muted);font-weight:500}
+.mode-tabs{margin-left:auto;display:flex;gap:3px;background:#efeade;border:1px solid var(--line-soft);padding:4px;border-radius:11px}
+.mode-tabs button{border:0;background:transparent;color:var(--ink-soft);font-size:13.5px;font-weight:600;
+  padding:7px 14px;border-radius:8px;display:inline-flex;align-items:center;gap:7px}
+.mode-tabs button.active{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(60,48,20,.1)}
+.mode-tabs .badge{background:var(--rust);color:#fff;font-size:10.5px;font-weight:750;border-radius:999px;padding:1px 6px}
+
+/* ---------- layout ---------- */
+.layout{max-width:1680px;margin:0 auto;padding:40px 34px 70px;display:grid;
+  grid-template-columns:262px minmax(0,1fr) 312px;gap:38px;align-items:start}
+aside{align-self:stretch}
+.rail{position:sticky;top:92px;max-height:calc(100vh - 116px);overflow:auto;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.chatcol{min-width:0;max-width:100%;padding-bottom:24px}
+
+/* ---------- rail ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 1px 2px rgba(48,40,20,.04),0 10px 30px rgba(48,40,20,.035)}
+.rail{padding:18px 18px 14px}
+.eyebrow{font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rail-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+.rail-head .count{font-size:11.5px;color:var(--muted)}
+.module-block{padding:14px 0;border-top:1px solid var(--line-soft)}
+.module-block:first-of-type{border-top:0;padding-top:2px}
+.module-title{display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:13px;line-height:1.35;margin-bottom:9px}
+.module-title .n{color:var(--faint);font-weight:700;font-size:11.5px}
+.module-title .frac{margin-left:auto;color:var(--muted);font-size:11px;font-weight:650;white-space:nowrap}
+.bar.segments{display:flex;gap:2px;height:5px;margin-bottom:11px}
+.bar.segments .seg{border-radius:3px;background:#e9e3d3}
+.bar.segments .seg.done{background:var(--blue)}
+.bar.segments .seg.now{background:#8aa8ea}
+.rail-obj{display:flex;gap:9px;padding:6px 8px;border-radius:9px;font-size:12.5px;line-height:1.4;color:var(--ink-soft)}
+.rail-obj .txt{min-width:0}
+.rail-obj .sub{display:block;font-size:11px;color:var(--faint);margin-top:1px}
+.rail-obj.here{background:var(--blue-tint);border:1px solid var(--blue-line);font-weight:600;color:var(--ink)}
+.ico{flex:none;width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;
+  justify-content:center;font-size:10px;font-weight:800;margin-top:1px}
+.ico.done{background:var(--blue);color:#fff}
+.ico.now{border:2px solid var(--blue);color:var(--blue);background:#fff}
+.ico.ready{border:1.5px solid #cfc7b2;color:#a8a08c;background:#fff}
+.rail-foot{border-top:1px solid var(--line-soft);padding-top:12px;margin-top:6px;font-size:11.5px;color:var(--muted);line-height:1.7}
+
+/* ---------- thread ---------- */
+.daybreak{display:flex;align-items:center;gap:18px;margin:44px 0 30px;color:var(--faint);
+  font-size:10.5px;font-weight:750;letter-spacing:.11em;text-transform:uppercase}
+.daybreak:first-child{margin-top:0}
+.daybreak::before,.daybreak::after{content:"";height:1px;background:var(--line);flex:1}
+
+.msg{display:flex;gap:18px;margin-bottom:34px;align-items:flex-start;scroll-margin-top:120px}
+.msg.user{justify-content:flex-end;margin-bottom:26px}
+
+/* tutor */
+.mark{flex:none;width:32px;height:32px;border-radius:9px;overflow:hidden;background:#fff;
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin-top:2px}
+.mark img{width:25px;height:25px;object-fit:contain}
+.tbody{min-width:0;flex:1}
+.meta{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.who{font-size:12.5px;font-weight:750;letter-spacing:-.005em}
+.meta .stamp{font-size:10.5px;color:var(--faint);letter-spacing:.02em}
+
+.prose{font-family:var(--serif);font-size:18.5px;line-height:1.82;color:#1e2330;
+  font-feature-settings:"kern" 1,"liga" 1}
+.prose p{margin:0 0 20px}
+.prose p:last-child{margin-bottom:0}
+.prose p,.prose ul,.prose ol,.prose blockquote,.prose h4,.prose h5{max-width:620px}
+.prose strong{font-weight:700;color:#1b2030}
+.prose h4{font-family:var(--sans);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin:34px 0 14px;font-weight:750}
+.prose ul{margin:0 0 22px;padding-left:24px}
+.prose li{margin-bottom:11px}
+.prose li::marker{color:#b3aa93}
+.prose h5{font-family:var(--sans);font-size:14px;font-weight:700;color:#2b3040;
+  margin:26px 0 10px;letter-spacing:-.005em}
+.prose h5 strong{font-weight:700}
+
+/* code card */
+.codeblock{margin:0 0 22px;border:1px solid #232838;border-radius:12px;overflow:hidden;
+  background:#20242f;box-shadow:0 1px 2px rgba(20,24,34,.18),0 10px 26px rgba(20,24,34,.12)}
+.codebar{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:7px 14px;
+  background:#191d26;border-bottom:1px solid #2b3140}
+.codebar .lang{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:#8fa3c9}
+.codeblock pre{margin:0;padding:18px 22px;background:transparent;border:0;border-radius:0;
+  overflow-x:auto;white-space:pre;font-family:var(--mono);font-size:12.8px;line-height:1.78;color:#e7e3d7;
+  tab-size:4}
+.codeblock pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.codeblock pre::-webkit-scrollbar{height:9px}
+.codeblock pre::-webkit-scrollbar-thumb{background:#3a4152;border-radius:9px}
+.codeblock pre::-webkit-scrollbar-track{background:transparent}
+
+/* table card */
+.tablewrap{margin:0 0 24px;border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:#fff}
+.prose .tablewrap th:first-child,.prose .tablewrap td:first-child{white-space:nowrap;width:1%;padding-right:22px}
+.prose .tablewrap td code,.prose .tablewrap th code{white-space:nowrap}
+.prose .tablewrap table{margin:0;font-size:13.5px}
+.prose .tablewrap th{background:#f7f4ec;padding:11px 16px;border-bottom:1px solid var(--line)}
+.prose .tablewrap td{padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.prose .tablewrap tr:last-child td{border-bottom:0}
+.prose .tablewrap td.num,.prose .tablewrap th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+.prose blockquote{margin:0 0 20px;padding:2px 0 2px 18px;border-left:3px solid var(--blue-line);
+  color:#3b4252;font-style:italic}
+.prose hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+.prose ol{margin:0 0 22px;padding-left:26px}
+.prose ol li{margin-bottom:11px}
+.prose ol>li::marker{color:#8b8266;font-weight:700;font-family:var(--sans);font-size:14px}
+.prose ul ul{margin:8px 0 4px}
+.prose code{font-family:var(--mono);font-size:.83em;background:#f1ecdf;color:#31364a;
+  padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.prose pre code{background:none;padding:0}
+.prose table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:13.5px;margin:0 0 22px}
+.prose th{text-align:left;color:var(--muted);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+  padding:8px 12px;border-bottom:1px solid var(--line);font-weight:750}
+.prose td{padding:12px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.55}
+.prose a{text-decoration:underline;text-underline-offset:2px}
+
+/* user bubble */
+.ububble{position:relative;max-width:72%;background:var(--blue-tint);border:1px solid var(--blue-line);
+  border-radius:17px 17px 5px 17px;padding:15px 19px 12px;color:#1f2a44;
+  font-size:15px;line-height:1.65;box-shadow:0 1px 1px rgba(36,86,200,.05)}
+.ububble .stamp{display:block;text-align:right;font-size:10px;color:#8496b8;margin-top:7px;letter-spacing:.02em}
+.utext code{font-family:var(--mono);font-size:.86em;background:rgba(36,86,200,.09);padding:1px 5px;border-radius:4px}
+.pick{display:inline-block;font-weight:750;font-size:15px;color:#1f2a44;letter-spacing:.02em}
+
+/* terminal paste */
+.term{font-family:var(--mono);font-size:12px;line-height:1.7;background:#242833;color:#e9e5d8;
+  border-radius:10px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .prompt{color:#93b2f8;margin-right:9px}
+.paste{margin-top:9px;font-size:11.5px;color:#5f6b85}
+.paste summary{cursor:pointer;list-style:none}
+.paste summary::-webkit-details-marker{display:none}
+.paste summary::before{content:"▸ ";color:#8496b8}
+.paste[open] summary::before{content:"▾ "}
+.paste pre{white-space:pre-wrap;font-family:var(--mono);font-size:11.5px;line-height:1.65;max-height:240px;
+  overflow:auto;background:#fff;border:1px solid var(--blue-line);border-radius:9px;padding:11px 13px;margin:8px 0 0;color:#2b3040}
+
+/* grade pill */
+.gline{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:-10px 2px 18px;flex-wrap:wrap}
+.grade{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;font-weight:700;
+  border-radius:999px;padding:4px 12px 4px 10px;border:1px solid var(--line);letter-spacing:.01em}
+.grade .gdot{width:6px;height:6px;border-radius:50%}
+.grade.ok{background:var(--green-tint);border-color:#c4ddcd;color:#155433}
+.grade.ok .gdot{background:var(--green)}
+.grade.mid{background:#f4f0e4;color:var(--ink-soft)}
+.grade.mid .gdot{background:#8aa8ea}
+.grade.bad{background:var(--red-tint);border-color:#f2cac6;color:var(--red)}
+.grade.bad .gdot{background:var(--red)}
+.gscore{font-weight:600;color:var(--muted)}
+.gnote{font-size:10.5px;color:var(--faint);letter-spacing:.02em}
+
+/* right rail */
+.sidecol{position:sticky;top:96px;align-self:start;display:flex;flex-direction:column;gap:18px;
+  max-height:calc(100vh - 128px);overflow:auto;padding-right:2px;scrollbar-width:none}
+.sidecol::-webkit-scrollbar{width:0}
+.sidecard{padding:18px 18px 16px}
+.sidehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.sidechip{font-size:10.5px;font-weight:700;color:var(--ink-soft);background:#f4f0e4;
+  border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.sidesub{font-size:11.5px;color:var(--muted);line-height:1.5;margin:0 0 14px}
+.sidestat{padding:11px 0;border-top:1px solid var(--line-soft)}
+.sidestat:last-child{padding-bottom:2px}
+.sidestat .sl{font-size:10px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sidestat .sv{font-size:24px;font-weight:750;line-height:1.2;margin:2px 0 2px;font-variant-numeric:tabular-nums}
+.sidestat .ss{font-size:11.5px;color:var(--muted);line-height:1.45}
+.calrow{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:11.5px}
+.calrow .cl{width:78px;flex:none;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.calrow .ct{flex:1;height:7px;border-radius:99px;background:#e9e3d3;overflow:hidden}
+.calrow .cf{display:block;height:100%;background:var(--blue);border-radius:99px}
+.calrow .cv{width:46px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.sidefoot{font-size:11px;color:var(--faint);line-height:1.5;margin:12px 0 0;
+  border-top:1px solid var(--line-soft);padding-top:10px}
+
+/* buttons shared by the views */
+.btn-text{background:none;border:0;color:var(--ink-soft);font-size:13px;font-weight:600;padding:8px 4px}
+.btn-text:hover{color:var(--ink);text-decoration:underline}
+.btn-secondary{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:10px;
+  font-size:13.5px;font-weight:600;padding:9px 16px}
+.btn-secondary:hover{border-color:#bdb39a}
+
+/* study / review / outline views */
+.view{display:none}
+.view.active{display:block}
+.viewhead{margin:0 0 22px}
+.viewhead h2{font-family:var(--serif);font-size:24px;line-height:1.35;margin:6px 0 8px;color:#1e2330}
+.viewsub{font-size:13px;line-height:1.6;color:var(--muted);margin:0;max-width:66ch}
+.viewfoot{font-size:11.5px;color:var(--faint);margin:20px 0 0}
+
+/* review */
+.rcard{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:22px 24px;
+  box-shadow:0 1px 2px rgba(48,40,20,.04),0 12px 30px rgba(48,40,20,.045)}
+.rcard.big{margin-bottom:26px}
+.rhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.chip.tone-ok{background:var(--green-tint);border-color:#c4ddcd;color:#155433}
+.chip.tone-mid{background:#fbf1dc;border-color:#ecd9ac;color:#7a5410}
+.chip.tone-bad{background:var(--red-tint);border-color:#f2cac6;color:var(--red)}
+.rfrom{font-size:11.5px;color:var(--muted);flex:1;min-width:0}
+.rdue{font-size:11px;color:var(--faint);white-space:nowrap}
+.rq{font-family:var(--serif);font-size:18px;line-height:1.55;margin:0 0 16px;color:#1e2330}
+.ropts{display:grid;gap:8px;margin-bottom:16px}
+.ropt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fff;border:1.5px solid var(--line);
+  border-radius:10px;padding:12px 15px;font-size:14.5px;line-height:1.55;color:var(--ink)}
+.ropt:hover{border-color:#bdb39a}
+.ropt.picked{border-color:var(--blue);background:var(--blue-tint)}
+.ropt.right{border-color:#9dc9ae;background:var(--green-tint)}
+.ropt .letter{flex:none;width:23px;height:23px;border-radius:7px;border:1.5px solid #cfc7b2;display:inline-flex;
+  align-items:center;justify-content:center;font-size:11.5px;font-weight:750;color:var(--muted)}
+.ropt.right .letter{border-color:var(--green);background:var(--green);color:#fff}
+.rwritten textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+  font-family:var(--serif);font-size:16px;line-height:1.6;color:var(--ink);resize:vertical;margin-bottom:16px}
+.rwritten textarea:focus{outline:none;border-color:#c3cbd9}
+.rfoot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ranswer{margin-top:16px;padding:16px 18px;border:1px solid #c4ddcd;background:var(--green-tint);border-radius:12px}
+.ranswer .rlabel{font-size:10px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:#155433;margin-bottom:5px}
+.ranswer p{margin:0 0 12px;font-size:14.5px;line-height:1.6;color:#1c3b2b}
+.ranswer p:last-child{margin-bottom:0}
+.rlisthead{font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.rlist{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.rrow{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line-soft);font-size:13px}
+.rrow:first-child{border-top:0}
+.rrowq{flex:1;min-width:0;color:var(--ink-soft);line-height:1.5}
+.rrowdue{font-size:11px;color:var(--faint);white-space:nowrap}
+
+/* outline */
+.olist{display:flex;flex-direction:column;gap:10px}
+.omod{border:1px solid var(--line);background:var(--card);border-radius:12px;overflow:hidden}
+.omod summary{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;list-style:none}
+.omod summary::-webkit-details-marker{display:none}
+.omod summary::after{content:"▸";color:#a8a08c;font-size:12px;margin-left:6px;transition:transform .15s}
+.omod[open] summary::after{content:"▾";color:var(--ink-soft)}
+.onum{font-size:11.5px;font-weight:750;color:var(--faint);width:16px}
+.otitle{font-weight:700;font-size:14px;flex:1;min-width:0}
+.ocount{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mini-bar{width:74px;height:5px;border-radius:99px;background:#e9e3d3;overflow:hidden;flex:none}
+.mini-bar span{display:block;height:100%;background:var(--blue);border-radius:99px}
+.oitem{display:flex;align-items:center;gap:11px;padding:9px 18px;border-top:1px solid var(--line-soft);font-size:13px}
+.oname{flex:1;min-width:0;color:var(--ink-soft);line-height:1.45}
+.otype{font-size:10.5px;color:var(--faint);white-space:nowrap}
+.ostate{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
+.ico.done{background:var(--blue);color:#fff}
+.ico.now{border:2px solid var(--blue);color:var(--blue);background:#fff}
+.ico.ready{border:1.5px solid #cfc7b2;color:#a8a08c;background:#fff}
+
+/* objective gate: head strip and per-grade bar */
+.gatehead{margin:0 0 30px;padding:20px 24px;border:1px solid var(--line);background:var(--card);
+  border-radius:14px;box-shadow:0 1px 2px rgba(48,40,20,.04),0 12px 30px rgba(48,40,20,.04)}
+.gatetitle{font-family:var(--serif);font-size:19px;line-height:1.5;font-weight:600;margin:6px 0 16px;color:#1e2330}
+.gateprog{margin:0}
+.gateprog.compact{width:100%;max-width:520px;margin:0 0 0 auto}
+.gatesentence{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:2px 14px;
+  align-items:baseline;font-size:12.5px;line-height:1.55;color:var(--ink-soft);margin-bottom:10px}
+.gatesentence .gscore{margin-left:auto}
+.gatesentence .gscore{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:650;white-space:nowrap}
+.gatebar{position:relative;height:6px;border-radius:99px;background:#e9e3d3}
+.gatefill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--blue)}
+.gateprog.ok .gatefill{background:var(--green)}
+.gatetick{position:absolute;top:-4px;width:2px;height:14px;border-radius:2px;background:#20242f}
+.gatelabels{display:flex;justify-content:space-between;margin-top:6px;font-size:10px;
+  letter-spacing:.02em;color:var(--faint);font-variant-numeric:tabular-nums}
+.whynow{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding-top:14px;
+  border-top:1px solid var(--line-soft);font-size:13px;line-height:1.6;color:var(--ink-soft);max-width:64ch}
+.whynow .arrow{color:var(--blue);font-weight:800}
+.gradedwrap{display:flex;flex-direction:column;align-items:flex-start;margin:-4px 0 26px;gap:0}
+.gradedwrap .gline{margin:0 0 8px}
+.gradedwrap .gnote{font-size:11px;color:var(--faint);text-align:left;max-width:62ch;
+  line-height:1.45;margin-bottom:14px}
+
+/* prep orb strip */
+.prep{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;color:var(--faint);
+  font-size:11px;font-weight:600;letter-spacing:.01em}
+.prep canvas{width:20px !important;height:20px !important}
+.orbcanvas{display:block;flex:none;margin-left:-4px}
+.grade[data-celebrate]{cursor:pointer}
+.grade[data-celebrate]:hover{filter:brightness(.97)}
+
+/* graded quiz options */
+.option:disabled{cursor:default}
+.option.correct{border-color:#9dc9ae;background:var(--green-tint)}
+.option.correct .letter{border-color:var(--green);background:var(--green);color:#fff}
+.option.incorrect{border-color:#e7b4ae;background:var(--red-tint)}
+.option.incorrect .letter{border-color:var(--red);color:var(--red)}
+.option .otag{margin-left:auto;flex:none;font-size:10.5px;font-weight:750;border-radius:999px;
+  padding:3px 10px;border:1px solid var(--line);white-space:nowrap;align-self:center}
+.option .otag.ok{background:#fff;border-color:#9dc9ae;color:#155433}
+.option .otag.bad{background:#fff;border-color:#e7b4ae;color:var(--red)}
+.option .otag.me{background:var(--blue-tint);border-color:var(--blue-line);color:var(--blue)}
+.qrow.graded{border-top:1px solid var(--line-soft);gap:12px}
+.qrow.graded .qscore{color:var(--muted);font-size:11.5px;font-weight:600}
+
+/* own-words answer card */
+.msg.own{justify-content:flex-end;margin-bottom:34px}
+.owncard{position:relative;max-width:84%;background:#fffdf8;border:1px solid var(--line);
+  border-left:4px solid var(--blue);border-radius:13px;padding:16px 20px 14px;
+  box-shadow:0 1px 2px rgba(48,40,20,.04),0 10px 26px rgba(48,40,20,.04)}
+.owncard.ok{border-left-color:var(--green)}
+.owncard.mid{border-left-color:#d0a44a}
+.owncard.bad{border-left-color:var(--red)}
+.ownhead{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.ownlabel{font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ownmeta{font-size:10.5px;font-weight:650;color:#8b8266;background:#f4f0e4;border-radius:999px;padding:2px 8px}
+.ownTime{margin-left:auto;font-size:10px;color:var(--faint)}
+.owntext{font-family:var(--serif);font-size:16.5px;line-height:1.7;color:#232838;overflow-wrap:anywhere}
+.owntext code{font-family:var(--mono);font-size:.84em;background:#f1ecdf;padding:1px 5px;border-radius:4px}
+.ownfoot{display:flex;align-items:center;gap:9px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line-soft);flex-wrap:wrap}
+.verdict{font-size:11px;font-weight:750;border-radius:999px;padding:3px 10px;border:1px solid var(--line)}
+.verdict.ok{background:var(--green-tint);border-color:#c4ddcd;color:#155433}
+.verdict.mid{background:#fbf1dc;border-color:#ecd9ac;color:#7a5410}
+.verdict.bad{background:var(--red-tint);border-color:#f2cac6;color:var(--red)}
+.qscore{font-size:11px;font-weight:650;color:var(--muted);font-variant-numeric:tabular-nums}
+.owntag{margin-left:auto;font-size:10.5px;color:var(--faint)}
+.qcard.concept{background:#fffdf8}
+.ownhint{font-size:12.5px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line-soft);padding-top:13px}
+
+/* inline question card */
+.qcard{border:1px solid var(--line);background:var(--card);border-radius:15px;
+  box-shadow:0 1px 2px rgba(48,40,20,.04),0 14px 36px rgba(48,40,20,.05);padding:28px 32px;margin-bottom:4px}
+.qhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.kick{font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.qcount{font-size:10.5px;font-weight:700;border:1px solid var(--line);background:#f5f1e5;
+  color:var(--ink-soft);border-radius:999px;padding:2px 9px}
+.qstem{font-family:var(--serif);font-size:20px;line-height:1.55;font-weight:600;margin-bottom:22px;color:#1e2330}
+.options{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:18px}
+.option{display:flex;gap:14px;align-items:flex-start;text-align:left;background:#fff;
+  border:1.5px solid var(--line);border-radius:11px;padding:14px 17px;font-size:14.5px;line-height:1.6;color:var(--ink)}
+.option:hover{border-color:#bdb39a;background:#fffdf8}
+.option.selected{border-color:var(--blue);background:var(--blue-tint)}
+.option .obody{min-width:0;flex:1}
+.option .letter{flex:none;width:23px;height:23px;border-radius:7px;border:1.5px solid #cfc7b2;
+  display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:750;color:var(--muted);margin-top:1px}
+.option.selected .letter{border-color:var(--blue);background:var(--blue);color:#fff}
+.qrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line-soft);padding-top:16px}
+.conf-row{display:flex;gap:6px;flex-wrap:wrap}
+.conf-btn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;
+  font-size:12px;font-weight:600;color:var(--ink-soft)}
+.conf-btn:hover{border-color:#bdb39a}
+.conf-btn.selected{border-color:var(--blue);background:var(--blue-tint);color:var(--blue)}
+.btn-primary{background:var(--rust);color:#fff;border:1px solid #752e0e;border-radius:10px;
+  font-size:13.5px;font-weight:650;padding:9px 18px;box-shadow:0 1px 2px rgba(117,46,14,.22)}
+.btn-primary:hover{background:#752e0e}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.qrow .btn-primary{margin-left:auto}
+.qfoot{font-size:11.5px;color:var(--muted);margin-top:12px}
+
+/* composer */
+.composer{margin:44px 0 0;padding:0}
+.composer .box{position:static}
+.composer .box{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--card);
+  border-radius:15px;box-shadow:0 2px 6px rgba(48,40,20,.06),0 16px 38px rgba(48,40,20,.07);padding:12px 12px 12px 22px}
+.composer input{flex:1;border:0;background:transparent;font-family:var(--sans);font-size:15px;color:var(--ink);padding:9px 0}
+.composer input::placeholder{color:var(--faint)}
+.composer input:focus{outline:none}
+.composer .box:focus-within{border-color:#c3cbd9;box-shadow:0 2px 8px rgba(36,86,200,.08),0 16px 36px rgba(48,40,20,.06)}
+.composer .hint{font-size:11px;color:var(--faint);text-align:center;margin-top:12px;letter-spacing:.02em}
+
+@media (max-width:1360px){
+  .layout{grid-template-columns:250px minmax(0,1fr);gap:34px}
+  .sidecol{grid-column:2;position:static;flex-direction:row;flex-wrap:wrap}
+  .sidecol .sidecard{flex:1 1 300px}
+}
+@media (max-width:980px){
+  .layout{grid-template-columns:1fr;padding:20px 18px 40px;gap:26px}
+  .layout>aside:first-child{order:2}
+  .rail{position:static;max-height:none}
+  .sidecol{grid-column:auto;flex-direction:column}
+  .chatcol{max-width:none}
+  .ububble{max-width:88%}
+  .thread-head{padding:11px 16px}
+  .prose{font-size:16.5px}
+}
+
+/* ==========================================================================
+   Additions for the six ported features.
+   Kept in a separate file so chat.css stays the untouched light baseline.
+   1 activity footer  2 question states  3 grouped questions
+   4 rings + minimap  5 message actions  6 dark theme
+   ========================================================================== */
+
+/* ---------- 1. turn activity footer ---------- */
+.actfoot{margin:-4px 0 14px;display:flex;flex-direction:column;gap:6px}
+.actbtn{display:inline-flex;align-items:baseline;gap:8px;background:none;border:0;padding:0;
+  font-size:11.5px;font-weight:600;color:var(--faint);letter-spacing:.01em;text-align:left;
+  flex-wrap:wrap;line-height:1.7}
+.actbtn:hover{color:var(--ink-soft)}
+.actdot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none;
+  align-self:center}
+.actmeta{color:var(--faint);font-weight:500;margin-left:5px}
+.actcaret{font-size:10px;color:var(--faint);transition:transform .15s;align-self:center;margin-left:5px}
+.actbtn[aria-expanded="true"] .actcaret{transform:rotate(90deg)}
+.actlist{list-style:none;margin:0;padding:2px 0 2px 13px;border-left:1px solid var(--line);
+  display:flex;flex-direction:column;gap:4px}
+.actlist li{font-size:11.5px;color:var(--muted)}
+.actlist li::before{content:"·";margin-right:7px;color:var(--faint)}
+
+/* ---------- 5. per-message actions and branches ---------- */
+.msg{position:relative}
+.msg.user .uhold{display:flex;flex-direction:column;align-items:flex-end;min-width:0;flex:1}
+.msg.user .uhold .ububble{max-width:72%}
+.msg.user .uhold .owncard{max-width:84%}
+.qfactions{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.msgacts{display:flex;gap:2px;opacity:0;transition:opacity .12s;margin-top:4px}
+.msg:hover .msgacts,.msg:focus-within .msgacts,.msgacts.show{opacity:1}
+.msgact{background:none;border:0;font-size:11px;font-weight:600;color:var(--faint);
+  padding:3px 7px;border-radius:6px;line-height:1.4}
+.msgact:hover{background:var(--line-soft);color:var(--ink-soft)}
+.msg.user .msgacts{justify-content:flex-end}
+.editwrap{display:flex;flex-direction:column;gap:8px;min-width:min(420px,60vw)}
+.editwrap textarea{width:100%;border:1px solid var(--blue-line);border-radius:9px;padding:9px 12px;
+  font-family:var(--sans);font-size:14.5px;line-height:1.6;color:var(--ink);background:var(--card);resize:vertical}
+.editwrap textarea:focus{outline:none;border-color:var(--blue)}
+.editrow{display:flex;gap:8px}
+.editrow .msgact{border:1px solid var(--line);padding:4px 10px}
+.editedstamp{font-size:10px;color:var(--faint);margin-left:6px;font-style:italic}
+.branchbar{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:10.5px;color:var(--faint)}
+.branchbar button{background:none;border:1px solid var(--line);border-radius:6px;font-size:10.5px;
+  color:var(--ink-soft);padding:1px 7px;font-weight:600}
+.branchbar button:hover:not(:disabled){border-color:var(--muted);color:var(--ink)}
+.branchbar button:disabled{opacity:.35;cursor:not-allowed}
+
+/* ---------- 4. mastery rings and the outline minimap ---------- */
+.ringwrap{flex:none;width:17px;height:17px;margin-top:1px;display:inline-flex;align-items:center;
+  justify-content:center}
+.ring{display:block;transform:rotate(-90deg);overflow:visible}
+.ring .ring-track{fill:none;stroke:var(--line);stroke-width:2}
+.ring .ring-arc{fill:none;stroke-width:2;stroke-linecap:round}
+.ring.mastered .ring-arc{stroke:var(--green)}
+.ring.now .ring-arc{stroke:var(--rust)}
+.ring .ring-check{stroke:var(--green);stroke-width:1.6;fill:none;stroke-linecap:round;
+  stroke-linejoin:round}
+
+/* The rail is already position:sticky in chat.css, which anchors the minimap.
+   Never set position here: it would replace sticky and the map would scroll away. */
+.rail{padding-right:28px}
+.rail{padding:0}
+.minimap{position:absolute;right:9px;top:16px;bottom:16px;width:5px;border-radius:99px;
+  background:var(--line-soft);cursor:pointer;z-index:2}
+.minimap-thumb{position:absolute;left:0;width:5px;border-radius:99px;background:var(--muted);
+  opacity:.55;min-height:20px;transition:top .05s linear}
+.minimap:hover{background:var(--line)}
+.minimap:hover .minimap-thumb{opacity:.85;background:var(--ink-soft)}
+.minimap-marks{position:absolute;inset:0;pointer-events:none}
+.minimap-marks i{position:absolute;left:1px;width:3px;height:2px;border-radius:2px;
+  background:var(--blue);opacity:.45}
+
+/* ---------- 2 and 3. question states, grouped questions ---------- */
+.qgroup{padding:26px 30px}
+.qpart{padding:16px 0;border-top:1px solid var(--line-soft)}
+.qpart:first-of-type{border-top:0;padding-top:2px}
+.qpk{display:flex;align-items:center;gap:9px;font-size:10px;font-weight:750;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.qpt{font-family:var(--serif);font-size:16.5px;line-height:1.6;color:#1e2330;margin-bottom:11px}
+.qwrite{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 14px;
+  font-family:var(--serif);font-size:15.5px;line-height:1.6;color:var(--ink);resize:vertical;
+  background:#fff}
+.qwrite:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-tint)}
+.qwrite:disabled{opacity:.65;cursor:not-allowed}
+.qfootbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line-soft);
+  padding-top:16px;margin-top:8px}
+.qhint{font-size:12px;color:var(--muted);flex:1;min-width:170px;line-height:1.5}
+.qfootbar .qskip{margin-left:auto}
+.qstate{margin-top:12px;border-radius:10px;padding:11px 14px;font-size:12.5px;line-height:1.55;
+  display:flex;gap:9px;align-items:flex-start}
+.qstate.sending{background:var(--blue-tint);border:1px solid var(--blue-line);color:var(--blue)}
+.qstate.ok{background:var(--green-tint);border:1px solid #c4ddcd;color:#155433}
+.qstate.err{background:var(--red-tint);border:1px solid #f2cac6;color:var(--red)}
+.qstate.ungraded{background:#f4f0e4;border:1px solid var(--line);color:var(--ink-soft)}
+.qstate .spin{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;
+  border-top-color:transparent;animation:spin .7s linear infinite;flex:none;margin-top:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.qmodehead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.qmode{background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;
+  font-size:12px;font-weight:600;color:var(--ink-soft)}
+.qmode:hover{border-color:var(--muted)}
+.qmode.active{border-color:var(--blue);background:var(--blue-tint);color:var(--blue)}
+.qmodenote{font-size:11px;color:var(--faint);line-height:1.5}
+
+/* review card answer states reuse the same banner */
+.rcard .qfootbar{margin-top:4px;padding-top:14px}
+.rcard .rfoot{display:none}
+.selfassess{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* ---------- 6. dark theme ---------- */
+body[data-theme="dark"]{
+  --ink:#ece6d9; --ink-soft:#c9c3b4; --muted:#9b9385; --faint:#8d8678;
+  --bg:#14151a; --paper:#1a1c22; --card:#1f2229;
+  --line:#33363f; --line-soft:#2a2d35;
+  --blue:#89a9f2; --blue-tint:#1b2334; --blue-line:#2e3d5c;
+  --rust:#e0916b; --green:#6ecb92; --green-tint:#18291f; --red:#f1938b; --red-tint:#2c1b1b;
+  --track:#2e313a; --veil:rgba(26,28,34,.94); --tint:#242730; --mid-bg:#2b2a22;
+  --mid-line:#4a4433; --mid-ink:#e0cf9a; --ok-line:#3a5c46; --ok-ink:#8fd8a8;
+  --bad-line:#5c3a37;
+}
+body[data-theme="dark"] .thread-head{background:var(--veil);border-bottom-color:var(--line)}
+body[data-theme="dark"] .mode-tabs{background:var(--tint);border-color:var(--line)}
+body[data-theme="dark"] .mode-tabs button.active{background:#2c303a;color:var(--ink);box-shadow:none}
+body[data-theme="dark"] .mode-tabs .badge{background:var(--rust);color:#1a1208}
+body[data-theme="dark"] .back-link:hover{background:var(--line-soft)}
+body[data-theme="dark"] .mark{background:#23262e;border-color:var(--line)}
+body[data-theme="dark"] .prose{color:#e3ded1}
+body[data-theme="dark"] .prose strong{color:#f2ecde}
+body[data-theme="dark"] .prose h5{color:#ded8ca}
+body[data-theme="dark"] .prose li::marker{color:#6f6a5e}
+body[data-theme="dark"] .prose ol>li::marker{color:#8a8266}
+body[data-theme="dark"] .prose code{background:#262933;color:#dcd7c9}
+body[data-theme="dark"] .prose blockquote{color:#c9c3b4;border-left-color:var(--blue-line)}
+body[data-theme="dark"] .tablewrap{background:var(--card);border-color:var(--line)}
+body[data-theme="dark"] .prose .tablewrap th{background:#242832;color:var(--muted)}
+body[data-theme="dark"] .codeblock{box-shadow:none}
+body[data-theme="dark"] .ububble{color:#e2e9fa;background:var(--blue-tint);border-color:var(--blue-line)}
+body[data-theme="dark"] .ububble .stamp{color:#8fa0c4}
+body[data-theme="dark"] .pick{color:#e2e9fa}
+body[data-theme="dark"] .utext code{background:rgba(137,169,242,.16)}
+body[data-theme="dark"] .paste{color:#93a0b8}
+body[data-theme="dark"] .paste pre{background:#191c23;color:#ded9cc;border-color:var(--blue-line)}
+body[data-theme="dark"] .grade.ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .grade.mid{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid-ink)}
+body[data-theme="dark"] .grade.bad{background:var(--red-tint);border-color:var(--bad-line);color:var(--red)}
+body[data-theme="dark"] .sidechip{background:var(--tint);color:var(--ink-soft);border-color:var(--line)}
+body[data-theme="dark"] .calrow .ct{background:var(--track)}
+body[data-theme="dark"] .bar.segments .seg{background:var(--track)}
+body[data-theme="dark"] .bar.segments .seg.now{background:#4a5a86}
+body[data-theme="dark"] .gatebar{background:var(--track)}
+body[data-theme="dark"] .gatetick{background:#ece6d9}
+body[data-theme="dark"] .mini-bar{background:var(--track)}
+body[data-theme="dark"] .owncard{background:#1d2027;box-shadow:none}
+body[data-theme="dark"] .qcard.concept{background:#1d2027}
+body[data-theme="dark"] .owntext{color:#ddd8cb}
+body[data-theme="dark"] .owntext code{background:#2a2d36;color:#dcd7c9}
+body[data-theme="dark"] .ownmeta{background:var(--tint);color:var(--muted)}
+body[data-theme="dark"] .btn-secondary{background:var(--card);color:var(--ink)}
+body[data-theme="dark"] .btn-secondary:hover{border-color:var(--muted)}
+body[data-theme="dark"] .viewhead h2{color:#ece6d9}
+body[data-theme="dark"] .rcard{box-shadow:none}
+body[data-theme="dark"] .rq{color:#ece6d9}
+body[data-theme="dark"] .ropt{background:var(--card);color:var(--ink)}
+body[data-theme="dark"] .ropt:hover{border-color:#4a4d57}
+body[data-theme="dark"] .ropt .letter{border-color:#4a4d57;color:var(--muted)}
+body[data-theme="dark"] .ropt.picked{background:var(--blue-tint);border-color:var(--blue)}
+body[data-theme="dark"] .ropt.right{background:var(--green-tint);border-color:var(--ok-line)}
+body[data-theme="dark"] .ranswer{background:var(--green-tint);border-color:var(--ok-line)}
+body[data-theme="dark"] .ranswer p{color:var(--ok-ink)}
+body[data-theme="dark"] .ranswer .rlabel{color:var(--green)}
+body[data-theme="dark"] .rwritten textarea{background:var(--card);color:var(--ink);border-color:var(--line)}
+body[data-theme="dark"] .rrow{background:var(--card)}
+body[data-theme="dark"] .qcard{background:var(--card);box-shadow:none}
+body[data-theme="dark"] .qcount{background:var(--tint);color:var(--ink-soft);border-color:var(--line)}
+body[data-theme="dark"] .qstem{color:#ece6d9}
+body[data-theme="dark"] .qpt{color:#e6e1d4}
+body[data-theme="dark"] .gatetitle{color:#ece6d9}
+body[data-theme="dark"] .qwrite{background:#171a20;color:var(--ink);border-color:var(--line)}
+body[data-theme="dark"] .option{background:var(--card);color:var(--ink)}
+body[data-theme="dark"] .option:hover{border-color:#4a4d57;background:#242832}
+body[data-theme="dark"] .option.selected{background:var(--blue-tint);border-color:var(--blue)}
+body[data-theme="dark"] .option .letter{border-color:#4a4d57}
+body[data-theme="dark"] .option .otag.ok{background:var(--card);color:var(--ok-ink);border-color:var(--ok-line)}
+body[data-theme="dark"] .option .otag.bad{background:var(--card);border-color:var(--bad-line)}
+body[data-theme="dark"] .option .otag.me{background:var(--blue-tint);border-color:var(--blue-line)}
+body[data-theme="dark"] .option.correct{background:var(--green-tint);border-color:var(--ok-line)}
+body[data-theme="dark"] .option.incorrect{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .conf-btn{background:var(--card);color:var(--ink-soft)}
+body[data-theme="dark"] .conf-btn:hover{border-color:var(--muted)}
+body[data-theme="dark"] .conf-btn.selected{background:var(--blue-tint);border-color:var(--blue);color:var(--blue)}
+body[data-theme="dark"] .chip.tone-ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .chip.tone-mid{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid-ink)}
+body[data-theme="dark"] .chip.tone-bad{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .verdict.ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .verdict.mid{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid-ink)}
+body[data-theme="dark"] .verdict.bad{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .composer .box{background:var(--card);box-shadow:none}
+body[data-theme="dark"] .composer .hint{color:var(--faint)}
+body[data-theme="dark"] .omod{background:var(--card)}
+body[data-theme="dark"] .omod[open] summary::after{color:var(--ink-soft)}
+body[data-theme="dark"] .icox{background:var(--card)}
+body[data-theme="dark"] .qstate.ungraded{background:var(--tint);border-color:var(--line);color:var(--ink-soft)}
+body[data-theme="dark"] .qstate.ok{background:var(--green-tint);border-color:var(--ok-line);color:var(--ok-ink)}
+body[data-theme="dark"] .qstate.err{background:var(--red-tint);border-color:var(--bad-line)}
+body[data-theme="dark"] .qstate.sending{background:var(--blue-tint);border-color:var(--blue-line);color:var(--blue)}
+body[data-theme="dark"] .actlist{border-left-color:var(--line)}
+body[data-theme="dark"] .minimap{background:var(--line)}
+body[data-theme="dark"] .minimap-thumb{background:var(--faint)}
+body[data-theme="dark"] .editwrap textarea{background:#171a20;border-color:var(--blue-line)}
+body[data-theme="dark"] .msgact:hover{background:var(--tint)}
+
+/* ---------- the objective card docks and folds to its bar ---------- */
+.gatehead{
+  position:sticky;
+  top:var(--head-h,71px);
+  z-index:20;
+  transition:padding .24s cubic-bezier(.4,0,.2,1), margin-bottom .24s ease, box-shadow .24s ease;
+}
+.gatehead.slim{
+  padding:10px 20px 11px;
+  margin-bottom:12px;
+  box-shadow:0 10px 24px rgba(20,18,10,.13), 0 1px 2px rgba(20,18,10,.08);
+}
+.gatehead .qhead,
+.gatehead .gatetitle,
+.gatehead .gatesentence,
+.gatehead .whynow{
+  overflow:hidden;
+  transition:max-height .24s cubic-bezier(.4,0,.2,1), opacity .16s ease,
+             margin .24s ease, padding .24s ease, border-top-width .24s ease;
+}
+.gatehead .qhead{max-height:40px;opacity:1}
+.gatehead .gatetitle{max-height:130px;opacity:1}
+.gatehead .gatesentence{max-height:70px;opacity:1}
+.gatehead .whynow{max-height:140px;opacity:1}
+.gatehead.slim .qhead,
+.gatehead.slim .gatetitle,
+.gatehead.slim .gatesentence,
+.gatehead.slim .whynow{
+  max-height:0;
+  opacity:0;
+  margin-top:0;
+  margin-bottom:0;
+  padding-top:0;
+  padding-bottom:0;
+  border-top-width:0;
+}
+.gatehead.slim .gateprog{margin:0}
+body[data-theme="dark"] .gatehead.slim{box-shadow:0 10px 26px rgba(0,0,0,.5)}
+
+/* ---------- composer pinned to the bottom ---------- */
+.composer{
+  position:sticky;
+  bottom:14px;
+  z-index:18;
+  margin-top:44px;
+}
+/* Mask the thread behind the floating box, so nothing shows through the gap
+   or under the hint line. */
+.composer::before{
+  content:"";
+  position:absolute;
+  left:-48px;
+  right:-48px;
+  top:-26px;
+  bottom:-26px;
+  background:linear-gradient(to top, var(--bg) 58%, transparent);
+  pointer-events:none;
+  z-index:-1;
+}
+.composer .box{
+  align-items:flex-end;
+  background:var(--card);
+  box-shadow:0 12px 30px rgba(48,40,20,.14), 0 2px 6px rgba(48,40,20,.08);
+}
+.composer .reply{
+  flex:1;
+  min-width:0;
+  border:0;
+  background:transparent;
+  resize:none;
+  overflow-y:auto;
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.5;
+  color:var(--ink);
+  padding:9px 0;
+  max-height:132px;
+}
+.composer .reply::placeholder{color:var(--faint)}
+.composer .reply:focus{outline:none}
+.composer .reply-send{align-self:flex-end;flex:none}
+.composer .hint{transition:color .2s ease}
+.composer .hint.changed{color:var(--ink-soft)}
+body[data-theme="dark"] .composer .box{
+  box-shadow:0 14px 34px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.35);
+}
+@media (max-width:980px){
+  .composer{bottom:10px}
+  .composer .box{padding:8px 8px 8px 14px;border-radius:13px}
+}
+
+/* ---------- objective sections: each card pins only inside its own objective ---------- */
+.objsec{position:relative;margin-bottom:4px}
+.objsec + .daybreak{margin-top:34px}
+
+/* ---------- icon action buttons ---------- */
+.msgact{display:inline-flex;align-items:center;justify-content:center;width:26px;height:24px;padding:0}
+.msgact svg{display:block;pointer-events:none}
+.msgact.copied{color:var(--green)}
+
+/* The card no longer scrolls itself: the inner list does, so the minimap stays
+   put instead of scrolling away with the modules. */
+.card.rail{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.rail-scroll{overflow:auto;min-height:0;padding:18px 26px 14px 18px;scrollbar-width:none}
+.rail-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+
+/* ---------- dashed turn rail ---------- */
+.minimap.has-dashes{background:none;width:9px;right:7px}
+.rail-head{flex-wrap:nowrap}
+.rail-head .count{white-space:nowrap;font-size:11px}
+.minimap-dashes{position:absolute;inset:0;pointer-events:none;z-index:2}
+.minimap-dashes i{position:absolute;left:50%;margin-left:-4px;display:block;
+  width:8px;height:2px;border-radius:1px;background:var(--faint);opacity:.55;
+  transition:background .12s ease, opacity .12s ease}
+.minimap-dashes i.on{background:var(--blue);opacity:1}
+.minimap.has-dashes .minimap-thumb{display:none}
+.minimap.has-dashes:hover .minimap-dashes i{background:var(--muted);opacity:.85}
+.minimap.has-dashes:hover .minimap-dashes i.on{background:var(--blue);opacity:1}
+
+/* theme toggle */
+.themebtn{background:none;border:1px solid var(--line);border-radius:9px;width:34px;height:34px;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--ink-soft);
+  font-size:15px;line-height:1;flex:none;margin-left:6px}
+.themebtn:hover{background:var(--line-soft);color:var(--ink)}
+.themebtn svg{display:block}
+.themebtn .ic-sun{display:none}
+body[data-theme="dark"] .themebtn .ic-moon{display:none}
+body[data-theme="dark"] .themebtn .ic-sun{display:block}
+
+@media (max-width:1360px){
+  /* Keep three columns, just narrower. Dropping to two columns used to push the
+     whole right rail to the bottom of a 31,000px page. */
+  .layout{grid-template-columns:232px minmax(0,1fr) 264px;gap:26px}
+  .sidecol{grid-column:auto;flex-direction:column;flex-wrap:nowrap;
+    position:sticky;top:88px;max-height:calc(100vh - 112px)}
+  .sidecol .sidecard{flex:0 0 auto}
+}
+@media (max-width:1120px){
+  .layout{grid-template-columns:232px minmax(0,1fr)}
+  .sidecol{display:none}
+  /* Keep the header on one line: the module label is the first thing to go. */
+  .thread-title .mod{display:none}
+  .thread-head{gap:12px;padding:13px 22px}
+}
+
+@media (max-width:980px){
+  .qwrite{font-size:16px}
+  .qgroup{padding:20px 18px}
+  .minimap{display:none}
+  .rail{padding-right:18px}
+  .msgacts{opacity:1}
+}
+
+/* ==========================================================================
+   The dashed turn rail is its own column beside the Path map, not inside it.
+   The wrapper is what sticks; the card keeps its own inner scroll.
+   ========================================================================== */
+.railwrap{
+  position:sticky;
+  top:92px;
+  display:flex;
+  align-items:stretch;
+  gap:9px;
+  max-height:calc(100vh - 116px);
+}
+.railwrap .card.rail{
+  position:static;
+  flex:1;
+  min-width:0;
+  max-height:none;
+  display:flex;
+  flex-direction:column;
+  padding:0;
+  overflow:hidden;
+}
+.railwrap .rail-scroll{
+  overflow:auto;
+  flex:1;
+  min-height:0;
+  padding:18px 18px 14px;
+  scrollbar-width:none;
+}
+.railwrap .rail-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+
+.railwrap .minimap{
+  position:relative;
+  inset:auto;
+  right:auto;
+  left:auto;
+  top:auto;
+  bottom:auto;
+  flex:none;
+  width:10px;
+  background:none;
+  border-radius:0;
+  cursor:pointer;
+  z-index:2;
+}
+.railwrap .minimap-dashes{position:absolute;inset:0;pointer-events:none;z-index:2}
+
+/* Wider first column so the card does not lose width to the ticks. */
+.layout{grid-template-columns:282px minmax(0,1fr) 312px}
+@media (max-width:1360px){
+  .layout{grid-template-columns:252px minmax(0,1fr) 264px}
+}
+@media (max-width:1120px){
+  .layout{grid-template-columns:252px minmax(0,1fr)}
+}
+@media (max-width:980px){
+  .railwrap{position:static;max-height:none;display:block}
+  .railwrap .minimap{display:none}
+  .railwrap .card.rail{max-height:none}
+  .railwrap .rail-scroll{max-height:none;overflow:visible}
+}
+
+/* ==========================================================================
+   Outline rail — ported from web/components/space/learning/StudyOutline.tsx
+   The "dashed line" is this: one continuous hairline behind the rings, which
+   the ring holes interrupt, so it reads as segments. There is no minimap in
+   the real app; it was my invention and it is gone.
+   ========================================================================== */
+.railwrap{position:sticky;top:92px;display:block;max-height:calc(100vh - 116px)}
+.railwrap .card.rail{
+  position:static;max-height:none;height:100%;display:flex;flex-direction:column;
+  padding:0;overflow:hidden;
+}
+.railwrap .rail-scroll{
+  overflow:auto;flex:1;min-height:0;padding:18px 16px 16px;
+  scrollbar-width:none;
+}
+.railwrap .rail-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rail-head .eyebrow{
+  font-size:10px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);
+}
+.rail-count{font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--muted);opacity:.55}
+
+.omod2 + .omod2{margin-top:24px}
+.omodhead{display:flex;align-items:baseline;gap:8px}
+.omnum{
+  width:18px;flex:none;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;
+  color:var(--muted);opacity:.45;
+}
+.omtitle{margin:0;font-size:12.5px;font-weight:600;line-height:20px;color:var(--ink)}
+
+.olist2{position:relative;margin:6px 0 0;padding:0;list-style:none}
+/* The spine: one hairline behind the rings. The ring interiors are transparent,
+   so the line shows through each hole and the gaps read as dashes. */
+.olist2::before{
+  content:"";position:absolute;left:8px;top:14px;bottom:14px;width:1px;
+  background:var(--line);
+}
+.oitem{
+  position:relative;display:flex;align-items:flex-start;gap:8px;
+  padding:5px 8px 5px 0;border-radius:6px;
+}
+.oring{
+  position:relative;z-index:1;flex:none;display:inline-flex;
+  align-items:center;justify-content:center;
+}
+.oname{min-width:0;font-size:12px;line-height:18px;color:var(--muted)}
+.oitem.here{background:var(--blue-tint)}
+.oitem.here .oname{color:var(--ink);font-weight:500}
+
+/* No second column any more: the first one holds the card alone again. */
+.layout{grid-template-columns:262px minmax(0,1fr) 312px}
+@media (max-width:1360px){
+  .layout{grid-template-columns:232px minmax(0,1fr) 264px}
+}
+@media (max-width:1120px){
+  .layout{grid-template-columns:232px minmax(0,1fr)}
+}
+@media (max-width:980px){
+  .railwrap{position:static;max-height:none}
+  .railwrap .card.rail{max-height:none}
+  .railwrap .rail-scroll{max-height:none;overflow:visible}
+}
+
+/* ==========================================================================
+   Turn navigator — ported from web/components/chat/home/TurnNavigator.tsx
+   A rail of ticks in the transcript's left gutter, one per question.
+   Idle it retreats 7px and stays faint; near it, it slides in and widens.
+   ========================================================================== */
+.view[data-view="study"]{position:relative;padding-left:56px}
+/* Fixed, not absolute: the document scrolls here, so centring inside the view
+   would park the rail in the middle of a 34,000px column. The left edge is set
+   by the script from the transcript column's own geometry. */
+.tnav{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:60}
+.tnav-inner{
+  position:relative;
+  padding:8px 16px 8px 8px;
+  margin:-8px -16px -8px -8px;           /* invisible grab area around hairlines */
+  transform:translateX(-7px);
+  transition:transform .3s ease-out;
+}
+.tnav.hot .tnav-inner,.tnav:hover .tnav-inner{transform:translateX(0)}
+.tnav-track{
+  display:flex;flex-direction:column;
+  max-height:62vh;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:none;
+}
+.tnav-track::-webkit-scrollbar{width:0;height:0;display:none}
+.tnav-row{
+  display:flex;align-items:center;flex:none;
+  background:none;border:0;padding:0;outline:none;cursor:pointer;
+  transition:height .24s ease-out;
+}
+.tnav-tick{
+  height:2px;border-radius:999px;
+  background:var(--muted);opacity:.25;
+  transition:width .24s ease-out,opacity .24s ease-out,background-color .24s ease-out;
+}
+.tnav.hot .tnav-tick{opacity:.55}
+.tnav-row.active .tnav-tick{background:var(--ink);opacity:.8}
+.tnav-row.hovered .tnav-tick{background:var(--ink);opacity:1}
+.tnav-row:focus-visible .tnav-tick{background:var(--blue);opacity:1}
+
+.tnav-card{
+  position:absolute;left:100%;margin-left:8px;top:50%;transform:translateY(-50%);
+  width:290px;padding:12px 14px;border-radius:16px;
+  border:1px solid var(--line);background:var(--card);
+  box-shadow:0 16px 44px -18px rgba(20,18,10,.38);
+  pointer-events:none;z-index:10;
+}
+.tnav-meta{
+  display:flex;align-items:baseline;gap:8px;
+  font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);
+}
+.tnav-ord{font-variant-numeric:tabular-nums}
+.tnav-badge{text-transform:none;letter-spacing:normal;color:var(--blue)}
+.tnav-title{
+  margin-top:6px;font-size:12.5px;font-weight:500;line-height:1.5;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+.tnav-reply{
+  margin-top:6px;font-size:11.5px;line-height:1.55;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+body[data-theme="dark"] .tnav-card{box-shadow:0 18px 46px -18px rgba(0,0,0,.6)}
+@media (max-width:980px){
+  .view[data-view="study"]{padding-left:0}
+  .tnav{display:none}
+}
+
+/* ==========================================================================
+   Mastery rings — geometry from MasteryRing.tsx: faint full ring in the tone's
+   own colour, arc for the share earned, round cap on the moving end.
+   ========================================================================== */
+.ring .ring-track{fill:none;stroke:currentColor;opacity:.18}
+.ring .ring-arc{fill:none;stroke:currentColor;stroke-linecap:round;
+  transition:stroke-dashoffset .5s ease-out}
+.ringwrap.tone-green{color:var(--green)}
+.ringwrap.tone-blue{color:var(--blue)}
+.ringwrap.tone-red{color:var(--red)}
+.ringwrap.tone-none{color:var(--muted)}
+
+/* ==========================================================================
+   Panel toggles: hide either side box so the chat stands alone.
+   ========================================================================== */
+.panelbtn{
+  background:none;border:1px solid var(--line);border-radius:9px;
+  width:34px;height:34px;flex:none;display:inline-flex;align-items:center;
+  justify-content:center;color:var(--ink-soft);
+}
+.panelbtn:hover{background:var(--line-soft);color:var(--ink)}
+.panelbtn[aria-pressed="false"]{color:var(--faint);border-style:dashed}
+.panelbtn svg{display:block}
+
+.layout.rail-hidden > aside:first-child{display:none}
+.layout.side-hidden .sidecol{display:none}
+
+.layout.rail-hidden{grid-template-columns:minmax(0,1fr) 312px}
+.layout.side-hidden{grid-template-columns:262px minmax(0,1fr)}
+.layout.rail-hidden.side-hidden{grid-template-columns:minmax(0,1fr)}
+
+@media (max-width:1360px){
+  .layout.rail-hidden{grid-template-columns:minmax(0,1fr) 264px}
+  .layout.side-hidden{grid-template-columns:232px minmax(0,1fr)}
+  .layout.rail-hidden.side-hidden{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:1120px){
+  .layout.rail-hidden{grid-template-columns:minmax(0,1fr)}
+  .layout.side-hidden{grid-template-columns:232px minmax(0,1fr)}
+}
+
+/* The spine passes behind the rings, but it must not cross the ring interior:
+   the disc under each ring punches the hairline out, so the line reads as
+   segments between objectives rather than a strike-through. */
+.oitem{--row-bg:var(--card)}
+.oitem.here{--row-bg:var(--blue-tint)}
+.oring{
+  background:var(--row-bg);
+  border-radius:50%;
+  padding:1px;
+  margin:-1px;
+}
+
+/* Panel buttons: a solid frame, and the "off" state reads by weight, not dashes. */
+.panelbtn{border-style:solid}
+.panelbtn[aria-pressed="true"]{color:var(--ink-soft);background:none}
+.panelbtn[aria-pressed="false"]{color:var(--faint);border-color:var(--line);background:var(--line-soft)}
+.panelbtn[aria-pressed="false"]:hover{color:var(--ink)}
+
+/* Half-pixel nudge: a 1px line centred on an 18px ring's 9px centre. */
+.olist2::before{left:8.5px}
+
+/* A completed ring is a plain circle: no dash seam, no doubled round cap. */
+.ring .ring-arc.full{stroke-linecap:butt}
+
+/* ==========================================================================
+   Narrow screens. My later grid rules were overriding the single-column
+   breakpoint, so the page kept a 232px rail column even at 390px wide and the
+   outline was crushed into the leftover sliver.
+   ========================================================================== */
+@media (max-width:980px){
+  .layout,
+  .layout.rail-hidden,
+  .layout.side-hidden,
+  .layout.rail-hidden.side-hidden{grid-template-columns:minmax(0,1fr)}
+  .layout>aside:first-child{order:2}
+
+  .omod summary{flex-wrap:wrap;gap:6px 10px}
+  .omod .otitle{flex:1 1 calc(100% - 30px)}
+  .omod .mini-bar{display:none}
+
+  .omod .oitem{flex-wrap:wrap;gap:4px 10px}
+  .omod .oname{flex:1 1 100%}
+  .omod .otype{display:none}
+  .omod .ostate{min-width:0;text-align:left;margin-left:28px;font-size:11px}
+}
+
+/* Narrow rows: ring and name share the first line, the state drops beneath.
+   The module header keeps its own line and lets the title wrap inside it. */
+@media (max-width:980px){
+  .omod summary{flex-wrap:nowrap}
+  .omod .otitle{flex:1 1 auto;min-width:0}
+  .omod .oitem{flex-wrap:wrap}
+  .omod .oname{flex:1 1 calc(100% - 28px);min-width:0}
+  .omod .ostate{flex:1 1 100%;margin-left:28px;text-align:left;min-width:0}
+}
+
+
+/* Outline table rows, in the wide view only. The rail shares .oitem, so
+   these must stay scoped behind the tab's own card. */
+@media (min-width:981px){
+  .omod .oitem{padding:9px 14px 9px 18px;gap:10px;align-items:flex-start}
+  .omod .ringwrap{margin-top:1px}
+  .omod .oname{line-height:1.45}
+}
+@media (max-width:980px){
+  .omod .oitem{padding-top:9px;padding-bottom:9px;padding-left:16px}
+}
+
+/* ==========================================================================
+   Header layout: one row for the title and tabs, a second quiet row for the
+   panel toggles. They never share a line with the tabs again.
+   ========================================================================== */
+.thread-head{display:block}
+.head-row{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.mode-tabs{margin-left:auto}
+.panels{display:flex;align-items:center;gap:8px}
+.panels-row{display:flex;gap:8px}
+.panels{margin-left:auto}
+
+@media (max-width:980px){
+  .head-row{gap:12px}
+  .panels{margin-left:0}
+  .panels-row{width:100%}
+}
+
+/* Panel toggles belong to the page edge. They are detached from the header so
+   the header keeps only the title, the tabs and the theme control. */
+#panelDock{
+  position:fixed;
+  right:14px;
+  top:88px;
+  z-index:40;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+#panelDock .panelbtn{
+  width:30px;height:30px;border-radius:8px;
+  background:var(--card);
+  box-shadow:0 4px 14px rgba(20,18,10,.10);
+}
+body[data-theme="dark"] #panelDock .panelbtn{box-shadow:0 4px 14px rgba(0,0,0,.45)}
+@media (max-width:980px){
+  #panelDock{right:10px;top:132px}
+}
+
+/* Panel toggles are slim tabs on the viewport edges, centred vertically.
+   They sit in the page padding, so they cover no heading or body text. */
+#panelDock{
+  left:auto;right:auto;top:auto;bottom:auto;
+  position:static;display:block;
+}
+#panelDock .panelbtn[data-panel="left"],
+#panelDock .panelbtn[data-panel="right"]{
+  position:fixed;
+  top:50%;
+  transform:translateY(-50%);
+  z-index:40;
+  width:18px;
+  height:46px;
+  opacity:.55;
+  transition:opacity .15s ease;
+}
+#panelDock .panelbtn[data-panel="left"]{
+  left:0;
+  border-left:0;
+  border-radius:0 10px 10px 0;
+}
+#panelDock .panelbtn[data-panel="right"]{
+  right:0;
+  border-right:0;
+  border-radius:10px 0 0 10px;
+}
+#panelDock .panelbtn[data-panel="left"]:hover,
+#panelDock .panelbtn[data-panel="right"]:hover,
+#panelDock .panelbtn[data-panel="left"]:focus-visible,
+#panelDock .panelbtn[data-panel="right"]:focus-visible{
+  opacity:1;
+}
+
+/* The divider in each panel glyph points at the edge that panel lives on. */
+.panelbtn[data-panel="left"] .pb-line{d:"M9 4.5v15"}
+.panelbtn[data-panel="right"] .pb-line{d:"M15 4.5v15"}
+
+/* ==========================================================================
+   Composer actions — ported from ChatComposer.tsx and ContextBudgetChip.tsx.
+   One button for the whole turn: arrow while composing, a spinning ring and
+   a stop square while it works. The glyph crossfades in place.
+   ========================================================================== */
+.composer .box{align-items:flex-end}
+.reply-actions{
+  display:flex;align-items:center;gap:8px;flex:none;
+  margin-left:12px;padding-bottom:2px;position:relative;
+}
+.budget{position:relative}
+.composer .reply{padding-bottom:6px}
+
+.budget-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  height:32px;padding:0 8px;border:0;border-radius:8px;
+  background:transparent;color:var(--muted);
+  font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;
+}
+.budget-chip:hover{background:var(--line-soft);color:var(--ink)}
+.budget-chip[aria-expanded="true"]{background:var(--line-soft);color:var(--ink)}
+.usage-ring{transform:rotate(-90deg);flex:none}
+.usage-ring .usage-track{stroke:currentColor;opacity:.25}
+.usage-ring .usage-arc{stroke:currentColor;stroke-linecap:round}
+
+.budget-pop{
+  position:absolute;right:0;bottom:calc(100% + 6px);
+  width:min(300px,calc(100vw - 32px));
+  padding:14px 16px 12px;
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--card);color:var(--ink);
+  box-shadow:0 16px 44px -16px rgba(20,18,10,.35);
+  z-index:30;
+}
+body[data-theme="dark"] .budget-pop{box-shadow:0 16px 44px -16px rgba(0,0,0,.6)}
+.budget-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.budget-title{
+  font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);white-space:nowrap;
+}
+.budget-model{
+  font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0;
+}
+.budget-usage{
+  margin-top:8px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;
+  display:flex;align-items:baseline;gap:6px;
+}
+.budget-est{font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.budget-bar{
+  margin-top:10px;height:6px;border-radius:99px;overflow:hidden;
+  background:var(--line-soft);display:flex;
+}
+.budget-bar span{display:block;height:100%}
+.budget-rows{margin-top:10px;display:flex;flex-direction:column}
+.budget-row{
+  display:flex;align-items:center;gap:8px;padding:3.5px 0;
+  font-size:13px;line-height:1.4;
+}
+.budget-sw{flex:none;width:8px;height:8px;border-radius:2px}
+.budget-row.free .budget-sw{background:transparent;border:1px solid var(--line)}
+.budget-label{flex:1;min-width:0;color:var(--ink-soft)}
+.budget-tokens{
+  font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px;text-align:right;
+}
+.budget-share{
+  font-variant-numeric:tabular-nums;color:var(--muted);width:36px;text-align:right;flex:none;
+}
+.budget-notes{
+  margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft);
+  font-size:11.5px;line-height:1.5;color:var(--muted);
+}
+
+.sendbtn{
+  position:relative;flex:none;
+  width:32px;height:32px;border-radius:999px;
+  display:grid;place-items:center;
+  transition:background-color .2s ease,box-shadow .2s ease,transform .2s ease,color .2s ease,opacity .2s ease;
+}
+.sendbtn:active{transform:scale(.95)}
+.sendbtn svg{grid-area:1/1;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.sendbtn .glyph-arrow{transform:scale(1);opacity:1}
+.sendbtn .glyph-square{transform:scale(.5);opacity:0}
+.send-spin{
+  position:absolute;inset:-3px;border-radius:999px;pointer-events:none;
+  border:2px solid color-mix(in srgb,var(--rust) 15%,transparent);
+  border-top-color:var(--rust);
+  animation:spin 1s linear infinite;
+  opacity:0;transition:opacity .2s ease;
+}
+.sendbtn[data-state="idle"]{
+  color:var(--muted);background:transparent;
+  box-shadow:inset 0 0 0 1px var(--line);
+  cursor:default;
+}
+.sendbtn[data-state="ready"]{
+  background:var(--rust);color:#fff;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--rust) 18%,transparent);
+}
+.sendbtn[data-state="ready"]:hover{transform:translateY(-1px);box-shadow:0 0 0 5px color-mix(in srgb,var(--rust) 18%,transparent)}
+.sendbtn[data-state="ready"]:active{transform:scale(.95)}
+.sendbtn[data-state="streaming"]{background:var(--rust);color:#fff}
+.sendbtn[data-state="streaming"] .send-spin{opacity:1}
+.sendbtn[data-state="streaming"]:hover .send-spin{opacity:.3}
+.sendbtn[data-state="streaming"] .glyph-arrow{transform:scale(.5);opacity:0}
+.sendbtn[data-state="streaming"] .glyph-square{transform:scale(1);opacity:1}
+body[data-theme="dark"] .sendbtn[data-state="ready"],
+body[data-theme="dark"] .sendbtn[data-state="streaming"]{color:#241207}
+
+/* The composer floats above the docked objective cards, so its popover can
+   open upward over them instead of disappearing underneath. */
+.composer{z-index:70}
+
+/* ==========================================================================
+   Home page. Same shell, same cards, same rings as the session page.
+   The objective card does not dock or fold here: on home it is at rest.
+   ========================================================================== */
+.gatehead{position:static}
+.gatehead.slim{padding:20px 24px;margin-bottom:30px;box-shadow:none}
+
+.home-head{margin:2px 0 22px}
+.home-head h1{
+  margin:0;font-size:25px;font-weight:700;letter-spacing:-.015em;color:var(--ink);
+}
+.home-head p{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--muted);max-width:62ch}
+
+.hero-foot{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  border-top:1px solid var(--line-soft);margin-top:18px;padding-top:16px;
+}
+.hero-foot .see-map{color:var(--blue);font-weight:600;font-size:14px}
+.hero-foot .hero-note{margin-left:auto;font-size:12.5px;color:var(--faint)}
+
+.home-list{padding:8px 18px 10px;margin-top:22px}
+.home-list-head{padding:10px 4px 4px}
+.home-row{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:12px 4px;border-top:1px solid var(--line-soft);
+  color:inherit;text-decoration:none;
+}
+.home-row:hover{background:var(--line-soft);border-radius:8px}
+.home-row .oring{margin-top:1px}
+.home-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.home-row-title{font-size:14.5px;font-weight:650;color:var(--ink);line-height:1.4}
+.home-row-sub{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:1px}
+.home-row-when{flex:none;font-size:11.5px;color:var(--faint);white-space:nowrap;padding-top:3px}
+
+.pathlink{display:flex;flex:1;min-width:0;color:inherit;text-decoration:none}
+.pathmeta{display:flex;flex-direction:column;min-width:0}
+.osub{display:block;font-size:11px;color:var(--faint);margin-top:1px;font-variant-numeric:tabular-nums}
+
+.home-foot{margin-top:20px;font-size:12px;line-height:1.6;color:var(--faint)}
+.home-foot code{font-family:var(--mono);font-size:11.5px}
+
+@media (max-width:980px){
+  .home-head h1{font-size:22px}
+  .hero-foot .hero-note{display:none}
+}
+
+/* Plain header actions (not the session tab pill), and no fold caps on home:
+   the transition max-heights in chat-extra would clip long titles here. */
+.head-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.gatehead .qhead,
+.gatehead .gatetitle,
+.gatehead .gatesentence,
+.gatehead .whynow{max-height:none;overflow:visible}
+
+/* ==========================================================================
+   Topic atlas — the live grid (TopicAtlas / TopicMapCard), improved:
+   titles wrap to two lines, due and waiting facts appear once per card.
+   ========================================================================== */
+.atlas{max-width:1680px;margin:0 auto;padding:30px 34px 70px}
+.atlas-sub{margin:0 0 20px;font-size:14.5px;line-height:1.55;color:var(--muted);max-width:72ch}
+
+.review-banner{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--line-soft);
+  padding:14px 16px;color:var(--ink);
+}
+.banner-icon{
+  flex:none;width:36px;height:36px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);
+}
+.banner-text{flex:1;min-width:220px}
+.banner-title{font-size:14.5px;font-weight:600}
+.banner-sub{margin-top:2px;font-size:12px;color:var(--muted);line-height:1.5}
+.banner-btn{display:inline-flex;align-items:center;gap:6px;flex:none}
+.banner-btn svg{display:block}
+
+.path-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;
+  margin-top:22px;align-items:stretch;
+}
+.path-card{
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  color:inherit;text-decoration:none;
+  transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+}
+.path-card:hover{
+  border-color:#bdb39a;
+  box-shadow:0 1px 2px rgba(48,40,20,.05),0 10px 26px rgba(48,40,20,.08);
+  transform:translateY(-1px);
+}
+body[data-theme="dark"] .path-card:hover{border-color:var(--muted);box-shadow:none}
+.path-main{display:flex;gap:12px;padding:16px;flex:1;min-width:0}
+.path-icon{
+  flex:none;width:40px;height:40px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--line-soft);color:var(--muted);
+}
+.path-text{flex:1;min-width:0}
+.path-text h3{
+  margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.path-desc{
+  margin:4px 0 0;font-size:12px;line-height:1.5;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.path-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.path-side time{font-size:11px;color:var(--faint);white-space:nowrap}
+.progress-ring{position:relative;width:34px;height:34px;flex:none}
+.progress-ring svg{transform:rotate(-90deg);display:block}
+.pring-track{fill:none;stroke:var(--line)}
+.pring-arc{fill:none;stroke:var(--ink-soft);stroke-linecap:round}
+.pring-arc.full{stroke-linecap:butt}
+.progress-ring>span{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-soft);
+}
+.path-foot{
+  display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;
+  border-top:1px solid var(--line);padding:10px 16px;
+  font-size:11px;line-height:1.5;color:var(--muted);
+}
+.chip-due{color:var(--rust);font-weight:650}
+.chip-wait{color:var(--blue);font-weight:650}
+
+@media (max-width:1360px){
+  .path-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .atlas{padding:20px 18px 44px}
+  .path-grid{grid-template-columns:minmax(0,1fr)}
+  .banner-btn{width:100%;justify-content:center}
+}
+
+/* ==========================================================================
+   Learning tracker — inspired by the reference stats page: streak card with
+   last-seven-days bars over a year heatmap. Colours stay on the mockup blues.
+   ========================================================================== */
+.tracker{position:relative;margin-top:22px;padding:22px 24px 14px;overflow:visible}
+.tracker-top{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap}
+.tracker-streak{min-width:240px}
+.tracker-streak h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.streak-big{margin-top:10px;font-size:34px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
+.streak-big span{font-size:17px;font-weight:600}
+.streak-status{margin-top:6px;font-size:13px;font-weight:600}
+.streak-hit{color:var(--blue);display:inline-flex;align-items:center;gap:5px}
+.streak-miss{color:var(--muted);font-weight:500}
+.goal-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.goal-legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+.tracker-week{display:flex;gap:10px;margin-left:auto;align-items:flex-end}
+.tracker-week .bar{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  background:none;border:0;padding:0;cursor:pointer;width:34px;
+}
+.bar-track{
+  width:16px;height:104px;border-radius:99px;background:var(--line-soft);
+  display:flex;align-items:flex-end;overflow:hidden;position:relative;
+}
+.bar-fill{
+  width:100%;border-radius:99px;display:flex;align-items:flex-end;justify-content:center;
+  color:#fff;padding-bottom:5px;transition:height .3s ease;
+}
+.bar-fill svg{display:block}
+.bar-day{font-size:11px;color:var(--muted);font-weight:600}
+.bar-num{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;min-height:14px}
+.bar.today .bar-day{color:var(--ink)}
+.bar:hover .bar-track,.bar:focus-visible .bar-track{box-shadow:inset 0 0 0 2px var(--blue-tint)}
+
+.lvl0{background:var(--line-soft)}
+.lvl1{background:#b3ab97}
+.lvl2{background:#8aa8ea}
+.lvl3{background:var(--blue)}
+.lvl4{background:var(--blue-dark,#1b3f96)}
+body[data-theme="dark"] .lvl1{background:#565b4a}
+body[data-theme="dark"] .lvl2{background:#4a5a86}
+body[data-theme="dark"] .lvl4{background:#bcd0fa}
+
+.tracker-stats{
+  display:flex;flex-wrap:wrap;gap:18px 56px;
+  border-top:1px solid var(--line-soft);margin-top:20px;padding-top:16px;
+}
+.tstat-label{display:block;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted)}
+.tstat-value{display:block;margin-top:2px;font-size:24px;font-weight:750;color:var(--ink)}
+.tstat-value small{font-size:13px;font-weight:500;color:var(--muted)}
+
+.heat-wrap{margin-top:18px;overflow-x:auto;padding-bottom:4px}
+.heat-months{
+  display:grid;grid-template-columns:repeat(26,minmax(13px,1fr));gap:3px;
+  font-size:11px;color:var(--muted);margin-bottom:6px;min-width:520px;
+}
+.heat-body{display:flex;gap:8px;align-items:stretch;min-width:560px}
+.heat-grid{
+  display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;gap:3px;
+  grid-auto-columns:13px;flex:1;
+}
+.heat-cell{
+  width:13px;height:13px;border-radius:3px;border:0;padding:0;cursor:pointer;
+  transition:transform .1s ease;
+}
+.heat-cell:hover,.heat-cell:focus-visible{transform:scale(1.25);outline:2px solid var(--blue);outline-offset:1px}
+.heat-cell.future{background:transparent;cursor:default}
+.heat-cell.today{box-shadow:inset 0 0 0 1.5px var(--rust)}
+.heat-days{
+  display:grid;grid-template-rows:repeat(7,13px);gap:3px;
+  font-size:9.5px;color:var(--faint);align-content:start;
+}
+.heat-days span{display:flex;align-items:center;height:13px}
+.heat-legend{
+  display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;
+  font-size:11px;color:var(--muted);
+}
+.heat-legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block}
+.tracker-note{margin:10px 0 0;font-size:11.5px;color:var(--faint)}
+
+.tracker-pop{
+  position:absolute;z-index:35;width:min(300px,calc(100vw - 32px));
+  padding:14px 16px 12px;border-radius:14px;
+  border:1px solid var(--blue-line);background:var(--blue-tint);
+  box-shadow:0 18px 44px -16px rgba(20,18,10,.35);
+}
+body[data-theme="dark"] .tracker-pop{box-shadow:0 18px 44px -16px rgba(0,0,0,.6)}
+.tracker-pop .pop-date{
+  display:inline-block;padding:3px 10px;border-radius:6px;
+  background:color-mix(in srgb,var(--blue) 14%,transparent);
+  color:var(--blue);font-size:12.5px;font-weight:650;
+}
+.tracker-pop .pop-count{margin-top:10px;font-size:14px;color:var(--ink-soft)}
+.tracker-pop .pop-count strong{font-size:24px;font-weight:750;color:var(--ink)}
+.tracker-pop .pop-rows{
+  margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);
+}
+.tracker-pop .pop-row{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;
+  font-size:13px;font-weight:650;color:var(--green);
+}
+.tracker-pop .pop-row + .pop-row{border-top:1px solid var(--line-soft)}
+.tracker-pop .pop-row.miss{color:var(--muted);font-weight:550}
+.tracker-pop .pop-row .pop-val{margin-left:auto;font-variant-numeric:tabular-nums}
+.tracker-pop .pop-paths{margin-top:10px;font-size:11px;font-weight:650;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted)}
+.tracker-pop .pop-path{
+  display:flex;justify-content:space-between;gap:12px;margin-top:6px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 12px;font-size:12.5px;color:var(--ink-soft);
+}
+.tracker-pop .pop-path b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+@media (max-width:760px){
+  .tracker{padding:18px 16px 12px}
+  .tracker-week{margin-left:0}
+  .bar-track{height:76px;width:14px}
+}
+
+/* Heatmap columns stretch to the box width, months aligned to the same tracks. */
+.heat-wrap{max-width:920px}
+.heat-months{grid-template-columns:repeat(26,minmax(0,1fr));min-width:0}
+.heat-body{min-width:0}
+.heat-grid{grid-template-columns:repeat(26,minmax(0,1fr))}
+.heat-cell{width:auto}
+body[data-theme="dark"] .lvl4{background:#7fa1e8}
+
+/* Tracker day rows are facts, not goals: neutral ink, no checkmarks. */
+.tracker-pop .pop-row{color:var(--ink-soft);font-weight:550}
+.tracker-pop .pop-row .pop-val{color:var(--ink);font-weight:650}
+
+/* Tracker colours come from our own rust scale, not the reference's blues. */
+.lvl1{background:#c9bda6}
+.lvl2{background:#e0aa7e}
+.lvl3{background:#c47a45}
+.lvl4{background:var(--rust)}
+body[data-theme="dark"] .lvl2{background:#8a5a36}
+body[data-theme="dark"] .lvl3{background:#c47a45}
+body[data-theme="dark"] .lvl4{background:#e0916b}
+.tracker-pop .pop-date{
+  background:color-mix(in srgb,var(--rust) 14%,transparent);
+  color:var(--rust);
+}
+.heat-cell:hover,.heat-cell:focus-visible{outline-color:var(--rust)}
+
+</style>
+</head>
+<body data-theme="light">
+
+<header class="thread-head">
+  <div class="head-row">
+  <a class="brand" href="home.html" aria-label="DeepTutor home"><img src="../../web/public/brand/color-logo.png" alt="DeepTutor"></a>
+  <span class="thread-title">Mastery Path <span class="mod">/ 16 topics</span></span>
+  <nav class="head-actions" aria-label="Workspace">
+    <a class="btn-primary" href="#new-topic" style="display:inline-flex;align-items:center;gap:7px;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New topic</a>
+  </nav>
+  <button type="button" class="themebtn" id="themeBtn" aria-label="Switch to dark theme"
+    aria-pressed="false" title="Dark theme">
+    <svg class="ic-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+      fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+      stroke-linejoin="round"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"/></svg>
+    <svg class="ic-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+      fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+      stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/>
+      <path d="M12 2.6v2.2M12 19.2v2.2M4.4 4.4l1.6 1.6M18 18l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.4 19.6l1.6-1.6M18 6l1.6-1.6"/></svg>
+  </button>
+  </div>
+</header>
+
+<main class="atlas">
+  <p class="atlas-sub">Work through each topic&rsquo;s knowledge points, then pick up any session where you left off.</p>
+  
+    <section class="review-banner">
+      <span class="banner-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 15.5A2 2 0 0 0 8.5 14.1L2.4 12.5a.5.5 0 0 1 0-1L8.5 9.9A2 2 0 0 0 9.9 8.5l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></span>
+      <div class="banner-text">
+        <div class="banner-title">49 reviews are due across 4 topics</div>
+        <div class="banner-sub">Open their maps for a short review without losing your main route.</div>
+      </div>
+      <a class="btn-primary banner-btn" href="session-real.html#review">Start review: Zephyr RTOS — From First App to Ship-Ready Firmware <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+    </section>
+  
+<section class="card tracker" aria-label="Your learning progress">
+  <div class="tracker-top">
+    <div class="tracker-streak">
+      <h2>Your progress</h2>
+      <div class="streak-big">14 <span>completed this week</span></div>
+      <div class="streak-status">Across all your paths, in the last seven days.</div>
+      <div class="goal-legend">
+        <span><i class="dot lvl2"></i> Completed 1–2 a day</span>
+        <span><i class="dot lvl3"></i> Completed 3–5 a day</span>
+        <span><i class="dot lvl4"></i> Completed 6+ a day</span>
+      </div>
+    </div>
+    <div class="tracker-week" role="group" aria-label="Knowledge points completed in the last seven days">
+      <button type="button" class="bar" data-day="2026-12-06" aria-label="Sun 6 Dec: 6 completed"><span class="bar-track"><span class="bar-fill lvl4" style="height:100%"></span></span><span class="bar-day">S</span><span class="bar-num">6</span></button><button type="button" class="bar" data-day="2026-12-07" aria-label="Mon 7 Dec: 2 completed"><span class="bar-track"><span class="bar-fill lvl2" style="height:33%"></span></span><span class="bar-day">M</span><span class="bar-num">2</span></button><button type="button" class="bar" data-day="2026-12-08" aria-label="Tue 8 Dec: 1 completed"><span class="bar-track"><span class="bar-fill lvl2" style="height:17%"></span></span><span class="bar-day">T</span><span class="bar-num">1</span></button><button type="button" class="bar" data-day="2026-12-09" aria-label="Wed 9 Dec: 0 completed"><span class="bar-track"><span class="bar-fill lvl0" style="height:3%"></span></span><span class="bar-day">W</span><span class="bar-num"></span></button><button type="button" class="bar" data-day="2026-12-10" aria-label="Thu 10 Dec: 1 completed"><span class="bar-track"><span class="bar-fill lvl2" style="height:17%"></span></span><span class="bar-day">T</span><span class="bar-num">1</span></button><button type="button" class="bar" data-day="2026-12-11" aria-label="Fri 11 Dec: 1 completed"><span class="bar-track"><span class="bar-fill lvl2" style="height:17%"></span></span><span class="bar-day">F</span><span class="bar-num">1</span></button><button type="button" class="bar today" data-day="2026-12-12" aria-label="Sat 12 Dec: 3 completed"><span class="bar-track"><span class="bar-fill lvl3" style="height:50%"></span></span><span class="bar-day">S</span><span class="bar-num">3</span></button>
+    </div>
+  </div>
+  <div class="tracker-stats">
+    <div><span class="tstat-label">Days studied</span><span class="tstat-value">15 <small>days</small></span></div>
+    <div><span class="tstat-label">Knowledge points completed</span><span class="tstat-value">61 <small>points</small></span></div>
+    <div><span class="tstat-label">Reviews completed</span><span class="tstat-value">124 <small>reviews</small></span></div>
+    <div><span class="tstat-label">Answers graded</span><span class="tstat-value">216 <small>answers</small></span></div>
+  </div>
+  <div class="heat-wrap">
+    <div class="heat-months"><span></span><span></span><span></span><span>Jul</span><span></span><span></span><span></span><span>Aug</span><span></span><span></span><span></span><span></span><span>Sep</span><span></span><span></span><span></span><span>Oct</span><span></span><span></span><span></span><span>Nov</span><span></span><span></span><span></span><span></span><span>Dec</span></div>
+    <div class="heat-body">
+      <div class="heat-grid"><button type="button" class="heat-cell lvl0" data-day="2026-06-15" title="Mon 15 Jun: 0 completed" aria-label="Mon 15 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-16" title="Tue 16 Jun: 0 completed" aria-label="Tue 16 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-17" title="Wed 17 Jun: 0 completed" aria-label="Wed 17 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-18" title="Thu 18 Jun: 0 completed" aria-label="Thu 18 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-19" title="Fri 19 Jun: 0 completed" aria-label="Fri 19 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-20" title="Sat 20 Jun: 0 completed" aria-label="Sat 20 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-21" title="Sun 21 Jun: 0 completed" aria-label="Sun 21 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-22" title="Mon 22 Jun: 0 completed" aria-label="Mon 22 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-23" title="Tue 23 Jun: 0 completed" aria-label="Tue 23 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-24" title="Wed 24 Jun: 0 completed" aria-label="Wed 24 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-25" title="Thu 25 Jun: 0 completed" aria-label="Thu 25 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-26" title="Fri 26 Jun: 0 completed" aria-label="Fri 26 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-27" title="Sat 27 Jun: 0 completed" aria-label="Sat 27 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-28" title="Sun 28 Jun: 0 completed" aria-label="Sun 28 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-29" title="Mon 29 Jun: 0 completed" aria-label="Mon 29 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-06-30" title="Tue 30 Jun: 0 completed" aria-label="Tue 30 Jun: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-01" title="Wed 1 Jul: 0 completed" aria-label="Wed 1 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-02" title="Thu 2 Jul: 0 completed" aria-label="Thu 2 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-03" title="Fri 3 Jul: 0 completed" aria-label="Fri 3 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-04" title="Sat 4 Jul: 0 completed" aria-label="Sat 4 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-05" title="Sun 5 Jul: 0 completed" aria-label="Sun 5 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-06" title="Mon 6 Jul: 0 completed" aria-label="Mon 6 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-07" title="Tue 7 Jul: 0 completed" aria-label="Tue 7 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-08" title="Wed 8 Jul: 0 completed" aria-label="Wed 8 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-09" title="Thu 9 Jul: 0 completed" aria-label="Thu 9 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-10" title="Fri 10 Jul: 0 completed" aria-label="Fri 10 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-11" title="Sat 11 Jul: 0 completed" aria-label="Sat 11 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-12" title="Sun 12 Jul: 0 completed" aria-label="Sun 12 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-13" title="Mon 13 Jul: 0 completed" aria-label="Mon 13 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-14" title="Tue 14 Jul: 0 completed" aria-label="Tue 14 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-15" title="Wed 15 Jul: 0 completed" aria-label="Wed 15 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-16" title="Thu 16 Jul: 0 completed" aria-label="Thu 16 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-17" title="Fri 17 Jul: 0 completed" aria-label="Fri 17 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-18" title="Sat 18 Jul: 0 completed" aria-label="Sat 18 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-19" title="Sun 19 Jul: 0 completed" aria-label="Sun 19 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-20" title="Mon 20 Jul: 0 completed" aria-label="Mon 20 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-21" title="Tue 21 Jul: 0 completed" aria-label="Tue 21 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-22" title="Wed 22 Jul: 0 completed" aria-label="Wed 22 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-23" title="Thu 23 Jul: 0 completed" aria-label="Thu 23 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-24" title="Fri 24 Jul: 0 completed" aria-label="Fri 24 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-25" title="Sat 25 Jul: 0 completed" aria-label="Sat 25 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-26" title="Sun 26 Jul: 0 completed" aria-label="Sun 26 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-27" title="Mon 27 Jul: 0 completed" aria-label="Mon 27 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-28" title="Tue 28 Jul: 0 completed" aria-label="Tue 28 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-29" title="Wed 29 Jul: 0 completed" aria-label="Wed 29 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-30" title="Thu 30 Jul: 0 completed" aria-label="Thu 30 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-07-31" title="Fri 31 Jul: 0 completed" aria-label="Fri 31 Jul: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-01" title="Sat 1 Aug: 0 completed" aria-label="Sat 1 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-02" title="Sun 2 Aug: 0 completed" aria-label="Sun 2 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-03" title="Mon 3 Aug: 0 completed" aria-label="Mon 3 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-04" title="Tue 4 Aug: 0 completed" aria-label="Tue 4 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-05" title="Wed 5 Aug: 0 completed" aria-label="Wed 5 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-06" title="Thu 6 Aug: 0 completed" aria-label="Thu 6 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-07" title="Fri 7 Aug: 0 completed" aria-label="Fri 7 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-08" title="Sat 8 Aug: 0 completed" aria-label="Sat 8 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-09" title="Sun 9 Aug: 0 completed" aria-label="Sun 9 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-10" title="Mon 10 Aug: 0 completed" aria-label="Mon 10 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-11" title="Tue 11 Aug: 0 completed" aria-label="Tue 11 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-12" title="Wed 12 Aug: 0 completed" aria-label="Wed 12 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-13" title="Thu 13 Aug: 0 completed" aria-label="Thu 13 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-14" title="Fri 14 Aug: 0 completed" aria-label="Fri 14 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-15" title="Sat 15 Aug: 0 completed" aria-label="Sat 15 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-16" title="Sun 16 Aug: 0 completed" aria-label="Sun 16 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-17" title="Mon 17 Aug: 0 completed" aria-label="Mon 17 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-18" title="Tue 18 Aug: 0 completed" aria-label="Tue 18 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-19" title="Wed 19 Aug: 0 completed" aria-label="Wed 19 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-20" title="Thu 20 Aug: 0 completed" aria-label="Thu 20 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-21" title="Fri 21 Aug: 0 completed" aria-label="Fri 21 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-22" title="Sat 22 Aug: 0 completed" aria-label="Sat 22 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-23" title="Sun 23 Aug: 0 completed" aria-label="Sun 23 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-24" title="Mon 24 Aug: 0 completed" aria-label="Mon 24 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-25" title="Tue 25 Aug: 0 completed" aria-label="Tue 25 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-26" title="Wed 26 Aug: 0 completed" aria-label="Wed 26 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-27" title="Thu 27 Aug: 0 completed" aria-label="Thu 27 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-28" title="Fri 28 Aug: 0 completed" aria-label="Fri 28 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-29" title="Sat 29 Aug: 0 completed" aria-label="Sat 29 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-30" title="Sun 30 Aug: 0 completed" aria-label="Sun 30 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-08-31" title="Mon 31 Aug: 0 completed" aria-label="Mon 31 Aug: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-01" title="Tue 1 Sep: 0 completed" aria-label="Tue 1 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-02" title="Wed 2 Sep: 0 completed" aria-label="Wed 2 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-03" title="Thu 3 Sep: 0 completed" aria-label="Thu 3 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-04" title="Fri 4 Sep: 0 completed" aria-label="Fri 4 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-05" title="Sat 5 Sep: 0 completed" aria-label="Sat 5 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-06" title="Sun 6 Sep: 0 completed" aria-label="Sun 6 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-07" title="Mon 7 Sep: 0 completed" aria-label="Mon 7 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-08" title="Tue 8 Sep: 0 completed" aria-label="Tue 8 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-09" title="Wed 9 Sep: 0 completed" aria-label="Wed 9 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-10" title="Thu 10 Sep: 0 completed" aria-label="Thu 10 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-11" title="Fri 11 Sep: 0 completed" aria-label="Fri 11 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-12" title="Sat 12 Sep: 0 completed" aria-label="Sat 12 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-13" title="Sun 13 Sep: 0 completed" aria-label="Sun 13 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-14" title="Mon 14 Sep: 0 completed" aria-label="Mon 14 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-15" title="Tue 15 Sep: 0 completed" aria-label="Tue 15 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-16" title="Wed 16 Sep: 0 completed" aria-label="Wed 16 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-17" title="Thu 17 Sep: 0 completed" aria-label="Thu 17 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-18" title="Fri 18 Sep: 0 completed" aria-label="Fri 18 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-19" title="Sat 19 Sep: 0 completed" aria-label="Sat 19 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-20" title="Sun 20 Sep: 0 completed" aria-label="Sun 20 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-21" title="Mon 21 Sep: 0 completed" aria-label="Mon 21 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-22" title="Tue 22 Sep: 0 completed" aria-label="Tue 22 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-23" title="Wed 23 Sep: 0 completed" aria-label="Wed 23 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-24" title="Thu 24 Sep: 0 completed" aria-label="Thu 24 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-25" title="Fri 25 Sep: 0 completed" aria-label="Fri 25 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-26" title="Sat 26 Sep: 0 completed" aria-label="Sat 26 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-27" title="Sun 27 Sep: 0 completed" aria-label="Sun 27 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-28" title="Mon 28 Sep: 0 completed" aria-label="Mon 28 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-29" title="Tue 29 Sep: 0 completed" aria-label="Tue 29 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-09-30" title="Wed 30 Sep: 0 completed" aria-label="Wed 30 Sep: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-01" title="Thu 1 Oct: 0 completed" aria-label="Thu 1 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-02" title="Fri 2 Oct: 0 completed" aria-label="Fri 2 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-03" title="Sat 3 Oct: 0 completed" aria-label="Sat 3 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-04" title="Sun 4 Oct: 0 completed" aria-label="Sun 4 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-05" title="Mon 5 Oct: 0 completed" aria-label="Mon 5 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-06" title="Tue 6 Oct: 0 completed" aria-label="Tue 6 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-07" title="Wed 7 Oct: 0 completed" aria-label="Wed 7 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-08" title="Thu 8 Oct: 0 completed" aria-label="Thu 8 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-09" title="Fri 9 Oct: 0 completed" aria-label="Fri 9 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-10" title="Sat 10 Oct: 0 completed" aria-label="Sat 10 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-11" title="Sun 11 Oct: 0 completed" aria-label="Sun 11 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-12" title="Mon 12 Oct: 0 completed" aria-label="Mon 12 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-13" title="Tue 13 Oct: 0 completed" aria-label="Tue 13 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-14" title="Wed 14 Oct: 0 completed" aria-label="Wed 14 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-15" title="Thu 15 Oct: 0 completed" aria-label="Thu 15 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-16" title="Fri 16 Oct: 0 completed" aria-label="Fri 16 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-17" title="Sat 17 Oct: 0 completed" aria-label="Sat 17 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-18" title="Sun 18 Oct: 0 completed" aria-label="Sun 18 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-19" title="Mon 19 Oct: 0 completed" aria-label="Mon 19 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-20" title="Tue 20 Oct: 0 completed" aria-label="Tue 20 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-21" title="Wed 21 Oct: 0 completed" aria-label="Wed 21 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-22" title="Thu 22 Oct: 0 completed" aria-label="Thu 22 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-23" title="Fri 23 Oct: 0 completed" aria-label="Fri 23 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-24" title="Sat 24 Oct: 0 completed" aria-label="Sat 24 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-25" title="Sun 25 Oct: 0 completed" aria-label="Sun 25 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-26" title="Mon 26 Oct: 0 completed" aria-label="Mon 26 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-27" title="Tue 27 Oct: 0 completed" aria-label="Tue 27 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-28" title="Wed 28 Oct: 0 completed" aria-label="Wed 28 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-29" title="Thu 29 Oct: 0 completed" aria-label="Thu 29 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-30" title="Fri 30 Oct: 0 completed" aria-label="Fri 30 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-10-31" title="Sat 31 Oct: 0 completed" aria-label="Sat 31 Oct: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-01" title="Sun 1 Nov: 0 completed" aria-label="Sun 1 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-02" title="Mon 2 Nov: 0 completed" aria-label="Mon 2 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-03" title="Tue 3 Nov: 0 completed" aria-label="Tue 3 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-04" title="Wed 4 Nov: 0 completed" aria-label="Wed 4 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-05" title="Thu 5 Nov: 0 completed" aria-label="Thu 5 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-06" title="Fri 6 Nov: 0 completed" aria-label="Fri 6 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-07" title="Sat 7 Nov: 0 completed" aria-label="Sat 7 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-08" title="Sun 8 Nov: 0 completed" aria-label="Sun 8 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-09" title="Mon 9 Nov: 0 completed" aria-label="Mon 9 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-10" title="Tue 10 Nov: 0 completed" aria-label="Tue 10 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-11" title="Wed 11 Nov: 0 completed" aria-label="Wed 11 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-12" title="Thu 12 Nov: 0 completed" aria-label="Thu 12 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-13" title="Fri 13 Nov: 0 completed" aria-label="Fri 13 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-14" title="Sat 14 Nov: 0 completed" aria-label="Sat 14 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-15" title="Sun 15 Nov: 0 completed" aria-label="Sun 15 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-16" title="Mon 16 Nov: 0 completed" aria-label="Mon 16 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-17" title="Tue 17 Nov: 0 completed" aria-label="Tue 17 Nov: 0 completed"></button><button type="button" class="heat-cell lvl4" data-day="2026-11-18" title="Wed 18 Nov: 6 completed" aria-label="Wed 18 Nov: 6 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-19" title="Thu 19 Nov: 0 completed" aria-label="Thu 19 Nov: 0 completed"></button><button type="button" class="heat-cell lvl1" data-day="2026-11-20" title="Fri 20 Nov: 0 completed" aria-label="Fri 20 Nov: 0 completed"></button><button type="button" class="heat-cell lvl4" data-day="2026-11-21" title="Sat 21 Nov: 11 completed" aria-label="Sat 21 Nov: 11 completed"></button><button type="button" class="heat-cell lvl4" data-day="2026-11-22" title="Sun 22 Nov: 15 completed" aria-label="Sun 22 Nov: 15 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-23" title="Mon 23 Nov: 0 completed" aria-label="Mon 23 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-24" title="Tue 24 Nov: 0 completed" aria-label="Tue 24 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-25" title="Wed 25 Nov: 0 completed" aria-label="Wed 25 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-26" title="Thu 26 Nov: 0 completed" aria-label="Thu 26 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-27" title="Fri 27 Nov: 0 completed" aria-label="Fri 27 Nov: 0 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-11-28" title="Sat 28 Nov: 1 completed" aria-label="Sat 28 Nov: 1 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-29" title="Sun 29 Nov: 0 completed" aria-label="Sun 29 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-11-30" title="Mon 30 Nov: 0 completed" aria-label="Mon 30 Nov: 0 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-12-01" title="Tue 1 Dec: 0 completed" aria-label="Tue 1 Dec: 0 completed"></button><button type="button" class="heat-cell lvl3" data-day="2026-12-02" title="Wed 2 Dec: 4 completed" aria-label="Wed 2 Dec: 4 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-12-03" title="Thu 3 Dec: 1 completed" aria-label="Thu 3 Dec: 1 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-12-04" title="Fri 4 Dec: 1 completed" aria-label="Fri 4 Dec: 1 completed"></button><button type="button" class="heat-cell lvl4" data-day="2026-12-05" title="Sat 5 Dec: 8 completed" aria-label="Sat 5 Dec: 8 completed"></button><button type="button" class="heat-cell lvl4" data-day="2026-12-06" title="Sun 6 Dec: 6 completed" aria-label="Sun 6 Dec: 6 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-12-07" title="Mon 7 Dec: 2 completed" aria-label="Mon 7 Dec: 2 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-12-08" title="Tue 8 Dec: 1 completed" aria-label="Tue 8 Dec: 1 completed"></button><button type="button" class="heat-cell lvl0" data-day="2026-12-09" title="Wed 9 Dec: 0 completed" aria-label="Wed 9 Dec: 0 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-12-10" title="Thu 10 Dec: 1 completed" aria-label="Thu 10 Dec: 1 completed"></button><button type="button" class="heat-cell lvl2" data-day="2026-12-11" title="Fri 11 Dec: 1 completed" aria-label="Fri 11 Dec: 1 completed"></button><button type="button" class="heat-cell lvl3 today" data-day="2026-12-12" title="Sat 12 Dec: 3 completed" aria-label="Sat 12 Dec: 3 completed"></button><span class="heat-cell future"></span></div>
+      <div class="heat-days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    </div>
+  </div>
+  <div class="heat-legend">
+    <span><i class="sw lvl1"></i> Studied</span>
+    <span><i class="sw lvl2"></i> Completed 1–2</span>
+    <span><i class="sw lvl3"></i> Completed 3–5</span>
+    <span><i class="sw lvl4"></i> Completed 6+</span>
+  </div>
+  <p class="tracker-note">A knowledge point counts on the day you first answer it correctly. Click a day for its detail.</p>
+  <div class="tracker-pop" hidden></div>
+  <script type="application/json" id="trackerDays">{"2026-06-15": {"label": "Mon 15 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-16": {"label": "Tue 16 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-17": {"label": "Wed 17 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-18": {"label": "Thu 18 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-19": {"label": "Fri 19 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-20": {"label": "Sat 20 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-21": {"label": "Sun 21 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-22": {"label": "Mon 22 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-23": {"label": "Tue 23 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-24": {"label": "Wed 24 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-25": {"label": "Thu 25 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-26": {"label": "Fri 26 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-27": {"label": "Sat 27 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-28": {"label": "Sun 28 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-29": {"label": "Mon 29 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-06-30": {"label": "Tue 30 Jun, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-01": {"label": "Wed 1 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-02": {"label": "Thu 2 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-03": {"label": "Fri 3 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-04": {"label": "Sat 4 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-05": {"label": "Sun 5 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-06": {"label": "Mon 6 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-07": {"label": "Tue 7 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-08": {"label": "Wed 8 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-09": {"label": "Thu 9 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-10": {"label": "Fri 10 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-11": {"label": "Sat 11 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-12": {"label": "Sun 12 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-13": {"label": "Mon 13 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-14": {"label": "Tue 14 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-15": {"label": "Wed 15 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-16": {"label": "Thu 16 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-17": {"label": "Fri 17 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-18": {"label": "Sat 18 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-19": {"label": "Sun 19 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-20": {"label": "Mon 20 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-21": {"label": "Tue 21 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-22": {"label": "Wed 22 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-23": {"label": "Thu 23 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-24": {"label": "Fri 24 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-25": {"label": "Sat 25 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-26": {"label": "Sun 26 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-27": {"label": "Mon 27 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-28": {"label": "Tue 28 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-29": {"label": "Wed 29 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-30": {"label": "Thu 30 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-07-31": {"label": "Fri 31 Jul, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-01": {"label": "Sat 1 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-02": {"label": "Sun 2 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-03": {"label": "Mon 3 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-04": {"label": "Tue 4 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-05": {"label": "Wed 5 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-06": {"label": "Thu 6 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-07": {"label": "Fri 7 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-08": {"label": "Sat 8 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-09": {"label": "Sun 9 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-10": {"label": "Mon 10 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-11": {"label": "Tue 11 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-12": {"label": "Wed 12 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-13": {"label": "Thu 13 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-14": {"label": "Fri 14 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-15": {"label": "Sat 15 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-16": {"label": "Sun 16 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-17": {"label": "Mon 17 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-18": {"label": "Tue 18 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-19": {"label": "Wed 19 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-20": {"label": "Thu 20 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-21": {"label": "Fri 21 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-22": {"label": "Sat 22 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-23": {"label": "Sun 23 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-24": {"label": "Mon 24 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-25": {"label": "Tue 25 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-26": {"label": "Wed 26 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-27": {"label": "Thu 27 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-28": {"label": "Fri 28 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-29": {"label": "Sat 29 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-30": {"label": "Sun 30 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-08-31": {"label": "Mon 31 Aug, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-01": {"label": "Tue 1 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-02": {"label": "Wed 2 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-03": {"label": "Thu 3 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-04": {"label": "Fri 4 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-05": {"label": "Sat 5 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-06": {"label": "Sun 6 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-07": {"label": "Mon 7 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-08": {"label": "Tue 8 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-09": {"label": "Wed 9 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-10": {"label": "Thu 10 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-11": {"label": "Fri 11 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-12": {"label": "Sat 12 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-13": {"label": "Sun 13 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-14": {"label": "Mon 14 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-15": {"label": "Tue 15 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-16": {"label": "Wed 16 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-17": {"label": "Thu 17 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-18": {"label": "Fri 18 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-19": {"label": "Sat 19 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-20": {"label": "Sun 20 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-21": {"label": "Mon 21 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-22": {"label": "Tue 22 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-23": {"label": "Wed 23 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-24": {"label": "Thu 24 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-25": {"label": "Fri 25 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-26": {"label": "Sat 26 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-27": {"label": "Sun 27 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-28": {"label": "Mon 28 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-29": {"label": "Tue 29 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-09-30": {"label": "Wed 30 Sep, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-01": {"label": "Thu 1 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-02": {"label": "Fri 2 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-03": {"label": "Sat 3 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-04": {"label": "Sun 4 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-05": {"label": "Mon 5 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-06": {"label": "Tue 6 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-07": {"label": "Wed 7 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-08": {"label": "Thu 8 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-09": {"label": "Fri 9 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-10": {"label": "Sat 10 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-11": {"label": "Sun 11 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-12": {"label": "Mon 12 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-13": {"label": "Tue 13 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-14": {"label": "Wed 14 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-15": {"label": "Thu 15 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-16": {"label": "Fri 16 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-17": {"label": "Sat 17 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-18": {"label": "Sun 18 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-19": {"label": "Mon 19 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-20": {"label": "Tue 20 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-21": {"label": "Wed 21 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-22": {"label": "Thu 22 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-23": {"label": "Fri 23 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-24": {"label": "Sat 24 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-25": {"label": "Sun 25 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-26": {"label": "Mon 26 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-27": {"label": "Tue 27 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-28": {"label": "Wed 28 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-29": {"label": "Thu 29 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-30": {"label": "Fri 30 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-10-31": {"label": "Sat 31 Oct, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-01": {"label": "Sun 1 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-02": {"label": "Mon 2 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-03": {"label": "Tue 3 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-04": {"label": "Wed 4 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-05": {"label": "Thu 5 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-06": {"label": "Fri 6 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-07": {"label": "Sat 7 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-08": {"label": "Sun 8 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-09": {"label": "Mon 9 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-10": {"label": "Tue 10 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-11": {"label": "Wed 11 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-12": {"label": "Thu 12 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-13": {"label": "Fri 13 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-14": {"label": "Sat 14 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-15": {"label": "Sun 15 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-16": {"label": "Mon 16 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-17": {"label": "Tue 17 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-18": {"label": "Wed 18 Nov, 2026", "completed": 6, "graded": 27, "reviews": 21, "paths": {"Learn Rust in a Month of Lunches \u2014 Mastery Path": 27}}, "2026-11-19": {"label": "Thu 19 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-20": {"label": "Fri 20 Nov, 2026", "completed": 0, "graded": 8, "reviews": 3, "paths": {"Learn Rust in a Month of Lunches \u2014 Mastery Path": 8}}, "2026-11-21": {"label": "Sat 21 Nov, 2026", "completed": 11, "graded": 27, "reviews": 11, "paths": {"Learn Rust in a Month of Lunches \u2014 Mastery Path": 27}}, "2026-11-22": {"label": "Sun 22 Nov, 2026", "completed": 15, "graded": 59, "reviews": 34, "paths": {"Learn Rust in a Month of Lunches \u2014 Mastery Path": 24, "Robotics, Vision and Control \u2014 Mastery Path": 19, "C++ High Performance: Hardware to Low-Latency Finance": 16}}, "2026-11-23": {"label": "Mon 23 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-24": {"label": "Tue 24 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-25": {"label": "Wed 25 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-26": {"label": "Thu 26 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-27": {"label": "Fri 27 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-28": {"label": "Sat 28 Nov, 2026", "completed": 1, "graded": 3, "reviews": 0, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 2, "Learn Rust in a Month of Lunches \u2014 Mastery Path": 1}}, "2026-11-29": {"label": "Sun 29 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-11-30": {"label": "Mon 30 Nov, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-12-01": {"label": "Tue 1 Dec, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-12-02": {"label": "Wed 2 Dec, 2026", "completed": 4, "graded": 7, "reviews": 2, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 7}}, "2026-12-03": {"label": "Thu 3 Dec, 2026", "completed": 1, "graded": 3, "reviews": 2, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 3}}, "2026-12-04": {"label": "Fri 4 Dec, 2026", "completed": 1, "graded": 3, "reviews": 2, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 3}}, "2026-12-05": {"label": "Sat 5 Dec, 2026", "completed": 8, "graded": 35, "reviews": 24, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 35}}, "2026-12-06": {"label": "Sun 6 Dec, 2026", "completed": 6, "graded": 18, "reviews": 10, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 18}}, "2026-12-07": {"label": "Mon 7 Dec, 2026", "completed": 2, "graded": 5, "reviews": 3, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 5}}, "2026-12-08": {"label": "Tue 8 Dec, 2026", "completed": 1, "graded": 6, "reviews": 5, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 6}}, "2026-12-09": {"label": "Wed 9 Dec, 2026", "completed": 0, "graded": 0, "reviews": 0, "paths": {}}, "2026-12-10": {"label": "Thu 10 Dec, 2026", "completed": 1, "graded": 4, "reviews": 3, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 4}}, "2026-12-11": {"label": "Fri 11 Dec, 2026", "completed": 1, "graded": 3, "reviews": 0, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 3}}, "2026-12-12": {"label": "Sat 12 Dec, 2026", "completed": 3, "graded": 8, "reviews": 4, "paths": {"Zephyr RTOS \u2014 From First App to Ship-Ready Firmware": 8}}}</script>
+</section>
+  <section class="path-grid" id="topics" aria-label="Active learning topics">
+    <a class="path-card" href="#topics"
+      aria-label="Open HTTPS on lwIP — FreeRTOS, mbedTLS and HTTP, from First Principles, 0 of 77 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>HTTPS on lwIP — FreeRTOS, mbedTLS and HTTP, from First Principles</h3>
+          <p class="path-desc">A collection-based path: lwIP official docs and design paper, RFC 1122/8446/9110/9112, Crypto 101, the mbedTLS tutorial, altcp_tls and httpd source, and the Beej sockets…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-12-12T15:40:01.502626">5 hours ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>16 modules</span>
+        <span>0/77 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="session-real.html#study"
+      aria-label="Open Zephyr RTOS — From First App to Ship-Ready Firmware, 28 of 123 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Zephyr RTOS — From First App to Ship-Ready Firmware</h3>
+          <p class="path-desc">One path across the MIT tutorial, the official Zephyr documentation, the six-part Practical Zephyr series, the Billoo build-along posts, the Devicetree Specification…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="23 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/><circle class="pring-arc" cx="17" cy="17" r="15.8" stroke-width="2.5" stroke-dasharray="98.96" stroke-dashoffset="76.43"/></svg><span>23%</span></span>
+          <time datetime="2026-12-12T13:43:52.973177">7 hours ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>28/123 knowledge points</span>
+        <span>1 session</span>
+        <span class="chip-due">17 due</span><span class="chip-wait">Question waiting</span>
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Wheel Odometry — Encoders, Kinematics, ROS 2, and Calibration, 0 of 90 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Wheel Odometry — Encoders, Kinematics, ROS 2, and Calibration</h3>
+          <p class="path-desc">A hands-on path for a four-wheel robot: count encoder edges, convert counts to metres, derive differential and skid-steer kinematics, integrate pose, publish the ROS 2…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-12-12T13:14:10.884364">7 hours ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>18 modules</span>
+        <span>0/90 knowledge points</span>
+        <span>1 session</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open GDB — From the Prompt to a Remote Target, 0 of 104 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>GDB — From the Prompt to a Remote Target</h3>
+          <p class="path-desc">Beej&#x27;s quick guide, Peter Jay Salzman&#x27;s full course, selected chapters of the GNU GDB manual, the Red Hat tutorial, the Debugonomicon, Chris Simmonds&#x27; conference slides…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-12-06T19:11:45.705599">6 days ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>17 modules</span>
+        <span>0/104 knowledge points</span>
+        <span>1 session</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Video Codecs on Embedded Linux — Fundamentals to Hardware Encode, 0 of 99 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Video Codecs on Embedded Linux — Fundamentals to Hardware Encode</h3>
+          <p class="path-desc">A text-first collection: an open primer, RFC 6184 and RFC 7798, the MultimediaWiki H.264 page, the FFmpeg and x265 documentation, the Linux V4L2 codec interfaces, and…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-12-06T19:01:38.299572">6 days ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>16 modules</span>
+        <span>0/99 knowledge points</span>
+        <span>4 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Learn Rust in a Month of Lunches — Mastery Path, 23 of 84 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Learn Rust in a Month of Lunches — Mastery Path</h3>
+          <p class="path-desc">A gentle paced Rust course built from the book&#x27;s 24 chapters, in reading order.</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="27 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/><circle class="pring-arc" cx="17" cy="17" r="15.8" stroke-width="2.5" stroke-dasharray="98.96" stroke-dashoffset="71.86"/></svg><span>27%</span></span>
+          <time datetime="2026-11-29T10:35:37.984059">2 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>14 modules</span>
+        <span>23/84 knowledge points</span>
+        <span>2 sessions</span>
+        <span class="chip-due">23 due</span><span class="chip-wait">Question waiting</span>
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open ROS 2 Jazzy — From First Node to Navigation and Manipulation, 0 of 89 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>ROS 2 Jazzy — From First Node to Navigation and Manipulation</h3>
+          <p class="path-desc">A 20-module path over 364 offline documents: official Jazzy docs, MOGI-ROS weeks 1-8, Henki Robotics essentials, Articulated Robotics tutorials, ROS-Industrial training…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-28T10:54:09.921092">2 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>0/89 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Yocto Project — From First Build to Hardened Product, 0 of 126 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Yocto Project — From First Build to Hardened Product</h3>
+          <p class="path-desc">One path across the Root Commit course, the Bootlin course, both lab books, and the lab source trees. Every module maps to real chapters, and each hands-on objective is…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-26T20:54:48.583149">2 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>0/126 knowledge points</span>
+        <span>1 session</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Modern Robotics — Mechanics, Planning, and Control, 0 of 80 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Modern Robotics — Mechanics, Planning, and Control</h3>
+          <p class="path-desc">A 13-module course that follows the book chapter by chapter, from configuration space to wheeled mobile robots.</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-24T21:25:34.393137">3 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>13 modules</span>
+        <span>0/80 knowledge points</span>
+        <span>5 sessions</span>
+        <span class="chip-wait">Question waiting</span>
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Robotics, Vision and Control — Mastery Path, 4 of 117 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Robotics, Vision and Control — Mastery Path</h3>
+          <p class="path-desc">Twenty modules built from the book&#x27;s own contents, from SE(2) to visual servoing. Geometry first, then mobile robots, arms, vision, and control.</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="3 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/><circle class="pring-arc" cx="17" cy="17" r="15.8" stroke-width="2.5" stroke-dasharray="98.96" stroke-dashoffset="95.58"/></svg><span>3%</span></span>
+          <time datetime="2026-11-22T22:06:34.970897">3 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>4/117 knowledge points</span>
+        <span>1 session</span>
+        <span class="chip-due">4 due</span><span class="chip-wait">Question waiting</span>
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open C++ High Performance: Hardware to Low-Latency Finance, 5 of 98 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>C++ High Performance: Hardware to Low-Latency Finance</h3>
+          <p class="path-desc">A performance engineering path for C++17/20: from CPU caches and the memory hierarchy through containers, allocation discipline, metaprogramming, ranges, concurrency…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="5 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/><circle class="pring-arc" cx="17" cy="17" r="15.8" stroke-width="2.5" stroke-dasharray="98.96" stroke-dashoffset="93.91"/></svg><span>5%</span></span>
+          <time datetime="2026-11-22T21:55:21.743357">3 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>5/98 knowledge points</span>
+        <span>1 session</span>
+        <span class="chip-due">5 due</span>
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open C++ Mastery Path — Nutshell, LearnCpp, and A Tour of C++, 0 of 88 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>C++ Mastery Path — Nutshell, LearnCpp, and A Tour of C++</h3>
+          <p class="path-desc">A complete C++ path merging three books: LearnCpp&#x27;s tutorials for step-by-step practice, C++ In a Nutshell for reference depth, and Stroustrup&#x27;s A Tour of C++ for the…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-18T03:43:48.704658">4 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>0/88 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Coding Interview Patterns Mastery Path — Every Pattern from Alex Xu&#x27;s Book, 0 of 83 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Coding Interview Patterns Mastery Path — Every Pattern from Alex Xu&#x27;s Book</h3>
+          <p class="path-desc">A complete mastery path over Coding Interview Patterns (Alex Xu and Shaun Gunawardane). Twenty modules follow the book&#x27;s chapter order, from interview strategy through…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-18T03:43:48.639590">4 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>19 modules</span>
+        <span>0/83 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open C++ Concurrency Mastery Path — Threads, Atomics, Lock-Free Structures, and Parallel Programming, 0 of 87 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>C++ Concurrency Mastery Path — Threads, Atomics, Lock-Free Structures, and Parallel Programming</h3>
+          <p class="path-desc">A complete route through both C++ concurrency books: manage threads, guard shared data, wait and synchronize correctly, master atomics and the memory model, build…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-18T03:42:52.090701">4 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>17 modules</span>
+        <span>0/87 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open TCP/IP Illustrated Mastery Path — From Link Layer to Congestion Control and Security, 0 of 105 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>TCP/IP Illustrated Mastery Path — From Link Layer to Congestion Control and Security</h3>
+          <p class="path-desc">A complete mastery path over TCP/IP Illustrated, Volume 1: The Protocols — architecture, link and ARP, IP and ICMP, DHCP, NAT, multicast, UDP, DNS, TCP from handshake…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-18T03:42:52.081232">4 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>0/105 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+    <a class="path-card" href="#topics"
+      aria-label="Open Embedded Linux Mastery Path — Kernel, Drivers, and System Building, 0 of 102 knowledge points complete">
+      <div class="path-main">
+        <span class="path-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div class="path-text">
+          <h3>Embedded Linux Mastery Path — Kernel, Drivers, and System Building</h3>
+          <p class="path-desc">Three-book embedded Linux path: system building (Yaghmour), driver craft (Corbet/Rubini/Kroah-Hartman), and kernel internals (Bovet/Cesati) — from toolchain and…</p>
+        </div>
+        <div class="path-side">
+          <span class="progress-ring" role="img" aria-label="0 percent complete"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="pring-track" cx="17" cy="17" r="15.8" stroke-width="2.5"/></svg><span>0%</span></span>
+          <time datetime="2026-11-18T03:42:52.062773">4 weeks ago</time>
+        </div>
+      </div>
+      <div class="path-foot">
+        <span>20 modules</span>
+        <span>0/102 knowledge points</span>
+        <span>0 sessions</span>
+        
+      </div>
+    </a>
+  </section>
+  <p class="home-foot">Built from your live path store. Rebuild with <code>uv run python render/build_home.py</code>.</p>
+</main>
+
+<script>
+(function () {
+  var KEY = "dt-mockup-theme";
+  var btn = document.getElementById("themeBtn");
+  function applyTheme(t) {
+    document.body.setAttribute("data-theme", t);
+    if (btn) {
+      btn.setAttribute("aria-label", t === "dark" ? "Switch to light theme" : "Switch to dark theme");
+      btn.setAttribute("aria-pressed", t === "dark" ? "true" : "false");
+      btn.title = t === "dark" ? "Light theme" : "Dark theme";
+    }
+  }
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  var systemDark = false;
+  try { systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
+  applyTheme(saved || (systemDark ? "dark" : "light"));
+  if (btn) btn.addEventListener("click", function () {
+    var next = document.body.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+  });
+})();
+
+(function () {
+  var dataEl = document.getElementById("trackerDays");
+  var pop = document.querySelector(".tracker-pop");
+  var card = document.querySelector(".tracker");
+  if (!dataEl || !pop || !card) return;
+  var DAYS = JSON.parse(dataEl.textContent);
+
+  function goalRow(label, goal, n) {
+    var hit = n >= goal;
+    var val = hit ? "✓ " + n : n + " / " + goal;
+    return '<div class="pop-row' + (hit ? "" : " miss") + '"><span>' + label +
+      '</span><span class="pop-val">' + val + "</span></div>";
+  }
+
+  function show(iso, anchor) {
+    var d = DAYS[iso];
+    if (!d) return;
+    var pathNames = Object.keys(d.paths);
+    var pathsHtml = "";
+    if (pathNames.length) {
+      pathsHtml = '<div class="pop-paths">You worked on ' + pathNames.length +
+        (pathNames.length === 1 ? " path:" : " paths:") + "</div>" +
+        pathNames.map(function (name) {
+          return '<div class="pop-path"><span>' + name + "</span><b>" +
+            d.paths[name] + " answers</b></div>";
+        }).join("");
+    }
+    pop.innerHTML =
+      '<span class="pop-date">' + d.label + "</span>" +
+      '<div class="pop-count"><strong>' + d.completed + "</strong> knowledge point" +
+      (d.completed === 1 ? "" : "s") + " completed · " + d.graded + " answers graded</div>" +
+      '<div class="pop-rows">' +
+      '<div class="pop-row"><span>Completed</span><span class="pop-val">' + d.completed + '</span></div>' +
+      '<div class="pop-row"><span>Reviews completed</span><span class="pop-val">' + (d.reviews || 0) + '</span></div>' +
+      '<div class="pop-row"><span>Answers graded</span><span class="pop-val">' + d.graded + '</span></div>' +
+      "</div>" + pathsHtml;
+    pop.hidden = false;
+    var cr = card.getBoundingClientRect();
+    var ar = anchor.getBoundingClientRect();
+    var left = ar.left - cr.left + ar.width / 2 - pop.offsetWidth / 2;
+    left = Math.max(8, Math.min(left, cr.width - pop.offsetWidth - 8));
+    var top = ar.top - cr.top - pop.offsetHeight - 10;
+    if (top < 8) top = ar.bottom - cr.top + 10;
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  }
+
+  function hide() { pop.hidden = true; }
+
+  document.querySelectorAll("[data-day]").forEach(function (el) {
+    el.addEventListener("mouseenter", function () { show(el.getAttribute("data-day"), el); });
+    el.addEventListener("focus", function () { show(el.getAttribute("data-day"), el); });
+    el.addEventListener("click", function (e) {
+      e.stopPropagation();
+      show(el.getAttribute("data-day"), el);
+    });
+  });
+  document.addEventListener("mousedown", function (e) {
+    if (!pop.hidden && !pop.contains(e.target)) hide();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") hide();
+  });
+})();
+
+</script>
+
+</body>
+</html>

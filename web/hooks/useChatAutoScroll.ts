@@ -9,6 +9,9 @@ interface AutoScrollOptions {
   messageCount: number;
   lastMessageContent?: string;
   lastEventCount?: number;
+  /** Increment when the scroll container remounts (tab switch) so the
+   *  observers re-attach to the new element instead of the unmounted one. */
+  scrollKey?: number;
 }
 
 /** Follow layout changes until the reader intentionally leaves the live end.
@@ -18,7 +21,7 @@ interface AutoScrollOptions {
  */
 export function useChatAutoScroll({
   hasMessages, isStreaming, composerHeight, messageCount,
-  lastMessageContent, lastEventCount,
+  lastMessageContent, lastEventCount, scrollKey = 0,
 }: AutoScrollOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -43,7 +46,7 @@ export function useChatAutoScroll({
   useLayoutEffect(() => {
     if (hasMessages && shouldAutoScrollRef.current) pinToBottom();
   }, [pinToBottom, hasMessages, isStreaming, messageCount,
-    lastMessageContent, lastEventCount, composerHeight]);
+    lastMessageContent, lastEventCount, composerHeight, scrollKey]);
 
   const handleScroll = useCallback(() => {
     const container = containerRef.current;
@@ -131,7 +134,7 @@ export function useChatAutoScroll({
       container.removeEventListener("pointerdown", onPointerDown, true);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [hasMessages, pinToBottom, rememberPosition]);
+  }, [hasMessages, pinToBottom, rememberPosition, scrollKey]);
 
   const scrollToBottom = useCallback((_behavior: ScrollBehavior) => {
     void _behavior;

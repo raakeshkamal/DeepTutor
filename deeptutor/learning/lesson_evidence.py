@@ -1,4 +1,4 @@
-"""Prepare bounded, objective-bound PDF lessons using the configured model.
+"""Prepare bounded, objective-bound source-grounded lessons using the configured model.
 
 Source identity and quotes are checked in code. The model's suitability judgment
 is deliberately separate: it is not independent verification of scientific truth.
@@ -76,9 +76,11 @@ def _selection_excerpt(text: str, chosen: dict[str, Any]) -> str:
     raise LessonUnavailable(error)
 
 
-def _page_identity(candidate: dict[str, Any]) -> tuple[str, str, int]:
+def _page_identity(candidate: dict[str, Any]) -> tuple[Any, ...]:
     ref = candidate["ref"]
-    return ref["kb_ref"], ref["document_key"], ref["page_index"]
+    if ref.get("page_index") is not None:
+        return ref["kb_ref"], ref["document_key"], ref["page_index"]
+    return ref["kb_ref"], ref["document_key"], None, str(ref.get("node_id") or "")
 
 
 def _balanced_candidates(groups: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
@@ -112,6 +114,13 @@ def _enrich_pages(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     for candidate in candidates:
         ref = SourceRef.model_validate(candidate["ref"])
+        if ref.page_index is None:
+            try:
+                resolve_source(ref)
+            except SourcePageError as exc:
+                raise LessonUnavailable(str(exc)) from exc
+            candidate["text"] = str(candidate.get("text") or "")[:8000]
+            continue
         try:
             path = resolve_source(ref)
             with pymupdf.open(path) as pdf:
@@ -121,7 +130,7 @@ def _enrich_pages(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
         except SourcePageError as exc:
             raise LessonUnavailable(str(exc)) from exc
         except (RuntimeError, ValueError) as exc:
-            raise LessonUnavailable("The retrieved PDF page could not be read.") from exc
+            raise LessonUnavailable("The retrieved source page could not be read.") from exc
         parsed = candidate["text"]
         # Native page text supplies the surrounding explanation a short chunk
         # omits. Scanned PDFs still use OCR; original pixels remain mandatory.
@@ -250,15 +259,10 @@ def selected_scope(topic: Any, progress: Any, kp_id: str) -> dict[str, list[str]
                 ) from exc
             if resource is None:
                 raise LessonUnavailable("Access to a selected knowledge base is unavailable.")
-            raw = Path(resource.base_dir) / resource.name / "raw"
-            if not any(p.suffix.lower() == ".pdf" for p in raw.rglob("*") if p.is_file()):
-                continue  # Text-only KBs retain their existing tutoring route.
             scope[source.source_id] = None
         else:
             kb = str(source.metadata.get("kb_name") or source.metadata.get("knowledge_base") or "")
             key = str(source.metadata.get("path") or source.source_id or "").replace("\\", "/")
-            if Path(key).suffix.lower() != ".pdf":
-                continue  # Keep the existing text/Office route; no visual-PDF claim.
             if not kb or not key:
                 raise LessonUnavailable("A selected file has no knowledge-base locator.")
             if kb not in scope:
@@ -268,10 +272,64 @@ def selected_scope(topic: Any, progress: Any, kp_id: str) -> dict[str, list[str]
     return scope
 
 
+def _source_document_rows(
+    raw_root: Path, keys: list[str] | None
+) -> list[dict[str, str]]:
+    """Source locators for indexed Markdown, text, Office and other files.
+
+    Only physical PDF pages use ``source_pages.json``. Other indexed files
+    keep provenance by path under ``raw`` and a content digest, so their
+    evidence works without page numbers and without rebuilding the index.
+    """
+    from deeptutor.services.rag.source_pages import cached_source_digest
+    from deeptutor.utils.file_types import FileTypeRouter
+
+    raw = raw_root.resolve()
+    if not raw.is_dir():
+        return []
+    if keys is None:
+        candidates = [
+            path
+            for path in raw.rglob("*")
+            if path.is_file()
+            and not path.is_symlink()
+            and path.suffix.lower() != ".pdf"
+        ]
+    else:
+        candidates = []
+        for key in sorted(set(keys)):
+            if Path(key).suffix.lower() == ".pdf":
+                continue
+            path = raw / key
+            if path.is_symlink():
+                continue
+            try:
+                resolved = path.resolve()
+                resolved.relative_to(raw)
+            except (OSError, ValueError):
+                continue
+            if resolved.is_file():
+                candidates.append(resolved)
+    if not candidates:
+        return []
+    classified = FileTypeRouter.classify_files([str(path) for path in candidates])
+    supported = set(classified.parser_files) | set(classified.text_files)
+    rows: dict[str, dict[str, str]] = {}
+    for path_str in sorted(supported):
+        path = Path(path_str).resolve()
+        try:
+            key = path.relative_to(raw).as_posix()
+            digest = cached_source_digest(path)
+        except (OSError, ValueError):
+            continue
+        rows[key] = {"document_key": key, "source_digest": digest}
+    return [rows[key] for key in sorted(rows)]
+
+
 def scope_snapshot(
     topic: Any, progress: Any, kp_id: str, *, prepare_legacy: bool = False
 ) -> tuple[str, dict[str, Any]]:
-    """Authorize KBs first, then fingerprint published page catalogs and selection."""
+    """Authorize KBs first, then fingerprint source catalogs and selection."""
     from deeptutor.multi_user.knowledge_access import resolve_for_rag
     from deeptutor.services.rag.embedding_signature import signature_from_embedding_config
     from deeptutor.services.rag.index_versioning import resolve_storage_dir_for_read
@@ -297,39 +355,84 @@ def scope_snapshot(
                 )
             catalog_dir = storage
             mode = "hybrid_page_index"
-            if not (storage / CATALOG_FILENAME).is_file():
-                from deeptutor.services.rag.source_pages import legacy_page_index
+            raw = b""
+            pages: list[dict[str, Any]] = []
+            document_rows = _source_document_rows(directory / "raw", keys)
+            if (storage / CATALOG_FILENAME).is_file():
+                raw = (storage / CATALOG_FILENAME).read_bytes()
+                catalog = json.loads(raw)
+                if catalog.get("schema_version") != SOURCE_SCHEMA_VERSION:
+                    raise LessonUnavailable(
+                        "The selected source index needs an upgrade. Re-index the knowledge base."
+                    )
+                pages = [
+                    p
+                    for p in catalog.get("pages", [])
+                    if p.get("page_index") is not None
+                    and (keys is None or p.get("document_key") in keys)
+                ]
+            else:
+                raw_dir = directory / "raw"
+                if keys is None:
+                    has_pdf = raw_dir.is_dir() and any(
+                        path.is_file() and path.suffix.lower() == ".pdf"
+                        for path in raw_dir.rglob("*")
+                    )
+                else:
+                    has_pdf = any(Path(key).suffix.lower() == ".pdf" for key in keys)
+                if has_pdf:
+                    from deeptutor.services.rag.source_pages import legacy_page_index
 
-                try:
-                    catalog_dir = legacy_page_index(directory, storage, keys, build=prepare_legacy)
-                except SourcePageError as exc:
-                    raise LessonUnavailable(str(exc)) from exc
-                mode = "legacy_page_bm25"
-            raw = (catalog_dir / CATALOG_FILENAME).read_bytes()
-            catalog = json.loads(raw)
-            if catalog.get("schema_version") != SOURCE_SCHEMA_VERSION:
+                    try:
+                        catalog_dir = legacy_page_index(
+                            directory, storage, keys, build=prepare_legacy
+                        )
+                    except SourcePageError as exc:
+                        if not document_rows:
+                            raise LessonUnavailable(str(exc)) from exc
+                        catalog_dir = storage
+                        mode = "hybrid_index"
+                    else:
+                        mode = "legacy_page_bm25"
+                        raw = (catalog_dir / CATALOG_FILENAME).read_bytes()
+                        catalog = json.loads(raw)
+                        if catalog.get("schema_version") != SOURCE_SCHEMA_VERSION:
+                            raise LessonUnavailable(
+                                "The selected source index needs an upgrade. Re-index the knowledge base."
+                            )
+                        pages = [
+                            p
+                            for p in catalog.get("pages", [])
+                            if p.get("page_index") is not None
+                            and (keys is None or p.get("document_key") in keys)
+                        ]
+                else:
+                    mode = "hybrid_index"
+            if not pages and not document_rows:
                 raise LessonUnavailable(
-                    "The selected source index needs an upgrade. Re-index the knowledge base."
+                    "No indexed source evidence is available for the selected materials."
                 )
-            pages = [
-                p
-                for p in catalog.get("pages", [])
-                if p.get("page_index") is not None
-                and (keys is None or p.get("document_key") in keys)
-            ]
-            if not pages:
-                raise LessonUnavailable(
-                    "No located PDF pages are indexed for the selected materials."
-                )
+            catalog_digest = hashlib.sha256(raw).hexdigest()
+            if document_rows:
+                encoded_documents = json.dumps(
+                    document_rows, sort_keys=True, separators=(",", ":")
+                ).encode("utf-8")
+                catalog_digest = hashlib.sha256(
+                    raw + b"\x00documents\x00" + encoded_documents
+                ).hexdigest()
             snapshots[kb] = {
                 "base_dir": resource.base_dir,
                 "name": resource.name,
                 "pages": pages,
-                "keys": sorted({p["document_key"] for p in pages}),
+                "documents": document_rows,
+                "keys": sorted(
+                    {p["document_key"] for p in pages}
+                    | {d["document_key"] for d in document_rows}
+                ),
                 "version": storage.name,
                 "page_storage": str(catalog_dir),
                 "retrieval_mode": mode,
-                "catalog_digest": hashlib.sha256(raw).hexdigest(),
+                "catalog_digest": catalog_digest,
             }
     selected = (
         [
@@ -362,14 +465,14 @@ def validate_evidence(
     """Fail closed unless ``evidence`` still authorizes this objective.
 
     ``pinned_pages`` is for an already issued question: it is bound to the
-    exact pages it cites, so a re-index that leaves those pages unchanged
-    (e.g. another document added to the same KB) does not strand it (#2650).
+    exact source locators it cites, so an unrelated source added to the same
+    knowledge base does not strand it (#2650).
     """
     topic = store.get_topic(progress.book_id, progress=progress)
     scope = selected_scope(topic, progress, kp_id)
     if not scope:
         if evidence:
-            raise LessonUnavailable("This question's selected PDF materials have changed.")
+            raise LessonUnavailable("This question's selected source materials have changed.")
         return
     if (
         not evidence
@@ -392,6 +495,11 @@ def validate_evidence(
             for kb, snapshot in indices.items()
             for page in snapshot["pages"]
         }
+        published |= {
+            (kb, doc.get("document_key"), None, doc.get("source_digest"))
+            for kb, snapshot in indices.items()
+            for doc in snapshot.get("documents", [])
+        }
         for entry in evidence.get("sources", []):
             ref = entry.get("ref") or {}
             cited = (
@@ -402,7 +510,7 @@ def validate_evidence(
             )
             if cited not in published:
                 raise LessonUnavailable(
-                    "This question's cited source pages changed after it was asked, so its "
+                    "This question's cited source material changed after it was asked, so its "
                     "answer key can no longer be verified; the answer was not graded. Tell the "
                     "learner, close the question with mastery_skip_question, then call "
                     "mastery_prepare_lesson and ask a new question."
@@ -519,9 +627,9 @@ def lesson_context(evidence: dict[str, Any]) -> str:
         "Read coverage.scope, focus and missing: teach the supported slice now instead of refusing "
         "all instruction for an unrelated missing detail. A focus-complete packet verifies only that "
         "requested teaching task, not every later objective facet. "
-        "Use these sources and the passages supplied privately. Cite physical page numbers where given. "
+        "Use these sources and the passages supplied privately. Cite source pages or document names where given. "
         "This packet is ready. Teach from it now. Do not call rag again for this objective. "
-        "Do not search for a better page. General explanations and analogies "
+        "Do not search for a better source. General explanations and analogies "
         "may use background knowledge, clearly distinguished from specific claims about the selected sources. "
         "Distinguish observations, model interpretation and unresolved details."
         "To teach another objective, call mastery_prepare_lesson with its stable ID first.\n"

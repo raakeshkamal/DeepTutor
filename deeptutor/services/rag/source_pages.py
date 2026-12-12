@@ -1,7 +1,8 @@
-"""Page-bound PDF evidence shared by indexing, tutoring and authorized previews."""
+"""Verified source evidence shared by indexing, tutoring and authorized previews."""
 
 from __future__ import annotations
 
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -30,7 +31,7 @@ class SourceRef(BaseModel):
     kb_ref: str
     document_key: str
     source_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
-    page_index: int = Field(ge=0)
+    page_index: int | None = Field(default=None, ge=0)
     page_label: str = ""
     parser_signature: str = ""
     node_id: str = ""
@@ -45,12 +46,24 @@ def source_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
+@lru_cache(maxsize=4096)
+def _cached_digest(path: str, size: int, mtime_ns: int) -> str:
+    del size, mtime_ns
+    return source_digest(Path(path))
+
+
+def cached_source_digest(path: Path) -> str:
+    """Digest without re-reading a file whose path, size and mtime are unchanged."""
+    stat = path.stat()
+    return _cached_digest(str(path.resolve()), stat.st_size, stat.st_mtime_ns)
+
+
 def resolve_source(ref: SourceRef) -> Path:
     from deeptutor.multi_user.knowledge_access import resolve_kb_document_path
 
     path = resolve_kb_document_path(ref.kb_ref, ref.document_key)
-    if path is None or path.suffix.lower() != ".pdf":
-        raise SourcePageError("The selected PDF is unavailable or access was revoked.")
+    if path is None or not path.is_file():
+        raise SourcePageError("The selected source is unavailable or access was revoked.")
     if source_digest(path) != ref.source_digest:
         raise SourcePageError(
             "The source document has changed. Refresh its index before continuing."
@@ -59,6 +72,11 @@ def resolve_source(ref: SourceRef) -> Path:
 
 
 def preview_url(ref: SourceRef) -> str:
+    if ref.page_index is None:
+        return (
+            f"/api/knowledge-bases/{quote(ref.kb_ref, safe='')}/files/"
+            f"{quote(ref.document_key, safe='/')}"
+        )
     query = {
         "source_path": ref.document_key,
         "source_hash": ref.source_digest,
@@ -70,6 +88,17 @@ def preview_url(ref: SourceRef) -> str:
 
 
 def public_source(ref: SourceRef) -> dict[str, Any]:
+    if ref.page_index is None:
+        url = preview_url(ref)
+        return {
+            "type": "rag",
+            "kb_name": ref.kb_ref,
+            "title": f"{ref.document_key} · source text",
+            "source": ref.document_key,
+            "url": url,
+            "preview_url": url,
+            "source_ref": ref.model_dump(),
+        }
     return {
         "type": "rag",
         "kb_name": ref.kb_ref,

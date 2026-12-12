@@ -1,16 +1,19 @@
 "use client";
 
 /**
- * A knowledge point's mastery as a ring with the score inside it.
+ * A knowledge point's mastery as a bare ring.
  *
  * The ring is the boundary; the arc is the share of it the learner has earned.
- * Colour comes from the number the learner reads, not from the raw value, so
- * the two can never disagree: red at or below 0.5, green above 0.9, blue in
- * between. Both the outline and the study rail use this, at two sizes, so one
- * score looks the same wherever it appears.
+ * No figure sits inside it: at rail sizes a number in the middle is decoration
+ * that crowds the arc, and the mockup draws its rings bare. The score itself
+ * still reaches the learner through the title, the gate bar and the outline
+ * states. Colour comes from the rounded score, so the ring and any figure
+ * elsewhere can never disagree: red at or below 0.5, green above 0.9, blue in
+ * between. Both the outline and the study rail use this, so one score looks
+ * the same wherever it appears.
  */
 
-import { MASTERY_TONE_CLASS, masteryLabel, masteryTenth, masteryTone } from "@/lib/mastery-score";
+import { MASTERY_TONE_CLASS, masteryTenth, masteryTone } from "@/lib/mastery-score";
 
 export function MasteryRing({
   mastery,
@@ -29,7 +32,6 @@ export function MasteryRing({
   const stroke = size >= 24 ? 2.5 : 2;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const labelSize = size >= 24 ? "text-[9.5px]" : "text-[8px]";
 
   return (
     <span
@@ -68,9 +70,7 @@ export function MasteryRing({
           className="transition-[stroke-dashoffset] duration-500 ease-out"
         />
       </svg>
-      <span className={`absolute font-semibold tabular-nums ${labelSize}`}>
-        {masteryLabel(mastery)}
-      </span>
+
     </span>
   );
 }

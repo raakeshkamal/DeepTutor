@@ -155,7 +155,7 @@ class AgentFactory:
         budget = self.budget(role)
         capabilities = [
             Thinking(effort=resolved.thinking),
-            DetectLoops(action="error"),
+            DetectLoops(action="nudge"),
             *extra_capabilities,
         ]
         model_settings: dict[str, Any] = {

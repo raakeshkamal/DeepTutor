@@ -412,7 +412,7 @@ class LlamaIndexPipeline:
                 ),
             )
 
-            result = self._nodes_to_result(query, nodes)
+            result = self._nodes_to_result(query, nodes, raw_root=kb_dir / "raw")
             if embedding_mismatch_warning:
                 result["warning"] = embedding_mismatch_warning
             return result
@@ -447,7 +447,65 @@ class LlamaIndexPipeline:
         except Exception:
             return ""
 
-    def _nodes_to_result(self, query: str, nodes: list[Any]) -> Dict[str, Any]:
+    def _source_metadata(
+        self, meta: dict[str, Any], text: str, raw_root: Path | None
+    ) -> dict[str, Any]:
+        """Source identity for page-backed and plain-document nodes alike.
+
+        PDF nodes carry their own page metadata. Text, Markdown, Office and
+        other indexed files only carry their path, so the locator is derived
+        from the file under ``raw`` at query time. That keeps existing indexes
+        usable without rebuilding them.
+        """
+        if meta.get("document_key"):
+            return {
+                "document_key": meta["document_key"],
+                "source_digest": meta.get("source_digest", ""),
+                "source_schema_version": meta.get("source_schema_version", 0),
+                "page_index": meta.get("page_index"),
+                "page_label": meta.get("page_label", ""),
+                "parser_signature": meta.get("parser_signature", ""),
+                "page_status": meta.get("page_status", "unlocated"),
+                "visual_status": meta.get("visual_status", "unknown"),
+                "evidence_text": text[:6000],
+            }
+        if raw_root is None or meta.get("visual_asset_id"):
+            return {}
+        file_path = str(meta.get("file_path") or "").strip()
+        if not file_path:
+            return {}
+        try:
+            raw = raw_root.resolve()
+            path = Path(file_path).resolve()
+            document_key = path.relative_to(raw).as_posix()
+        except (OSError, ValueError):
+            return {}
+        if path.suffix.lower() == ".pdf" or not path.is_file():
+            return {}
+        try:
+            from deeptutor.services.rag.source_pages import (
+                SOURCE_SCHEMA_VERSION,
+                cached_source_digest,
+            )
+
+            digest = cached_source_digest(path)
+        except OSError:
+            return {}
+        return {
+            "document_key": document_key,
+            "source_digest": digest,
+            "source_schema_version": SOURCE_SCHEMA_VERSION,
+            "page_index": None,
+            "page_label": "",
+            "parser_signature": str(meta.get("parser_signature") or ""),
+            "page_status": "source_text",
+            "visual_status": "unknown",
+            "evidence_text": text[:6000],
+        }
+
+    def _nodes_to_result(
+        self, query: str, nodes: list[Any], *, raw_root: Path | None = None
+    ) -> Dict[str, Any]:
         context_parts: list[str] = []
         sources: list[dict[str, Any]] = []
         for i, node in enumerate(nodes):
@@ -461,21 +519,7 @@ class LlamaIndexPipeline:
                     "page": meta.get("page_label", meta.get("page", "")),
                     "chunk_id": node.node.node_id or str(i),
                     "score": round(node.score, 4) if node.score is not None else "",
-                    **(
-                        {
-                            "document_key": meta["document_key"],
-                            "source_digest": meta.get("source_digest", ""),
-                            "source_schema_version": meta.get("source_schema_version", 0),
-                            "page_index": meta.get("page_index"),
-                            "page_label": meta.get("page_label", ""),
-                            "parser_signature": meta.get("parser_signature", ""),
-                            "page_status": meta.get("page_status", "unlocated"),
-                            "visual_status": meta.get("visual_status", "unknown"),
-                            "evidence_text": node.node.text[:6000],
-                        }
-                        if meta.get("document_key")
-                        else {}
-                    ),
+                    **self._source_metadata(meta, node.node.text, raw_root),
                     **(
                         {
                             "visual_asset_id": meta["visual_asset_id"],

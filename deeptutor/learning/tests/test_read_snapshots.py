@@ -55,7 +55,7 @@ def test_read_view_survives_interleaved_commit(
         assert evidence == loaded.learning_evidence == []
         assert count == 0
     else:
-        [(loaded, topic, _sessions, _interaction)] = reader.list_topic_snapshots()
+        [(loaded, topic, _sessions, _interaction, _latest)] = reader.list_topic_snapshots()
         assert loaded.name == topic.metadata.goal == "before"
     assert wrote
     current = writer.load("snapshot")

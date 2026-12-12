@@ -99,11 +99,12 @@ def _code_blocks(markdown: str) -> list[tuple[str, str]]:
 
 
 def _is_program_block(language: str, code: str) -> bool:
-    """True when a fenced block is a program, not a command or a config snippet.
+    """True when a fenced block carries program source, not a command or config.
 
     A declaration marker wins regardless of the tag, so an unlabelled ``fn main``
-    still counts. Otherwise only a language that carries programs counts, which
-    keeps shell, console, YAML, CMake and Markdown blocks out of the rule.
+    still counts. Otherwise any language that carries program source counts, even
+    a short snippet or a single call; shell, console, YAML, CMake and Markdown
+    blocks stay out of the rule.
     """
     if _PROGRAM.search(code):
         return True
@@ -134,10 +135,13 @@ def validate_code_question(
             + [block for _, blocks in candidates for block in blocks]
         ):
             raise ValueError(
-                "mastery_quiz.code_task is required when a choice card shows a program. Use "
-                "select_program to choose a candidate program, predict_output to evaluate "
-                "a supplied program, or debug_code to inspect faulty code. "
-                "Retry mastery_quiz with the matching purpose; keep the choices unchanged."
+                "mastery_quiz.code_task is required when a choice card shows a "
+                "program or fenced source code, even a short snippet or a single "
+                "call. Use select_program to choose a candidate program, "
+                "predict_output to evaluate a supplied program, or debug_code to "
+                "inspect faulty code. Retry mastery_quiz with the matching purpose "
+                "on that question; in a questions group put it on each code "
+                "question leaf. Keep the choices unchanged."
             )
         return
     if purpose != "select_program":
