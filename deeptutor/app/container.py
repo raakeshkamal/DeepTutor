@@ -191,7 +191,7 @@ class ApplicationContainer:
 
     async def migrate_all_workspace_preferences(self) -> list[dict[str, Any]]:
         """Upgrade legacy Reading/Mastery metadata in the local workspace."""
-        from deeptutor.multi_user.paths import local_admin_user
+        from deeptutor.multi_user import local_admin_user
         from deeptutor.services.workspace.activity import acquire_activity
         from deeptutor.services.workspace.models import WorkspaceError
 

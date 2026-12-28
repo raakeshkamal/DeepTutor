@@ -29,7 +29,7 @@ from deeptutor.runtime.stream_bus import StreamBus
 
 from typing import Any
 
-from deeptutor.services.prompt.lookup import prompt_text as _prompt_text
+from deeptutor.services.prompt import prompt_text as _prompt_text
 
 
 def normalise_user_reply(raw: Any) -> tuple[str, list[dict[str, str]] | None]:

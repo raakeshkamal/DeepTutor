@@ -405,7 +405,7 @@ class RAGTool(_PromptHintsMixin, BaseTool):
             any(selectors.get(key) is not None and selectors.get(key) != "" for key in exact_keys)
             or visual_requested
         ):
-            from deeptutor.multi_user.knowledge_access import resolve_for_rag
+            from deeptutor.multi_user import resolve_for_rag
             from deeptutor.services.rag.kb_paths import resolve_kb_dir
 
             resource = resolve_for_rag(kb_name)
@@ -595,7 +595,7 @@ def _rag_visual_model_message(kb_name: str, sources: list[dict[str, Any]]) -> di
     """Hydrate retrieved source pixels only after resolving this user's KB scope."""
     import base64
 
-    from deeptutor.multi_user.knowledge_access import resolve_for_rag
+    from deeptutor.multi_user import resolve_for_rag
     from deeptutor.services.rag.kb_paths import resolve_kb_dir
     from deeptutor.services.rag.source_visuals import source_state
     from deeptutor.services.rag.visual_assets import MAX_MODEL_IMAGES, VisualAssetStore
@@ -703,7 +703,7 @@ class KbFilesTool(_PromptHintsMixin, BaseTool):
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         from deeptutor.knowledge.manifest import render_manifest_report
-        from deeptutor.multi_user.knowledge_access import resolve_kb_manifest
+        from deeptutor.multi_user import resolve_kb_manifest
 
         kb_name = str(kwargs.get("kb_name") or "").strip()
         if not kb_name:

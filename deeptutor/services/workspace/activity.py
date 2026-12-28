@@ -10,7 +10,7 @@ from deeptutor.services.workspace.models import WorkspaceError
 
 
 def acquire_activity(*, exclusive: bool = False):
-    from deeptutor.multi_user.paths import get_account_path_service
+    from deeptutor.multi_user import get_account_path_service
 
     root = get_account_path_service().ensure_runtime_state_dir()
     # A rollback-journal SQLite read transaction is a cross-process shared

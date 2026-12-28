@@ -47,20 +47,20 @@ from deeptutor.knowledge.manager import KnowledgeBaseManager
 from deeptutor.knowledge.naming import validate_knowledge_base_name
 from deeptutor.knowledge.progress_tracker import ProgressStage, ProgressTracker
 from deeptutor.logging import PROCESS_LOG_PRIVATE_ATTR
-from deeptutor.multi_user.context import (
+from deeptutor.multi_user import (
     get_current_user,
     get_current_user_or_none,
     reset_current_user,
     set_current_user,
 )
-from deeptutor.multi_user.knowledge_access import (
+from deeptutor.multi_user import (
     assert_writable,
     current_kb_base_dir,
     current_kb_manager,
     manager_for_resource,
     resolve_kb,
 )
-from deeptutor.multi_user.knowledge_access import (
+from deeptutor.multi_user import (
     list_visible_knowledge_bases as list_visible_kb_access,
 )
 from deeptutor.services.config import PROJECT_ROOT, load_config_with_main

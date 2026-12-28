@@ -178,7 +178,7 @@ async def test_the_libraries_file_list_reaches_the_prompt(
         documents=tuple(KbDocument(name=f"week{i:02d}.pdf", size=1000) for i in range(11)),
     )
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_kb_manifest",
+        "deeptutor.multi_user.resolve_kb_manifest",
         lambda *args, **kwargs: manifest,
     )
     monkeypatch.setattr(
@@ -213,7 +213,7 @@ async def test_a_library_with_no_enumerable_documents_still_generates(
     # A connected external resource has no listable document set; grounding by
     # retrieval alone is the correct outcome, not an error.
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_kb_manifest",
+        "deeptutor.multi_user.resolve_kb_manifest",
         lambda *args, **kwargs: KbManifest(name="remote", unavailable="missing"),
     )
     monkeypatch.setattr(
@@ -243,7 +243,7 @@ async def test_a_single_selected_file_is_read_rather_than_retrieved(
     lesson = tmp_path / "lecture03.md"
     lesson.write_text("# Hypothesis testing\nType I and Type II error.", encoding="utf-8")
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_kb_document_path",
+        "deeptutor.multi_user.resolve_kb_document_path",
         lambda kb, rel: lesson,
     )
     rag_search = AsyncMock()
@@ -279,7 +279,7 @@ async def test_a_file_outside_its_knowledge_base_is_marked_unavailable(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_kb_document_path",
+        "deeptutor.multi_user.resolve_kb_document_path",
         lambda kb, rel: None,
     )
     _install_topic_agent(monkeypatch, json.loads(_draft_response([_region("Goal only")])))
@@ -311,7 +311,7 @@ async def test_uncovered_documents_are_reported_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_kb_manifest",
+        "deeptutor.multi_user.resolve_kb_manifest",
         lambda *args, **kwargs: KbManifest(
             name="course-kb",
             total=3,
@@ -347,7 +347,7 @@ async def test_a_model_that_names_nothing_reports_no_coverage_at_all(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_kb_manifest",
+        "deeptutor.multi_user.resolve_kb_manifest",
         lambda *args, **kwargs: KbManifest(
             name="course-kb",
             total=2,

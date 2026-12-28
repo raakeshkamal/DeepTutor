@@ -64,7 +64,7 @@ def text_kb(tmp_path, monkeypatch):
     note = raw / "intro.md"
     note.write_text("# State estimation\n\n" + "A" * 80, encoding="utf-8")
 
-    from deeptutor.multi_user import knowledge_access
+    import deeptutor.multi_user as knowledge_access
     from deeptutor.services.rag import embedding_signature, index_versioning
 
     resource = SimpleNamespace(base_dir=base, name="notes")

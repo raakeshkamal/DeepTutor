@@ -21,7 +21,7 @@ class StoreScope:
 
 
 def current_owner_id() -> str:
-    from deeptutor.multi_user.context import get_current_user
+    from deeptutor.multi_user import get_current_user
 
     return str(get_current_user().id or "local-admin")
 

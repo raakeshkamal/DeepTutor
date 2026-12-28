@@ -19,8 +19,8 @@ from pydantic import BaseModel, field_validator
 
 logger = logging.getLogger(__name__)
 
-from deeptutor.multi_user.context import get_current_user
-from deeptutor.multi_user.model_access import allowed_llm_options
+from deeptutor.multi_user import get_current_user
+from deeptutor.multi_user import allowed_llm_options
 from deeptutor.services.config import get_model_catalog_service, get_runtime_settings_service
 from deeptutor.services.config.runtime_settings import (
     CHAT_ATTACHMENT_CHARS_RANGE,

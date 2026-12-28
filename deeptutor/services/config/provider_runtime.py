@@ -428,7 +428,7 @@ def _with_personal_llm_profiles(catalog: dict[str, Any]) -> dict[str, Any]:
     (CLI, tests, background jobs).
     """
     try:
-        from deeptutor.multi_user.personal_models import merge_personal_llm_profiles
+        from deeptutor.multi_user import merge_personal_llm_profiles
 
         return merge_personal_llm_profiles(catalog)
     except Exception:

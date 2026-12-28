@@ -1,8 +1,82 @@
+"""Prompt loading, lookup, and language directives (one module)."""
+
+from __future__ import annotations
+
+_LANGUAGE_LABEL = "English"
+
+
+def normalize_language(language: str | None) -> str:
+    """Return the one language this build ships."""
+    del language
+    return "en"
+
+
+def is_chinese(language: str | None) -> bool:
+    """Always false: no Chinese surface exists in this build."""
+    del language
+    return False
+
+
+def language_label(language: str | None) -> str:
+    """Return the reader-facing label for *language*."""
+    del language
+    return _LANGUAGE_LABEL
+
+
+_OVERRIDE_EN = (
+    "This is the default output language, not a restriction on the reader: if "
+    "the user explicitly asks you to answer in another language, honour that "
+    "request and keep to it for the rest of the conversation."
+)
+
+_BODY_EN = (
+    "\n\n[Language] Write ALL reader-facing text (titles, prose, "
+    "explanations, hints, transitions, quiz stems, options, etc.) in "
+    "English. Do NOT switch languages even if the source material, "
+    "JSON keys, or examples in this prompt are in another language. "
+    "Keep proper nouns (people, products, formula symbols) in their "
+    "original form."
+)
+
+
+def language_directive(language: str | None, *, allow_user_override: bool = False) -> str:
+    """Return the reader-facing language instruction for prompts.
+
+    ``allow_user_override`` adds one sentence letting the user change the
+    language by asking. Conversational surfaces want it; a book, a quiz or a
+    research report has no user in the loop to ask, so they keep the strict
+    form.
+    """
+    del language
+    return f"{_BODY_EN} {_OVERRIDE_EN}" if allow_user_override else _BODY_EN
+
+
+def append_language_directive(
+    system_prompt: str | None,
+    language: str | None,
+    *,
+    allow_user_override: bool = False,
+) -> str:
+    """Append the language directive to an existing system prompt."""
+    base = (system_prompt or "").rstrip()
+    directive = language_directive(language, allow_user_override=allow_user_override).strip()
+    if not base:
+        return directive
+    return f"{base}\n\n{directive}"
+
+from typing import Any
+
+
+def prompt_text(prompts: dict[str, Any], path: tuple[str, ...], default: str = "") -> str:
+    """The string at *path* inside *prompts*, or *default*."""
+    value: Any = prompts
+    for key in path:
+        if not isinstance(value, dict):
+            return default
+        value = value.get(key)
+    return value if isinstance(value, str) and value else default
+
 #!/usr/bin/env python
-"""
-Unified Prompt Manager - Single source of truth for all prompt loading.
-One prompt pack ships: English, cached per module and agent.
-"""
 
 from pathlib import Path
 from typing import Any
@@ -237,6 +311,3 @@ def get_prompt_manager() -> PromptManager:
     if _prompt_manager is None:
         _prompt_manager = PromptManager()
     return _prompt_manager
-
-
-__all__ = ["PromptManager", "get_prompt_manager"]

@@ -595,8 +595,8 @@ class ModelCatalogService:
 
 def get_model_catalog_service() -> ModelCatalogService:
     try:
-        from deeptutor.multi_user.context import get_current_user
-        from deeptutor.multi_user.paths import get_admin_path_service
+        from deeptutor.multi_user import get_current_user
+        from deeptutor.multi_user import get_admin_path_service
 
         if not get_current_user().is_admin:
             return ModelCatalogService.get_instance(

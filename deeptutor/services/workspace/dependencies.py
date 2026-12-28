@@ -113,7 +113,7 @@ def _reuse_accessible_knowledge(sessions, target_id):
     matching names in two different catalogs are not interchangeable (#2289).
     """
     from deeptutor.core.errors import AccessError
-    from deeptutor.multi_user.knowledge_access import resolve_kb
+    from deeptutor.multi_user import resolve_kb
     from deeptutor.services.workspace.context import workspace_context
     from deeptutor.services.workspace.models import WorkspaceError
 

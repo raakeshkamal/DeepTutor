@@ -59,7 +59,7 @@ def cached_source_digest(path: Path) -> str:
 
 
 def resolve_source(ref: SourceRef) -> Path:
-    from deeptutor.multi_user.knowledge_access import resolve_kb_document_path
+    from deeptutor.multi_user import resolve_kb_document_path
 
     path = resolve_kb_document_path(ref.kb_ref, ref.document_key)
     if path is None or not path.is_file():

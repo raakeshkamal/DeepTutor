@@ -23,7 +23,7 @@ from deeptutor.capabilities.mastery.pydantic_runtime.context_compactor import (
 from deeptutor.inference_contract import get_inference_port
 from deeptutor.services.llm.image_replay import deduplicate_user_images
 from deeptutor.services.llm.types import StreamOutcome
-from deeptutor.services.prompt.language import language_label
+from deeptutor.services.prompt import language_label
 from deeptutor.services.session.context_builder import (
     ContextBuilder,
     _count_model_context_tokens,

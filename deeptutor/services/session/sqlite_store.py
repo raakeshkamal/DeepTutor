@@ -579,7 +579,7 @@ class SQLiteSessionStore:
 
     def _migrate_legacy_db(self, path_service) -> None:
         """Move the legacy ``data/chat_history.db`` into ``data/user/`` once."""
-        from deeptutor.multi_user.paths import get_account_path_service
+        from deeptutor.multi_user import get_account_path_service
 
         if self.db_path != get_account_path_service().get_chat_history_db():
             return

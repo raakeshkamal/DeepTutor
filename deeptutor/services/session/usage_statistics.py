@@ -68,7 +68,7 @@ def recover_summary(
         output = payload.get("output_dir") if isinstance(payload, dict) else None
         if not isinstance(output, str):
             continue
-        from deeptutor.multi_user.paths import get_current_path_service
+        from deeptutor.multi_user import get_current_path_service
 
         root = get_current_path_service().get_user_root().resolve()
         directory = Path(output).resolve()

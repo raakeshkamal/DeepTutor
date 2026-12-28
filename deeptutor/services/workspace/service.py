@@ -19,8 +19,8 @@ from urllib.parse import quote
 import uuid
 
 from deeptutor.core.context import WorkspaceRuntimeContext
-from deeptutor.multi_user.context import get_current_user
-from deeptutor.multi_user.paths import get_account_path_service as get_path_service
+from deeptutor.multi_user import get_current_user
+from deeptutor.multi_user import get_account_path_service as get_path_service
 from deeptutor.services.settings.interface_settings import atomic_update
 from deeptutor.services.workspace.catalog import WorkspaceCatalogMixin
 from deeptutor.services.workspace.models import WorkspaceBinding, WorkspaceError, WorkspaceItem

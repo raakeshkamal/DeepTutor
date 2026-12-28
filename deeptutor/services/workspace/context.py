@@ -51,7 +51,7 @@ def workspace_url(url: str) -> str:
 
 
 def resolve_workspace_scope(workspace_id: str | None = None) -> WorkspaceScope:
-    from deeptutor.multi_user.paths import get_account_path_service
+    from deeptutor.multi_user import get_account_path_service
     from deeptutor.services.workspace import get_content_workspace_service
 
     base = get_account_path_service()

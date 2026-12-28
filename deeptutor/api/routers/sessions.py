@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from deeptutor.core.turn_request import TurnRequest
 from deeptutor.modules.catalog import module_enabled
-from deeptutor.response_languages import validate_reply_language_override
+from deeptutor.core.response_languages import validate_reply_language_override
 from deeptutor.services.session import get_session_store, get_sqlite_session_store
 from deeptutor.services.session.organization import (
     list_all_sessions_snapshot,

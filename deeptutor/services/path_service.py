@@ -506,7 +506,7 @@ class PathService:
 
 
 def get_path_service() -> PathService:
-    from deeptutor.multi_user.paths import get_current_path_service
+    from deeptutor.multi_user import get_current_path_service
 
     # Resolution failure is an error, never permission to read the admin's
     # data. This also prevents an invalid workspace silently falling back.

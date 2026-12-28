@@ -166,7 +166,7 @@ def sanitize_enabled_tools(value: Any) -> list[str]:
 def get_enabled_optional_tools() -> list[str]:
     """Read the current user's enabled tools and apply the admin grant."""
 
-    from deeptutor.multi_user.tool_access import allowed_optional_tools
+    from deeptutor.multi_user import allowed_optional_tools
 
     enabled = sanitize_enabled_tools(get_ui_settings().get("enabled_optional_tools"))
     allowed = allowed_optional_tools()

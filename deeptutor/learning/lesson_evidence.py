@@ -147,7 +147,7 @@ def selected_scope(topic: Any, progress: Any, kp_id: str) -> dict[str, list[str]
                 "A selected material is unavailable. Restore it or update the outline."
             )
         if source.kind.value == "knowledge_base":
-            from deeptutor.multi_user.knowledge_access import resolve_for_rag
+            from deeptutor.multi_user import resolve_for_rag
             from deeptutor.services.workspace.knowledge import learning_source_access
 
             try:
@@ -230,7 +230,7 @@ def scope_snapshot(
     topic: Any, progress: Any, kp_id: str, *, prepare_legacy: bool = False
 ) -> tuple[str, dict[str, Any]]:
     """Authorize KBs first, then fingerprint source catalogs and selection."""
-    from deeptutor.multi_user.knowledge_access import resolve_for_rag
+    from deeptutor.multi_user import resolve_for_rag
     from deeptutor.services.rag.embedding_signature import signature_from_embedding_config
     from deeptutor.services.rag.index_versioning import resolve_storage_dir_for_read
     from deeptutor.services.workspace.knowledge import learning_source_access

@@ -22,8 +22,8 @@ from deeptutor.events.event_bus import Event, EventType, get_event_bus
 from deeptutor.runtime.registry.capability_registry import get_capability_registry
 from deeptutor.runtime.registry.tool_registry import get_tool_registry
 from deeptutor.runtime.stream_bus import StreamBus, register_bus, unregister_bus
-from deeptutor.services.prompt.lookup import prompt_text
-from deeptutor.services.prompt.manager import get_prompt_manager
+from deeptutor.services.prompt import prompt_text
+from deeptutor.services.prompt import get_prompt_manager
 
 logger = logging.getLogger(__name__)
 

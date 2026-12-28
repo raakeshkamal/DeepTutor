@@ -30,7 +30,7 @@ def workspace_id_for_kb_base_dir(base_dir: str | Path) -> str | None:
     and one dead registration must not break the write path of the workspaces
     that are healthy.
     """
-    from deeptutor.multi_user.paths import get_account_path_service
+    from deeptutor.multi_user import get_account_path_service
     from deeptutor.services.path_service import get_path_service
     from deeptutor.services.workspace import get_content_workspace_service
     from deeptutor.services.workspace.context import workspace_context
@@ -63,7 +63,7 @@ def parse_kb_id(value: str) -> tuple[str, str] | None:
 
 
 def _move_aliases_path():
-    from deeptutor.multi_user.paths import get_account_path_service
+    from deeptutor.multi_user import get_account_path_service
 
     return get_account_path_service().get_runtime_state_dir() / "knowledge-move-aliases.json"
 
@@ -91,7 +91,7 @@ def canonical_kb_id(value: str) -> str:
 
 
 def resolve_qualified(kb_ref: str, *, require_write=False):
-    from deeptutor.multi_user.knowledge_access import _resolve_kb
+    from deeptutor.multi_user import _resolve_kb
     from deeptutor.services.workspace.context import workspace_context
 
     kb_ref = canonical_kb_id(kb_ref)
@@ -121,7 +121,7 @@ def resolve_qualified(kb_ref: str, *, require_write=False):
 
 
 def knowledge_catalog() -> list[dict]:
-    from deeptutor.multi_user.knowledge_access import _list_visible_knowledge_bases
+    from deeptutor.multi_user import _list_visible_knowledge_bases
     from deeptutor.services.workspace import get_content_workspace_service
     from deeptutor.services.workspace.context import workspace_context
 
@@ -178,7 +178,7 @@ def inherited_chat_knowledge_bases() -> list[str]:
 
     if not module_enabled("knowledge"):
         return []
-    from deeptutor.multi_user.knowledge_access import (
+    from deeptutor.multi_user import (
         list_visible_knowledge_bases,
         manager_for_resource,
         resolve_kb,
@@ -205,7 +205,7 @@ def inherited_chat_knowledge_bases() -> list[str]:
 
 
 def resolve_selected(kb_ref: str, selected: list[str], *, require_write=False):
-    from deeptutor.multi_user.knowledge_access import DEFAULT_KB_ALIASES, _strip_resource_prefix
+    from deeptutor.multi_user import DEFAULT_KB_ALIASES, _strip_resource_prefix
 
     selected = list(dict.fromkeys(canonical_kb_id(ref) for ref in selected))
     kb_ref = canonical_kb_id(kb_ref)

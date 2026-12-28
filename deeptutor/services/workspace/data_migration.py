@@ -10,7 +10,7 @@ import json
 import logging
 from pathlib import Path
 
-from deeptutor.multi_user.paths import get_account_path_service
+from deeptutor.multi_user import get_account_path_service
 from deeptutor.services.file_io import read_text
 from deeptutor.services.workspace.models import WorkspaceError
 

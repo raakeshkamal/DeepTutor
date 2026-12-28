@@ -115,7 +115,7 @@ def test_missing_images_are_stated_plainly(monkeypatch):
             return None
 
     monkeypatch.setattr(
-        "deeptutor.multi_user.knowledge_access.resolve_for_rag",
+        "deeptutor.multi_user.resolve_for_rag",
         lambda _name: SimpleNamespace(base_dir="/tmp", name="kb"),
     )
     monkeypatch.setattr(

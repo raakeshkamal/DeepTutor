@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from deeptutor.services.config import parse_language
-from deeptutor.services.prompt.language import append_language_directive
+from deeptutor.services.prompt import append_language_directive
 
 _PROMPT_DIR = Path(__file__).with_name("prompts")
 

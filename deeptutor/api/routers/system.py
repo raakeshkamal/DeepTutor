@@ -17,7 +17,7 @@ from deeptutor.api.contracts.turn_protocol import (
     PROTOCOL_VERSION,
     RuntimeStatus,
 )
-from deeptutor.multi_user.context import get_current_user
+from deeptutor.multi_user import get_current_user
 from deeptutor.runtime import memory_probe
 from deeptutor.services.config import (
     get_runtime_settings_service,

@@ -343,7 +343,7 @@ async def prepare_lesson(
     )
     from deeptutor.learning.policy import find_knowledge_point
     from deeptutor.services.prompt import get_prompt_manager
-    from deeptutor.services.prompt.lookup import prompt_text
+    from deeptutor.services.prompt import prompt_text
 
     prompts = get_prompt_manager().load_prompts("mastery", "mastery_loop", language)
 

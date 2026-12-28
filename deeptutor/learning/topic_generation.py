@@ -140,7 +140,7 @@ async def _knowledge_base_inventory(kb_ref: str) -> tuple[list[str], int]:
     better than pretending the library is empty.
     """
     try:
-        from deeptutor.multi_user.knowledge_access import resolve_kb_manifest
+        from deeptutor.multi_user import resolve_kb_manifest
 
         manifest = await asyncio.to_thread(
             resolve_kb_manifest,
@@ -181,7 +181,7 @@ async def _ground_file_source(source: TopicSource) -> TopicSource:
     kb_ref = str(metadata.get("kb_name") or metadata.get("knowledge_base") or "").strip()
     rel_path = str(metadata.get("path") or grounded.source_id or "").strip()
     try:
-        from deeptutor.multi_user.knowledge_access import resolve_kb_document_path
+        from deeptutor.multi_user import resolve_kb_document_path
         from deeptutor.utils.document_extractor import extract_text_from_path_isolated
 
         path = await asyncio.to_thread(resolve_kb_document_path, kb_ref, rel_path)

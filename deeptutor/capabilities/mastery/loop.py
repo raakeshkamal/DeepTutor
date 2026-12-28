@@ -23,7 +23,7 @@ from deeptutor.capabilities.mastery.tools import MASTERY_TOOL_NAMES
 from deeptutor.capabilities.protocol import PromptBlock
 from deeptutor.core.context import UnifiedContext
 from deeptutor.core.tool_protocol import TOOL_EVENT_PROJECTION, ToolEventProjection
-from deeptutor.services.prompt.lookup import prompt_text as _prompt_text
+from deeptutor.services.prompt import prompt_text as _prompt_text
 from deeptutor.tools.mastery_nav import MASTERY_NAV_TOOL_NAMES
 
 logger = logging.getLogger(__name__)
@@ -402,7 +402,7 @@ class MasteryLoopCapability:
             state["profile_write_pending"] = False
             state["profile_receipt"] = {"status": "not_saved"}
             from deeptutor.services.prompt import get_prompt_manager
-            from deeptutor.services.prompt.lookup import prompt_text
+            from deeptutor.services.prompt import prompt_text
 
             pack = get_prompt_manager().load_prompts("mastery", "mastery_loop", context.language)
             notice = prompt_text(pack, ("notices", "profile_not_saved"))

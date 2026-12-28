@@ -736,7 +736,7 @@ def _bool_env(value: Any) -> str:
 
 def _global_settings_dir() -> Path:
     try:
-        from deeptutor.multi_user.paths import get_admin_path_service
+        from deeptutor.multi_user import get_admin_path_service
 
         return get_admin_path_service().get_settings_dir()
     except Exception:

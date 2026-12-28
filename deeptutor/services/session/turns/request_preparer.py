@@ -508,7 +508,7 @@ class TurnRequestPreparer:
         # back-fill so explicit caller lists and settings defaults pass the
         # same gate; this is the single enforcement point for every
         # capability's turn.
-        from deeptutor.multi_user.tool_access import allowed_optional_tools
+        from deeptutor.multi_user import allowed_optional_tools
 
         allowed_tools = allowed_optional_tools()
         if allowed_tools is not None:

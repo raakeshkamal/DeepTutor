@@ -37,7 +37,7 @@ _CALL_FIELDS = frozenset(
 
 
 def ledger_path() -> Path:
-    from deeptutor.multi_user.paths import get_owner_path_service
+    from deeptutor.multi_user import get_owner_path_service
 
     return get_owner_path_service().get_user_root() / "usage.sqlite3"
 

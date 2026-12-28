@@ -20,7 +20,7 @@ import sqlite3
 from typing import TYPE_CHECKING, Any
 import uuid
 
-from deeptutor.multi_user.context import get_current_user
+from deeptutor.multi_user import get_current_user
 from deeptutor.runtime.process import probe_process_liveness
 from deeptutor.services.workspace.models import (
     MAX_WORKSPACE_INSTRUCTIONS_CHARS,
