@@ -47,9 +47,11 @@ function siblingRank(message: BranchMessage): number {
  *
  *  Normally that is the session root. A session can also arrive with no root
  *  message at all — legacy rows whose parent was deleted before turn deletion
- *  re-parented descendants, or local state in the instant after DELETE_TURN.
+ *  re-parented descendants, local state in the instant after DELETE_TURN, or
+ *  a paginated window whose oldest loaded messages point past the window.
  *  Those rows are still real history, so the walk starts from the dangling
- *  parent of the oldest orphan rather than rendering a blank page (#912).
+ *  parent of the orphan whose branch continues deepest below it — the active
+ *  conversation — rather than rendering only the oldest, possibly stale, one.
  */
 function walkStartKey<T extends BranchMessage>(
   allMessages: T[],
@@ -68,8 +70,26 @@ function walkStartKey<T extends BranchMessage>(
   const seeds = orphans.length > 0 ? orphans : allMessages.filter(m => m.id !== undefined)
   if (seeds.length === 0) return ROOT_KEY
 
-  const oldest = seeds.reduce((a, b) => (siblingRank(b) < siblingRank(a) ? b : a))
-  return parentKey(oldest.parentMessageId)
+  const depthByParent = new Map<string, number>()
+  const activeParents = new Set<string>()
+  let best = seeds[0]
+  let bestDepth = -1
+  for (const seed of seeds) {
+    const depth = downstreamDepth(
+      parentKey(seed.parentMessageId),
+      childrenByParent,
+      depthByParent,
+      activeParents
+    )
+    if (
+      depth > bestDepth ||
+      (depth === bestDepth && siblingRank(seed) > siblingRank(best))
+    ) {
+      best = seed
+      bestDepth = depth
+    }
+  }
+  return parentKey(best.parentMessageId)
 }
 
 export interface SiblingInfo {
