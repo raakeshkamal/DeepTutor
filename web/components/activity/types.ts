@@ -9,4 +9,12 @@
  * derives these states can name them without importing the UI layer.
  */
 
-export type { ActivityState } from "@/shared/ui/activity-state";
+export type ActivityState =
+  /** In flight right now. */
+  | "running"
+  /** Blocked on the reader (an `ask_user` card, a confirmation). */
+  | "awaiting"
+  /** Finished badly. */
+  | "error"
+  /** Finished, or never started. */
+  | "done";

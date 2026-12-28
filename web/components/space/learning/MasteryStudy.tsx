@@ -113,7 +113,7 @@ const LevelUpCelebration = dynamic(
 );
 
 const ChatMessageList = dynamic(() =>
-  import("@/features/chat/messages").then((module) => module.ChatMessageList)
+  import("@/features/chat/messages/ChatMessageList").then((module) => module.ChatMessageList)
 );
 
 /** Ways in, per mode. What "start" means is not the same in all three. */

@@ -1,8 +1,14 @@
 'use client'
 
 import { Fragment, useEffect, type ReactNode } from 'react'
-import { useActiveWorkspaceId } from '@/hooks/useActiveWorkspaceId'
+import { useSearchParams } from "next/navigation"
+import { activeWorkspaceId, workspaceIdOf } from "@/lib/workspace-scope"
 import { resetReadingTurnState } from '@/lib/reading-turn-state'
+
+
+function useActiveWorkspaceId(): string {
+  return workspaceIdOf(useSearchParams()) ?? activeWorkspaceId()
+}
 
 function ScopeLifetime({ children }: { children: ReactNode }) {
   useEffect(() => () => {

@@ -23,6 +23,7 @@ import React, {
   useEffect,
   useLayoutEffect,
   useMemo,
+  type ReactNode,
   useReducer,
   useRef,
 } from "react";
@@ -4490,4 +4491,22 @@ export function useChatStateAdapter() {
       "useChatStateAdapter must be inside ChatStateAdapterProvider",
     );
   return ctx;
+}
+
+// --- consolidated ChatRuntimeProvider ---
+const ChatRuntimeContext = createContext(false);
+
+export function ChatRuntimeProvider({ children }: { children: ReactNode }) {
+  const parent = useContext(ChatRuntimeContext);
+  if (parent && process.env.NODE_ENV !== "production") {
+    throw new Error(
+      "ChatRuntimeProvider cannot be nested; scope one runtime per route subtree",
+    );
+  }
+
+  return (
+    <ChatRuntimeContext.Provider value>
+      <ChatStateAdapterProvider>{children}</ChatStateAdapterProvider>
+    </ChatRuntimeContext.Provider>
+  );
 }

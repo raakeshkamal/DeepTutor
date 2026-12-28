@@ -5,7 +5,11 @@ import { Code2, Expand, Image as ImageIcon, Timer, Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api";
 import type { MathAnimatorResult } from "@/lib/math-animator-types";
-import { RenderFileActions } from "./RenderFileActions";
+import { OutputFileActions } from "@/components/files/OutputFileActions";
+
+function RenderFileActions({ url }: { url: string }) {
+  return <OutputFileActions key={url} url={url} kind="render" />;
+}
 
 export default function MathAnimatorViewer({
   result,

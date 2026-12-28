@@ -1,6 +1,16 @@
 import { apiFetch, apiUrl as baseApiUrl } from "@/lib/api";
 import { invalidateClientCache, withClientCache } from "@/lib/client-cache";
-import type { ImaKnowledgeBaseOption } from "@/lib/ima-connection";
+export interface ImaKnowledgeBaseOption {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+interface ProviderChoice {
+  id: string;
+  linkable?: boolean;
+}
+
 
 function inKnowledgeLibrary(): boolean {
   return (

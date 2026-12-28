@@ -7,7 +7,7 @@ import {
   ChatStateAdapterProvider,
   useChatStateAdapter,
 } from "@/features/chat/ChatStateAdapter";
-import { ChatMessageList } from "@/features/chat/messages";
+import { ChatMessageList } from "@/features/chat/messages/ChatMessageList";
 import { messageUsage } from "@/features/chat/messages/usage-summary";
 import { initI18n } from "@/i18n/init";
 

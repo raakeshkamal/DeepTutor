@@ -4,7 +4,7 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getModeBadgeLabel } from "@/features/chat/messages";
+import { getModeBadgeLabel } from "@/features/chat/messages/ChatMessageList";
 import type { ChatOutlineEntry } from "@/lib/chat-outline";
 
 /**

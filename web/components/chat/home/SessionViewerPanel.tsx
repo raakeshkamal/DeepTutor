@@ -70,7 +70,7 @@ import ViewerLauncher, {
   type LauncherThread,
 } from "@/components/chat/home/ViewerLauncher";
 import QuizFollowupTabBody from "@/components/quiz/QuizFollowupTabBody";
-import ConsultationTabBody from "@/components/chat/home/ConsultationTabBody";
+import SubagentTabBody from "@/components/chat/home/SubagentTabBody";
 import {
   type QuizFollowupTabContext,
   useOptionalQuizFollowupController,
@@ -126,10 +126,19 @@ const OfficeTextPreview = dynamic(
 const FallbackPreview = dynamic(
   () => import("@/components/chat/preview/previewers/FallbackPreview"),
 );
-const ChatMarkdownNoteTabBody = dynamic(
-  () => import("@/components/chat/home/ChatMarkdownNoteTab"),
-  { ssr: false },
-);
+function ChatMarkdownNoteTabBody({ sessionId }: { sessionId: string | null }) {
+  const { t } = useTranslation();
+  void sessionId;
+  return (
+    <div className="p-4 text-sm text-[var(--muted-foreground)]">
+      {t("Notes are not available in the mastery-only build.")}
+    </div>
+  );
+}
+
+function ConsultationTabBody({ tabEvents, sessionId }: { tabEvents: StreamEvent[]; sessionId: string | null }) {
+  return <SubagentTabBody tabEvents={tabEvents} sessionId={sessionId} />;
+}
 const Geogebra = dynamic(() => import("@/components/Geogebra"), {
   ssr: false,
 });

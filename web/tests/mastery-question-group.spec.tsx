@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MasteryQuestionCard } from "@/components/chat/home/MasteryQuestionCard";
 import { AppShellProvider } from "@/context/AppShellContext";
-import { ChatMessageList } from "@/features/chat/messages";
+import { ChatMessageList } from "@/features/chat/messages/ChatMessageList";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import { initI18n } from "@/i18n/init";
 import type { UserReplyPayload } from "@/hooks/use-card-submission";

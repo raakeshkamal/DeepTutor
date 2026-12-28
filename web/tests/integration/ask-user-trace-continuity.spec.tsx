@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ChatMessageList } from "@/features/chat/messages";
+import { ChatMessageList } from "@/features/chat/messages/ChatMessageList";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import { compactTracePreview } from "@/features/chat/trace/memory";
 import { initI18n } from "@/i18n/init";

@@ -51,7 +51,7 @@ import { isQuoteAttachment } from "@/lib/quote-attachments";
 import {
   listKnowledgeBases,
   type KnowledgeBaseSummary,
-} from "@/features/knowledge/api/catalog";
+} from "@/features/knowledge/api/client";
 import { listLLMOptions, type LLMOption } from "@/lib/llm-options";
 import { getSubagentSettings } from "@/lib/subagents-api";
 import type { LLMSelection } from "@/features/chat/model/protocol";

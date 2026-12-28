@@ -1,7 +1,7 @@
 import { PageCustomizationProvider } from "@/context/PageCustomizationContext";
 import { CapabilityAccessProvider } from "@/components/access/CapabilityAccessContext";
 import CapabilityGate from "@/components/access/CapabilityGate";
-import { ChatRuntimeProvider } from "@/features/chat";
+import { ChatRuntimeProvider } from "@/features/chat/ChatStateAdapter";
 import { ReadingProvider } from "@/context/ReadingContext";
 import { Suspense } from "react";
 import { WorkspaceRuntimeBoundary } from "@/components/workspaces/WorkspaceRuntimeBoundary";

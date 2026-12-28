@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ChatMessageList } from "@/features/chat/messages";
+import { ChatMessageList } from "@/features/chat/messages/ChatMessageList";
 import { initI18n } from "@/i18n/init";
 
 initI18n("en");

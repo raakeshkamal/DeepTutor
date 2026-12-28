@@ -4,9 +4,23 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiLayout } from "@/hooks/useUiLayout";
 import type { UiLayout } from "@/lib/ui-layout";
-import { classicTokens } from "./classic/tokens";
-import { modernTokens } from "./modern/tokens";
 import type { UiLayoutTokens } from "./types";
+
+const classicTokens: UiLayoutTokens = {
+  labels: {
+    space: "Learning Space",
+    learning: "Personalized Learning",
+    defaultCapability: "Chat",
+  },
+};
+
+const modernTokens: UiLayoutTokens = {
+  labels: {
+    space: "navigation.resources",
+    learning: "navigation.learning",
+    defaultCapability: "Auto",
+  },
+};
 
 const UI_LAYOUT_TOKENS: Record<UiLayout, UiLayoutTokens> = {
   classic: classicTokens,
