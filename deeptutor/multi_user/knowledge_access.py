@@ -57,10 +57,6 @@ def account_kb_manager() -> KnowledgeBaseManager:
     return _manager_for(str(paths.get_knowledge_bases_root().resolve()))
 
 
-def admin_kb_manager() -> KnowledgeBaseManager:
-    return _manager_for(str(admin_kb_base_dir().resolve()))
-
-
 def _strip_resource_prefix(value: str) -> tuple[str | None, str]:
     raw = str(value or "").strip()
     if raw.startswith(ADMIN_PREFIX):
@@ -68,10 +64,6 @@ def _strip_resource_prefix(value: str) -> tuple[str | None, str]:
     if raw.startswith(USER_PREFIX):
         return "user", raw[len(USER_PREFIX) :]
     return None, raw
-
-
-def _assigned_admin_names() -> set[str]:
-    return set()
 
 
 def resolve_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResource:
@@ -226,18 +218,6 @@ def resolve_for_rag(kb_ref: str | None) -> KnowledgeResource | None:
     if not kb_ref:
         return None
     return resolve_kb(kb_ref, require_write=False)
-
-
-def resolve_kb_metadata(kb_ref: str | None) -> dict[str, Any] | None:
-    """Access-checked KB metadata (type / vault_path / ...) for kb_ref."""
-    if not kb_ref:
-        return None
-    try:
-        resource = resolve_kb(str(kb_ref), require_write=False)
-    except AccessError:
-        return None
-    manager = _manager_for(str(resource.base_dir.resolve()))
-    return manager.get_metadata(resource.name)
 
 
 def resolve_kb_manifest(

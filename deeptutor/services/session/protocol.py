@@ -16,7 +16,6 @@ SUBMISSION_USER_FIELD = "_submission_user_message_id"
 SUBMISSION_ASSISTANT_FIELD = "_submission_assistant_message_id"
 SUBMISSION_PREVIOUS_TURN_FIELD = "_submission_previous_turn_id"
 
-
 class NoLlmAccess(RuntimeError):
     """The current user has no usable LLM assigned."""
 
@@ -24,7 +23,6 @@ class NoLlmAccess(RuntimeError):
         super().__init__(
             "No LLM model is assigned to your account. Please contact an administrator."
         )
-
 
 class ActiveTurnConflict(RuntimeError):
     """A session already owns a turn that has not reached a terminal state.
@@ -43,7 +41,6 @@ class ActiveTurnConflict(RuntimeError):
         super().__init__(message)
         self.turn_id = turn_id
 
-
 @runtime_checkable
 class SessionRepository(Protocol):
     async def migrate_workspace_preferences(self) -> int: ...
@@ -57,16 +54,6 @@ class SessionRepository(Protocol):
     async def get_session(self, session_id: str) -> dict[str, Any] | None: ...
 
     async def ensure_session(self, session_id: str | None = None) -> dict[str, Any]: ...
-
-    async def import_legacy_session(
-        self,
-        session_id: str,
-        title: str,
-        created_at: float,
-        updated_at: float,
-        preferences: dict[str, Any],
-        messages: list[dict[str, Any]],
-    ) -> dict[str, Any]: ...
 
     async def list_sessions(
         self, limit: int = 50, offset: int = 0, *, workspace_id: str | None = None
@@ -89,7 +76,6 @@ class SessionRepository(Protocol):
     ) -> list[dict[str, Any]]: ...
 
     async def delete_session(self, session_id: str) -> bool: ...
-
 
 @runtime_checkable
 class TurnRepository(Protocol):
@@ -135,7 +121,6 @@ class TurnRepository(Protocol):
 
     async def get_events(self, turn_id: str, after_seq: int = 0) -> list[dict[str, Any]]: ...
 
-
 @runtime_checkable
 class MessageRepository(Protocol):
     async def usage_records(self, start_at: float, end_at: float) -> list[dict[str, Any]]: ...
@@ -159,7 +144,6 @@ class MessageRepository(Protocol):
         limit: int | None = None,
         before_id: int | None = None,
     ) -> list[dict[str, Any]]: ...
-
 
 @runtime_checkable
 class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository, Protocol):
@@ -301,7 +285,6 @@ class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository,
         message_limit: int | None = None,
         before_message_id: int | None = None,
     ) -> dict[str, Any] | None: ...
-
 
 __all__ = [
     "MessageRepository",

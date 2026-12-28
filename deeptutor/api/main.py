@@ -130,15 +130,6 @@ async def lifespan(app: FastAPI):
             emit_task_event=get_task_stream_manager().emit,
         )
     migration_reports = await application_container.run_startup_data_migrations()
-    legacy_reports = migration_reports["legacy_chat"]
-    migrated_reports = [report for report in legacy_reports if report.get("source_hash")]
-    if migrated_reports:
-        logger.info(
-            "Legacy chat migration complete: imported=%s skipped=%s archived=%s",
-            sum(int(report.get("imported") or 0) for report in migrated_reports),
-            sum(int(report.get("skipped") or 0) for report in migrated_reports),
-            [report.get("archived_to", "") for report in migrated_reports],
-        )
     workspace_migrated = sum(
         int(report.get("migrated") or 0) for report in migration_reports["workspace_preferences"]
     )
@@ -227,7 +218,6 @@ async def lifespan(app: FastAPI):
         logger.warning(f"Failed to stop EventBus: {e}")
 
 
-from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
 
 app = FastAPI(
     title="DeepTutor API",
@@ -253,8 +243,6 @@ async def access_error_handler(request: Request, exc: AccessError):
 async def module_unavailable_handler(request: Request, exc: ModuleUnavailable):
     return JSONResponse(status_code=409, content={"detail": str(exc)})
 
-
-app.add_middleware(WorkspaceActivityMiddleware)
 
 
 @app.middleware("http")

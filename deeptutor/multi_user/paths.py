@@ -47,26 +47,6 @@ def local_admin_user() -> CurrentUser:
     )
 
 
-def scope_for_user(user_id: str = LOCAL_ADMIN_ID, *, is_admin: bool = True) -> UserScope:
-    del user_id, is_admin
-    return admin_scope()
-
-
-def ensure_scope_workspace(scope: UserScope) -> Path:
-    """Create the workspace tree for *scope* at its own root."""
-    root = scope.root.resolve()
-    PathService(workspace_root=root).ensure_all_directories()
-    (root / "knowledge_bases").mkdir(parents=True, exist_ok=True)
-    (root / "memory").mkdir(parents=True, exist_ok=True)
-    return root
-
-
-def ensure_system_dirs() -> None:
-    secrets_root = SYSTEM_ROOT / USER_SECRETS_DIRNAME
-    secrets_root.mkdir(parents=True, exist_ok=True)
-    os.chmod(secrets_root, stat.S_IRWXU)
-
-
 def get_path_service_for_scope(scope: UserScope) -> PathService:
     key = scope.cache_key
     service = _path_services.get(key)
@@ -99,35 +79,8 @@ def get_owner_path_service() -> PathService:
     return _resolve_owner()[1]
 
 
-def owner_secrets_dir(owner_id: str, *, system_root: Path | None = None) -> Path:
-    """Secrets directory of a *named* owner, independent of the request scope."""
-    # SYSTEM_ROOT is read per call so a monkey-patched root (tests) is honored.
-    secrets_root = (system_root if system_root is not None else SYSTEM_ROOT) / USER_SECRETS_DIRNAME
-    owner_dir = secrets_root / (owner_id or LOCAL_ADMIN_ID)
-    owner_dir.mkdir(parents=True, exist_ok=True)
-    for path in (secrets_root, owner_dir):
-        os.chmod(path, stat.S_IRWXU)
-    return owner_dir.resolve()
-
-
-def get_owner_secrets_dir(*, runtime_home: Path | None = None) -> Path:
-    """Owner-private directory for secrets the sandbox must never see.
-
-    An explicit ``runtime_home`` supports callers such as ``init --home`` that
-    switch homes after this module's deployment paths have been initialized.
-    """
-    return owner_secrets_dir(
-        current_owner_id(),
-        system_root=runtime_home / "data" / "system" if runtime_home is not None else None,
-    )
-
-
 def current_owner_id() -> str:
     """Id of the account owning the current scope."""
     return LOCAL_ADMIN_ID
 
 
-@contextmanager
-def user_context(user: CurrentUser | None = None) -> Iterator[None]:
-    del user
-    yield

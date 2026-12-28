@@ -62,18 +62,3 @@ def workspace_writer(function):
             return await function(*args, **kwargs)
 
     return guarded
-
-
-class WorkspaceActivityMiddleware:
-    """Hold an authenticated request's lock through its ASGI/background lifetime."""
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        try:
-            await self.app(scope, receive, send)
-        finally:
-            handle = scope.get("state", {}).pop("workspace_activity", None)
-            if handle is not None:
-                handle.close()

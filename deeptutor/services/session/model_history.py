@@ -250,21 +250,3 @@ def replay_history(
     return messages
 
 
-def complete_tool_results(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Close calls interrupted before their results could be admitted."""
-    result = deepcopy(messages)
-    pending: dict[str, None] = {}
-    for message in result:
-        for call in message.get("tool_calls") or []:
-            pending[call["id"]] = None
-        if message.get("role") == "tool":
-            pending.pop(message.get("tool_call_id"), None)
-    for call_id in pending:
-        result.append(
-            {
-                "role": "tool",
-                "tool_call_id": call_id,
-                "content": "The turn was interrupted before this tool result was available. Do not assume it succeeded.",
-            }
-        )
-    return result

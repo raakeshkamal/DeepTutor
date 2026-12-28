@@ -58,21 +58,6 @@ def capability_description_i18n(name: str, fallback: str = "") -> dict[str, str]
     return {"en": fallback}
 
 
-def tool_description_i18n(name: str, fallback: str = "") -> dict[str, str]:
-    values = _TOOL_DESCRIPTIONS.get(name)
-    if values:
-        return dict(values)
-    return {"en": fallback}
-
-
-def localized_description(values: dict[str, str], language: str) -> str:
-    """One language ships, so the English value is the answer."""
-    del language
-    return values.get("en") or ""
-
-
 __all__ = [
     "capability_description_i18n",
-    "localized_description",
-    "tool_description_i18n",
 ]

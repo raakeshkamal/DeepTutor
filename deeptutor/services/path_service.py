@@ -293,8 +293,6 @@ class PathService:
         base = self.get_workspace_feature_dir(cast(WorkspaceFeature, root_name))
         return base / child_name if child_name else base
 
-    def get_session_file(self, module: str) -> Path:
-        return self.get_agent_dir(module) / "sessions.json"
 
     def get_task_dir(self, module: str, task_id: str) -> Path:
         return self.get_agent_dir(module) / task_id
@@ -361,8 +359,6 @@ class PathService:
     def get_solve_dir(self) -> Path:
         return self.get_chat_feature_dir("deep_solve")
 
-    def get_solve_session_file(self) -> Path:
-        return self.get_session_file("solve")
 
     def get_solve_task_dir(self, task_id: str) -> Path:
         return self.get_task_dir("solve", task_id)
@@ -370,8 +366,6 @@ class PathService:
     def get_chat_dir(self) -> Path:
         return self.get_chat_feature_dir("chat")
 
-    def get_chat_session_file(self) -> Path:
-        return self.get_session_file("chat")
 
     def get_question_dir(self) -> Path:
         return self.get_chat_feature_dir("deep_question")

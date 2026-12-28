@@ -2343,25 +2343,6 @@ class SQLiteSessionStore:
             messages,
         )
 
-    async def import_legacy_session(
-        self,
-        session_id: str,
-        title: str,
-        created_at: float,
-        updated_at: float,
-        preferences: dict[str, Any],
-        messages: list[dict[str, Any]],
-    ) -> dict[str, Any]:
-        """Import one v1 JSON chat without overwriting an existing session."""
-
-        return await self.import_session(
-            session_id,
-            title,
-            created_at,
-            updated_at,
-            preferences,
-            messages,
-        )
 
     def _detach_threads_for_messages_sync(
         self,

@@ -105,7 +105,6 @@ class ApplicationContainer:
         settings = CoordinationSettings.from_runtime_settings(
             load_system_settings(), load_integrations_settings()
         )
-        coordinator: RuntimeCoordinator
         coordinator: RuntimeCoordinator = MemoryCoordinator(
             lease_ttl_seconds=settings.lease_ttl_seconds
         )
@@ -189,30 +188,6 @@ class ApplicationContainer:
             except WorkspaceError:
                 continue
 
-    async def migrate_legacy_chat(self, *, dry_run: bool = False) -> dict[str, Any]:
-        """Migrate the current scope's removed v1 JSON chat store."""
-
-        from deeptutor.services.path_service import get_path_service
-        from deeptutor.services.session.legacy_migration import (
-            LegacyChatSessionMigrator,
-        )
-
-        paths = get_path_service()
-        migrator = LegacyChatSessionMigrator(
-            self.store_provider.get(),
-            paths.get_session_file("chat"),
-            paths.get_user_root() / "archive" / "legacy-chat",
-        )
-        return (await migrator.migrate(dry_run=dry_run)).to_dict()
-
-    async def migrate_all_legacy_chats(self, *, dry_run: bool = False) -> list[dict[str, Any]]:
-        """Migrate admin and every registered local user scope."""
-
-        from deeptutor.services.session.legacy_migration import (
-            migrate_all_legacy_chat_scopes,
-        )
-
-        return await migrate_all_legacy_chat_scopes(dry_run=dry_run)
 
     async def migrate_all_workspace_preferences(self) -> list[dict[str, Any]]:
         """Upgrade legacy Reading/Mastery metadata in the local workspace."""
@@ -231,17 +206,12 @@ class ApplicationContainer:
             activity.close()
         return [{"user_id": user.id, "scope": user.scope.cache_key, "migrated": migrated}]
 
-    async def adopt_all_book_chat_sessions(self) -> list[dict[str, Any]]:
-        # mastery-only: deeptutor.book.chat_sessions was removed
-        return None
 
     async def run_startup_data_migrations(self) -> dict[str, list[dict[str, Any]]]:
         """Run every idempotent migration shared by all server launch modes."""
 
         result = {
-            "legacy_chat": await self.migrate_all_legacy_chats(),
             "workspace_preferences": await self.migrate_all_workspace_preferences(),
-            "book_chats": await self.adopt_all_book_chat_sessions(),
         }
         from deeptutor.services.workspace.models import WorkspaceError
         from deeptutor.services.workspace.session_move import migrate_legacy_bindings
@@ -284,11 +254,6 @@ def get_application_container() -> ApplicationContainer:
     return _default_container
 
 
-def set_application_container(container: ApplicationContainer | None) -> None:
-    global _default_container
-    _default_container = container
-
-
 async def close_application_container() -> None:
     """Close an existing default runtime without constructing one for cleanup."""
     global _default_container
@@ -307,6 +272,5 @@ __all__ = [
     "RuntimeRegistry",
     "StoreProvider",
     "get_application_container",
-    "set_application_container",
     "close_application_container",
 ]
