@@ -90,9 +90,6 @@ __all__ = [
     "CATALOG_SECRET_MASK",
     "redact_catalog_secrets",
     "restore_catalog_secrets",
-    "ConfigTestRunner",
-    "TestRun",
-    "get_config_test_runner",
     "HTTP_KEEP_ALIVE_TIMEOUT",
     "SETTINGS_DERIVED_ENV_KEYS",
     "ChatAttachmentLimits",
@@ -146,7 +143,4 @@ def __getattr__(name: str):
     if name in {"KnowledgeBaseConfigService", "get_kb_config_service"}:
         module = importlib.import_module(f"{__name__}.knowledge_base_config")
         return getattr(module, name)
-    if name in {"ConfigTestRunner", "TestRun", "get_config_test_runner"}:
-        test_runner = importlib.import_module(f"{__name__}.test_runner")
-        return getattr(test_runner, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -1378,22 +1378,6 @@ def _lightrag_server_config_payload() -> dict:
     }
 
 
-@router.get("/knowledge-bases/rag-pipelines/{provider}/preflight")
-async def get_rag_pipeline_preflight(provider: str):
-    """Check whether ``provider`` can run in the current environment.
-
-    Returns ``{ok, checks:[{key,label,ok,detail,optional}]}`` — package
-    install, API key, and active model requirements per engine.
-    """
-    try:
-        from deeptutor.services.rag.preflight import engine_preflight
-
-        return engine_preflight(provider)
-    except Exception as e:
-        logger.error(f"Error running preflight for '{provider}': {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 # Model kinds an engine page is allowed to read/switch. ``vision`` is not a
 # catalog service (it rides on the active chat model), so it is intentionally
 # excluded here.
