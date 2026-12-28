@@ -84,9 +84,6 @@ const QuestionBankPicker = dynamic(
   () => import("@/components/chat/QuestionBankPicker"),
   { ssr: false },
 );
-const PersonaPicker = dynamic(() => import("@/components/chat/PersonaPicker"), {
-  ssr: false,
-});
 const MemoryPicker = dynamic(() => import("@/components/chat/MemoryPicker"), {
   ssr: false,
 });
@@ -127,7 +124,6 @@ export interface StandaloneComposerSubmission {
   bookReferences: BookReferencePayload[];
   questionNotebookReferences: number[];
   memoryReferences: SpaceMemoryFile[];
-  persona: string | null;
   llmSelection: LLMSelection | null;
   /**
    * How many times DeepTutor may consult the selected agent this turn, or
@@ -181,17 +177,8 @@ interface StandaloneComposerProps {
   llmSelection?: LLMSelection | null;
   onLLMSelectionChange?: (selection: LLMSelection | null) => void;
   /**
-   * The persona pinned for this conversation. Session-level like the KB scope
-   * above: passing the pair mounts the toolbar's persona chip (and with it the
-   * `/persona` slash command), omitting it leaves persona as the one-shot the
-   * "+" menu offers. `ChatComposer` gates the chip on the setter's presence.
-   */
-  personaSelection?: string;
-  onPersonaSelectionChange?: (persona: string) => void;
-  /**
    * Which of the workspace's skills and MCP servers this conversation narrows
-   * itself to, and what there is to narrow. Session-level like the persona
-   * above: pass the trio and the "+" menu grows the Skills and MCP entries,
+   * itself to, and what there is to narrow. Session-level like the KB scope above: pass the trio and the "+" menu grows the Skills and MCP entries,
    * omit it and the conversation keeps inheriting its workspace untouched.
    * `ChatComposer` needs both halves — it hides an entry whose catalog is
    * empty — which is why a surface that passed neither showed no picker at all
@@ -236,8 +223,6 @@ function StandaloneComposerImpl({
   onKnowledgeBasesChange,
   llmSelection: controlledLLMSelection,
   onLLMSelectionChange,
-  personaSelection,
-  onPersonaSelectionChange,
   resourceCatalog,
   resourceSelection,
   onResourceSelectionChange,
@@ -302,7 +287,6 @@ function StandaloneComposerImpl({
   const [selectedQuestionEntries, setSelectedQuestionEntries] = useState<
     SelectedQuestionEntry[]
   >([]);
-  const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
   const [selectedMemoryFiles, setSelectedMemoryFiles] = useState<
     SpaceMemoryFile[]
   >([]);
@@ -311,11 +295,7 @@ function StandaloneComposerImpl({
   const [showBookPicker, setShowBookPicker] = useState(false);
   const [showHistoryPicker, setShowHistoryPicker] = useState(false);
   const [showQuestionBankPicker, setShowQuestionBankPicker] = useState(false);
-  const [showPersonaPicker, setShowPersonaPicker] = useState(false);
   const [showMemoryPicker, setShowMemoryPicker] = useState(false);
-  // Chrome for the toolbar's persona chip. Local even when the value itself is
-  // the caller's: whether a dropdown is open is nobody else's business.
-  const [personaSelectorOpen, setPersonaSelectorOpen] = useState(false);
 
   // ── Shared data (KBs + LLMs) ──────────────────────────────────
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBaseSummary[]>(
@@ -619,7 +599,6 @@ function StandaloneComposerImpl({
     };
   }, []);
 
-  const handleClearPersona = useCallback(() => setSelectedPersona(null), []);
   const handleToggleMemoryFile = useCallback((file: SpaceMemoryFile) => {
     setSelectedMemoryFiles((prev) =>
       prev.includes(file) ? prev.filter((f) => f !== file) : [...prev, file],
@@ -685,7 +664,6 @@ function StandaloneComposerImpl({
         selectedBookReferences.length > 0 ||
         selectedHistorySessions.length > 0 ||
         selectedQuestionEntries.length > 0 ||
-        !!selectedPersona ||
         selectedMemoryFiles.length > 0;
       if (!content.trim() && !hasReferences) return;
 
@@ -723,7 +701,6 @@ function StandaloneComposerImpl({
         bookReferences: selectedBooksToPayload(selectedBookReferences),
         questionNotebookReferences: selectedQuestionEntries.map((e) => e.id),
         memoryReferences: [...selectedMemoryFiles],
-        persona: selectedPersona,
         llmSelection,
         subagentBudget: selectedAgent ? subagentBudget : null,
       });
@@ -737,7 +714,6 @@ function StandaloneComposerImpl({
       if (!resourceReuse.policy.books) setSelectedBookReferences([]);
       if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
       if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
-      if (!resourceReuse.policy.persona) setSelectedPersona(null);
       applyKnowledgeBases(retainedKnowledgeBases(selectedKnowledgeBases, agentNameSet, resourceReuse.policy));
       if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
       if (onResourceSelectionChange) {
@@ -767,7 +743,6 @@ function StandaloneComposerImpl({
       selectedHistorySessions,
       selectedKnowledgeBases,
       selectedMemoryFiles,
-      selectedPersona,
       selectedQuestionEntries,
       subagentBudget,
       visualizeConfig,
@@ -857,13 +832,9 @@ function StandaloneComposerImpl({
         onSelectAgent={handleSelectAgent}
         subagentBudget={subagentBudget}
         onSubagentBudgetChange={setSubagentBudget}
-        personaSelection={personaSelection}
-        onPersonaSelectionChange={onPersonaSelectionChange}
         resourceCatalog={resourceCatalog}
         resourceSelection={resourceSelection}
         onResourceSelectionChange={onResourceSelectionChange}
-        personaSelectorOpen={personaSelectorOpen}
-        onPersonaSelectorOpenChange={setPersonaSelectorOpen}
         llmOptions={llmOptions}
         activeLLMDefault={activeLLMDefault}
         llmSelection={llmSelection}
@@ -873,7 +844,6 @@ function StandaloneComposerImpl({
         selectedHistorySessions={selectedHistorySessions}
         selectedAgentSessions={[]}
         selectedQuestionEntries={selectedQuestionEntries}
-        selectedPersona={selectedPersona}
         selectedMemoryFiles={selectedMemoryFiles}
         selectedKnowledgeBases={selectedKbOnly}
         isStreaming={isStreaming}
@@ -892,9 +862,7 @@ function StandaloneComposerImpl({
         agentsAvailable={agentsAvailable}
         onSelectAgentsPicker={() => {}}
         onSelectQuestionBankPicker={() => setShowQuestionBankPicker(true)}
-        onSelectPersonaPicker={() => setShowPersonaPicker(true)}
         onSelectMemoryPicker={() => setShowMemoryPicker(true)}
-        onClearPersona={handleClearPersona}
         onToggleMemoryFile={handleToggleMemoryFile}
         onSend={handleSend}
         onRemoveAttachment={removeAttachment}
@@ -953,18 +921,6 @@ function StandaloneComposerImpl({
         onApply={(entries: SelectedQuestionEntry[]) => {
           setSelectedQuestionEntries(entries);
           setShowQuestionBankPicker(false);
-        }}
-      />
-      <PersonaPicker
-        open={showPersonaPicker}
-        initialPersona={selectedPersona}
-        onClose={() => {
-          setShowPersonaPicker(false);
-          setSpaceMenuOpen(true);
-        }}
-        onApply={(persona: string | null) => {
-          setSelectedPersona(persona);
-          setShowPersonaPicker(false);
         }}
       />
       <MemoryPicker

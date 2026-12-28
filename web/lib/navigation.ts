@@ -6,7 +6,6 @@ export type NavigationCategory = 'home' | 'learning' | 'resources' | 'personaliz
 export const PERSONALIZATION_ROOTS = [
   '/personalization',
   '/agents',
-  '/space/personas',
   '/space/skills',
   '/space/mcp',
   '/space/cli-apps',

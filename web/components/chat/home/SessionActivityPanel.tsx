@@ -21,7 +21,6 @@ import {
   History,
   Paperclip,
   Sparkles,
-  UserRound,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -141,12 +140,6 @@ const SPACE_CATEGORIES: Record<string, SpaceCategoryDef> = {
     label: "Question bank",
     icon: ClipboardList,
   },
-  persona: {
-    key: "persona",
-    href: "/space/personas",
-    label: "Persona",
-    icon: UserRound,
-  },
   memory: {
     key: "memory",
     href: "/memory",
@@ -229,19 +222,6 @@ export function ActivityBody({
       >
         {space.questionEntryIds.map((id) => (
           <SpaceItemRow key={id} title={t("Question #{{n}}", { n: id })} />
-        ))}
-      </SpaceSubsection>,
-    );
-  }
-  if (space.personas.length > 0) {
-    spaceSubsections.push(
-      <SpaceSubsection
-        key="persona"
-        category={SPACE_CATEGORIES.persona}
-        count={space.personas.length}
-      >
-        {space.personas.map((persona) => (
-          <SpaceItemRow key={persona} title={persona} />
         ))}
       </SpaceSubsection>,
     );

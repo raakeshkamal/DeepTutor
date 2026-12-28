@@ -98,7 +98,7 @@ class ToolPromptComposer:
     def format_list_with_usage(self, hints: list[ToolHintEntry]) -> str:
         """Per-tool bullet that includes ``when_to_use`` and ``input_format``.
 
-        Used by the chat persona prompt so the LLM has enough per-tool
+        Used by the chat prompt so the LLM has enough per-tool
         guidance to decide *whether* to call it, not just *what it is*.
         Tools without a ``short_description`` are skipped entirely so the
         block never carries empty bullets.

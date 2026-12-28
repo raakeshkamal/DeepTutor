@@ -160,7 +160,6 @@ function FollowupChatComposerImpl({
         historyReferences: submission.historyReferences,
         bookReferences: submission.bookReferences,
         questionNotebookReferences: submission.questionNotebookReferences,
-        persona: submission.persona ?? undefined,
         llmSelection: submission.llmSelection,
         skills: thread.resourceSelection.skills,
         mcp: thread.resourceSelection.mcp,

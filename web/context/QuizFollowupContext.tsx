@@ -147,8 +147,6 @@ export interface SendMessageInput {
   historyReferences?: string[];
   bookReferences?: { book_id: string; page_ids: string[] }[];
   questionNotebookReferences?: number[];
-  /** Behavior persona name to apply for this turn (single, optional). */
-  persona?: string;
   /** Pinned LLM selection — when null/undefined the server default applies. */
   llmSelection?: LLMSelection | null;
   /** Skills and MCP connectors the turn may use; empty means none narrowed. */
@@ -543,12 +541,6 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         history_references: input.historyReferences,
         book_references: input.bookReferences,
         question_notebook_references: input.questionNotebookReferences,
-        // Always send the key (possibly ""): an absent key makes the backend
-        // fall back to the session's stored persona preference, which would
-        // turn this surface's deliberately per-turn persona into a sticky
-        // one. Explicit "" keeps each follow-up turn persona-free unless
-        // picked for that turn.
-        persona: input.persona ?? "",
         llm_selection: input.llmSelection ?? null,
       });
     },

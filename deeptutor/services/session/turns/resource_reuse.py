@@ -13,6 +13,6 @@ def apply_resource_reuse(
         preferences["knowledge_bases"] = [
             name for name in preferences.get("knowledge_bases", []) if name in allowed
         ]
-    for kind in ("persona", "skills", "mcp"):
+    for kind in ("skills", "mcp"):
         if reuse.get(kind) is False and kind in preferences:
-            preferences[kind] = "" if kind == "persona" else []
+            preferences[kind] = []

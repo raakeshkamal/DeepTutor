@@ -20,7 +20,6 @@ export type DashKey =
   | "chat_history"
   | "journal"
   | "question_bank"
-  | "personas"
   | "skills"
   | "mcp"
   | "cli_apps"

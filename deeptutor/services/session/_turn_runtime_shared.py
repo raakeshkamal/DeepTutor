@@ -611,7 +611,6 @@ def _request_snapshot_metadata(
     history_references: list[Any],
     question_notebook_references: list[Any],
     book_references: list[Any],
-    persona: str,
     memory_references: Sequence[str],
     llm_selection: dict[str, str] | None,
 ) -> dict[str, Any]:
@@ -624,7 +623,7 @@ def _request_snapshot_metadata(
         "language": str(payload.get("language", "en") or "en"),
         # Keep empty values too. A failed turn can be resent after the
         # conversation preferences have changed; absence would otherwise
-        # cause the retry to pick up the newer tools, sources, or persona.
+        # cause the retry to pick up the newer tools or sources.
         "config": dict(config),
         "historyReferences": list(history_references),
         "questionNotebookReferences": list(question_notebook_references),
@@ -632,7 +631,6 @@ def _request_snapshot_metadata(
         "memoryReferences": list(memory_references),
         "skills": _string_list(payload.get("skills")),
         "mcp": _string_list(payload.get("mcp")),
-        "persona": persona,
     }
     for payload_key, snapshot_key in (
         ("workspace_id", "workspaceId"),

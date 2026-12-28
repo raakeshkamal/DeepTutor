@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 
 /**
  * Shared header for the fullscreen context pickers (History, Books, Memory,
- * My Agents, Persona, Question Bank). Every picker used to hand-roll the same
+ * My Agents, Question Bank). Every picker used to hand-roll the same
  * three-line header: an all-caps, wide-tracked "eyebrow" kind label, a title,
  * and a subtitle.
  *

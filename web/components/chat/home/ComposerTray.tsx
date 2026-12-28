@@ -22,7 +22,6 @@ import {
   TraySearch,
   type TrayPlacement,
 } from "./ComposerTrayMenu";
-import AnswerModeMenu, { type AnswerModeProps } from "./AnswerModeMenu";
 import { ConnectorHubIcon, SkillDeckIcon, modeIcon } from "./ComposerIcons";
 import type { ComposerControls } from "@/lib/page-customization";
 import { useTrayFold } from "./ComposerTrayFold";
@@ -132,7 +131,6 @@ export function ComposerTray({
   mode,
   resources,
   create,
-  answer,
   end,
 }: {
   /** Lists open toward the page's free space: below on the home screen, above in a conversation. */
@@ -141,13 +139,12 @@ export function ComposerTray({
   mode?: TrayMode;
   resources?: TrayResources;
   create?: TrayCreate;
-  answer?: AnswerModeProps;
   /** A surface's own control for the far end, where who answers sits. */
   end?: ReactNode;
 }) {
   const { t } = useTranslation();
   const rowId = useId();
-  const fold = useTrayFold(Boolean(answer?.open));
+  const fold = useTrayFold(false);
   const gripLabel = fold.away ? t("Expand") : t("Collapse");
   return (
     <m.div
@@ -178,7 +175,6 @@ export function ComposerTray({
         {resources && controls?.skills !== false && <SkillsMenu {...resources} placement={placement} />}
         {resources && controls?.mcp !== false && <ConnectorsMenu {...resources} placement={placement} />}
         {create && controls?.create !== false && <CreateMenu {...create} placement={placement} />}
-        {answer && controls?.preferences !== false && <AnswerModeMenu {...answer} placement={placement} />}
         {end}
       </div>
     </m.div>
@@ -387,8 +383,8 @@ function ConnectorsMenu({ catalog, selection, onChange, placement }: TrayResourc
 }
 
 /**
- * Create mode: picking Skill or Persona drops a lead chip ("create skill" /
- * "create persona") that turns every following turn into authoring that
+ * Create mode: picking Skill drops a lead chip ("create skill") that turns
+ * every following turn into authoring that
  * artifact — see `ComposerLead` and `ChatComposer`'s `createToken`. Picking
  * the kind already chosen clears it, the same toggle `ModeMenu` uses.
  */

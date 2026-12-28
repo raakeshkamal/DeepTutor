@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 /**
  * One row in the reference tree: an attachment, a Space reference, a
- * persona, etc. All kinds render identically (monochrome icon + kind
+ * etc. All kinds render identically (monochrome icon + kind
  * prefix + label) — visual uniformity is the point.
  */
 export interface ContextTreeItem {

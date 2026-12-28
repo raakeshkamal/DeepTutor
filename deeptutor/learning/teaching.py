@@ -152,7 +152,7 @@ def teaching_guidance(
             "Honor the learner's current explicit request over older preferences. "
             "Use fresh path preferences over conflicting historical summaries or legacy style notes; "
             "do not resurrect corrected or removed requests from memory. "
-            "Persona and skill teaching styles are compatible defaults, not competing obligations. "
+            "Teaching styles are compatible defaults, not competing obligations. "
             "Apply pacing as a preference, not a rigid chunk counter: choose the next useful "
             "explanation or assessment within the current objective and mode. "
             "Do not force filler teaching, diagnostic tests or immediate quizzes merely because "

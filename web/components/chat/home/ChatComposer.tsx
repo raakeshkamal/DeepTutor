@@ -63,7 +63,6 @@ import ModelSelector from "./ModelSelector";
 import ReasoningEffortSelector from "./ReasoningEffortSelector";
 import styles from "./ChatComposer.module.css";
 import { ComposerTray, type TrayCreate, type TrayMode } from "./ComposerTray";
-import type { AnswerModeProps } from "./AnswerModeMenu";
 import type { LeadToken } from "./ComposerLead";
 import { modeIcon } from "./ComposerIcons";
 import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
@@ -82,7 +81,6 @@ type SpaceSelectionCounts = {
   books: number;
   reading: number;
   questionBank: number;
-  persona: number;
   memory: number;
 };
 import type { ContextTreeItem } from "./ContextReferenceTree";
@@ -232,7 +230,6 @@ export default memo(function ChatComposer({
   selectedHistorySessions,
   selectedAgentSessions,
   selectedQuestionEntries,
-  selectedPersona,
   selectedMemoryFiles,
   selectedKnowledgeBases,
   isStreaming,
@@ -252,13 +249,7 @@ export default memo(function ChatComposer({
   onSelectHistoryPicker,
   onSelectAgentsPicker,
   onSelectQuestionBankPicker,
-  onSelectPersonaPicker,
   onSelectMemoryPicker,
-  onClearPersona,
-  personaSelection,
-  onPersonaSelectionChange,
-  personaSelectorOpen,
-  onPersonaSelectorOpenChange,
   replyLanguageOverride,
   replyLanguageOptions,
   replyLanguageDefaultLabel,
@@ -344,7 +335,6 @@ export default memo(function ChatComposer({
   selectedHistorySessions: SelectedHistorySession[];
   selectedAgentSessions: SelectedHistorySession[];
   selectedQuestionEntries: SelectedQuestionEntry[];
-  selectedPersona: string | null;
   selectedMemoryFiles: SpaceMemoryFile[];
   selectedKnowledgeBases: string[];
   isStreaming: boolean;
@@ -375,19 +365,7 @@ export default memo(function ChatComposer({
   onSelectHistoryPicker: () => void;
   onSelectAgentsPicker: () => void;
   onSelectQuestionBankPicker: () => void;
-  onSelectPersonaPicker: () => void;
   onSelectMemoryPicker: () => void;
-  onClearPersona: () => void;
-  /**
-   * Session-persona wiring (main chat only). When `onPersonaSelectionChange`
-   * is provided, the tray's answer list offers response styles and the
-   * composer accepts `/persona`, which opens that list. The quiz follow-up
-   * surface omits these and keeps its per-turn persona picker flow.
-   */
-  personaSelection?: string;
-  onPersonaSelectionChange?: (persona: string) => void;
-  personaSelectorOpen?: boolean;
-  onPersonaSelectorOpenChange?: (open: boolean) => void;
   /** Main chat's session-level reply language, selected via /language. */
   replyLanguageOverride?: string | null;
   replyLanguageOptions?: readonly { value: string; label: string }[];
@@ -913,11 +891,11 @@ export default memo(function ChatComposer({
   const taskPanelPending = useRef(false);
   useEffect(() => {
     // Let users finish selecting tasks before the viewer changes the layout.
-    if (taskPanelPending.current && !spaceMenuOpen && !personaSelectorOpen) {
+    if (taskPanelPending.current && !spaceMenuOpen) {
       taskPanelPending.current = false;
       onTasksLinked?.();
     }
-  }, [spaceMenuOpen, personaSelectorOpen, onTasksLinked]);
+  }, [spaceMenuOpen, onTasksLinked]);
 
   const hasReferences =
     !!linkedTaskIds.length ||
@@ -927,7 +905,6 @@ export default memo(function ChatComposer({
     !!selectedHistorySessions.length ||
     !!selectedAgentSessions.length ||
     !!selectedQuestionEntries.length ||
-    !!selectedPersona ||
     !!selectedMemoryFiles.length;
 
   // `capabilityNeedsConfig && !capabilityConfigConfirmed` blocks send so the
@@ -972,7 +949,6 @@ export default memo(function ChatComposer({
       0,
     ),
     questionBank: selectedQuestionEntries.length,
-    persona: selectedPersona ? 1 : 0,
     memory: selectedMemoryFiles.length,
   };
   // One selection summary for files, references, and conversation resources.
@@ -1017,17 +993,6 @@ export default memo(function ChatComposer({
       label: entry.question,
       onRemove: () => onRemoveQuestion(entry.id),
     })),
-    ...(selectedPersona
-      ? [
-          {
-            key: "persona",
-            icon: UserRound,
-            kind: t("Persona"),
-            label: selectedPersona,
-            onRemove: onClearPersona,
-          } satisfies ContextTreeItem,
-        ]
-      : []),
     ...selectedMemoryFiles.map((file): ContextTreeItem => ({
       key: `mem-${file}`,
       icon: Brain,
@@ -1055,7 +1020,7 @@ export default memo(function ChatComposer({
   const trayMode: TrayMode | undefined = modeInTray
     ? { capabilities, value: activeCap.value, onChange: handleSelectCapability }
     : undefined;
-  // Create mode's own chip reads "Create Skill" / "Create Persona" and comes
+  // Create mode's own chip reads "Create Skill" and comes
   // before even the mode token: picking a kind already forced the mode back
   // to plain chat (see `trayCreate.onChange`), so the two never coexist, but
   // this keeps the ordering right the instant a mode is chosen afterwards —
@@ -1114,15 +1079,6 @@ export default memo(function ChatComposer({
         ]
       : []),
   ];
-  const answerMode: AnswerModeProps | undefined =
-    onPersonaSelectionChange
-      ? {
-          persona: { value: personaSelection ?? "", onChange: onPersonaSelectionChange },
-          // /persona opens this list; only when the parent can hear it close.
-          open: onPersonaSelectorOpenChange ? Boolean(personaSelectorOpen) : undefined,
-          onOpenChange: onPersonaSelectorOpenChange,
-        }
-      : undefined;
   const handleManualSend = useCallback(() => {
     if (isConfigBlocked) {
       // Don't silently fail — surface the config card so the user knows
@@ -1211,7 +1167,7 @@ export default memo(function ChatComposer({
   return (
     <div
       ref={composerRef}
-      className={`relative ${spaceMenuOpen || personaSelectorOpen ? "z-[61]" : "z-20"} mx-auto w-full shrink-0 ${
+      className={`relative ${spaceMenuOpen ? "z-[61]" : "z-20"} mx-auto w-full shrink-0 ${
         // Docked in a pane: the pane is the frame, so the composer keeps a
         // narrow margin instead of the page's wide gutter.
         docked ? "px-3 pb-3 pt-1" : `px-6 pb-5 ${hasMessages ? "pt-1 max-w-[960px]" : "max-w-[768px]"}`
@@ -1289,7 +1245,6 @@ export default memo(function ChatComposer({
             onSelectAgent={onSelectAgent}
             selectedCounts={spaceSelectionCounts}
             knowledgeAvailable={false}
-            personaAvailable={!onPersonaSelectionChange}
             onSelectAttach={handlePickFiles}
             agentsAvailable={agentsAvailable}
             onSelectBookPicker={onSelectBookPicker}
@@ -1297,13 +1252,7 @@ export default memo(function ChatComposer({
             onSelectHistoryPicker={onSelectHistoryPicker}
             onSelectAgentsPicker={onSelectAgentsPicker}
             onSelectQuestionBankPicker={onSelectQuestionBankPicker}
-            onSelectPersonaPicker={onSelectPersonaPicker}
             onSelectMemoryPicker={onSelectMemoryPicker}
-            onOpenPersonaSelector={
-              onPersonaSelectionChange && onPersonaSelectorOpenChange
-                ? () => onPersonaSelectorOpenChange(true)
-                : undefined
-            }
             replyLanguageOverride={replyLanguageOverride}
             replyLanguageOptions={replyLanguageOptions}
             replyLanguageDefaultLabel={replyLanguageDefaultLabel}
@@ -1343,7 +1292,6 @@ export default memo(function ChatComposer({
                         query={query}
                         selectedCounts={spaceSelectionCounts}
                         knowledgeAvailable={false}
-                        personaAvailable={!onPersonaSelectionChange}
                         agentsAvailable={agentsAvailable}
                         readingAvailable={Boolean(onSelectReadingPicker)}
                         onSelectItem={(key) => {
@@ -1356,7 +1304,6 @@ export default memo(function ChatComposer({
                           else if (key === "reading") onSelectReadingPicker?.();
                           else if (key === "question_bank")
                             onSelectQuestionBankPicker();
-                          else if (key === "persona") onSelectPersonaPicker();
                           else if (key === "memory") onSelectMemoryPicker();
                         }}
                       />
@@ -1571,7 +1518,7 @@ export default memo(function ChatComposer({
             </div>
           </div>
         </div>
-        {trayMode || (resourceCatalog && resourceSelection && onResourceSelectionChange) || trayCreate || answerMode || trayEnd ? (
+        {trayMode || (resourceCatalog && resourceSelection && onResourceSelectionChange) || trayCreate || trayEnd ? (
           <ComposerTray
             controls={controls}
             placement={hasMessages || docked ? "up" : "down"}
@@ -1582,7 +1529,6 @@ export default memo(function ChatComposer({
                 : undefined
             }
             create={trayCreate}
-            answer={answerMode}
             end={trayEnd}
           />
         ) : null}

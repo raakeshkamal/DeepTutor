@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Database,
   Paperclip,
-  UserRound,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SPACE_ITEMS } from "@/lib/space-items";
@@ -22,7 +21,6 @@ type SelectableSpaceKey =
   | "books"
   | "reading"
   | "question_bank"
-  | "persona"
   | "memory";
 
 export interface ChatSpaceSelectionCounts {
@@ -33,7 +31,6 @@ export interface ChatSpaceSelectionCounts {
   books: number;
   reading: number;
   questionBank: number;
-  persona: number;
   memory: number;
 }
 
@@ -44,12 +41,7 @@ interface ChatSpaceMenuProps {
   /** Hide the Knowledge entry when no knowledge bases are configured. */
   knowledgeAvailable?: boolean;
   /**
-   * Hide the Persona entry. The main chat sets this to false — its
-   * persona lives in the standalone toolbar selector (and `/persona`),
-   * not in this menu. The quiz follow-up keeps the entry: this menu is
-   * its only persona entry point.
    */
-  personaAvailable?: boolean;
   /** Hide the My Agents entry (e.g. the quiz follow-up surface). */
   agentsAvailable?: boolean;
   /** Show imported Reading materials on surfaces that wire its picker. */
@@ -65,7 +57,6 @@ const ITEM_ORDER: SelectableSpaceKey[] = [
   "books",
   "reading",
   "question_bank",
-  "persona",
   "memory",
 ];
 
@@ -88,8 +79,6 @@ function countFor(
       return counts.reading;
     case "question_bank":
       return counts.questionBank;
-    case "persona":
-      return counts.persona;
     case "memory":
       return counts.memory;
     default:
@@ -102,7 +91,6 @@ export default memo(function ChatSpaceMenu({
   query = "",
   selectedCounts,
   knowledgeAvailable = true,
-  personaAvailable = true,
   agentsAvailable = true,
   readingAvailable = false,
   onSelectItem,
@@ -115,7 +103,6 @@ export default memo(function ChatSpaceMenu({
   // the same regardless of how SPACE_ITEMS may be reordered for navigation.
   const items = ITEM_ORDER.filter((key) => {
     if (key === "knowledge") return knowledgeAvailable;
-    if (key === "persona") return personaAvailable;
     if (key === "my_agents") return agentsAvailable;
     if (key === "reading") return readingAvailable;
     return true;
@@ -161,14 +148,6 @@ export default memo(function ChatSpaceMenu({
           label: "Reading",
           description: "Reference imported reading sections in chat.",
           icon: BookMarked,
-        };
-      }
-      if (key === "persona") {
-        return {
-          key,
-          label: "Persona",
-          description: "Apply a behavior persona for this turn.",
-          icon: UserRound,
         };
       }
       return SPACE_ITEMS.find((it) => it.key === key)!;

@@ -31,7 +31,6 @@ export interface StartTurnInput {
   memoryReferences?: MemoryReferences;
   skills?: string[];
   mcp?: string[];
-  persona?: string | null;
   llmSelection?: LLMSelection | null;
   workspaceMode?: string | null;
   masteryPathId?: string | null;
@@ -68,6 +67,5 @@ export interface LegacySendMessageArguments {
   config?: Record<string, unknown>;
   historyReferences?: string[];
   questionNotebookReferences?: number[];
-  persona?: string;
   memoryReferences?: MemoryReferences;
 }

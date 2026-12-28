@@ -22,7 +22,6 @@ import {
 } from "@/lib/creations-api";
 import { CREATE_KINDS, notifyCreationSaved } from "@/lib/creations";
 import { invalidateSkillsCache } from "@/lib/skills-api";
-import { invalidatePersonasCache } from "@/lib/personas-api";
 
 // Lazy-loaded like the Skills page's own viewer: the markdown deps only ship
 // once a draft card actually renders a body.
@@ -108,7 +107,6 @@ export const CreationDraftCard = memo(function CreationDraftCard({
       setSaved({ name: result.saved_name, replaced: result.replaced });
       setEditingFields(false);
       if (data.kind === "skill") invalidateSkillsCache();
-      else invalidatePersonasCache();
       notifyCreationSaved(data.kind);
     } catch (err) {
       if (err instanceof CreationApiError && err.status === 409) {

@@ -41,9 +41,6 @@ A small ``.tags.json`` file next to the user skill directories holds the
 canonical user-managed tag vocabulary so tags can be created, renamed, or
 deleted independently of the skills that use them.
 
-Behaviour/voice presets ("teacher", "peer", …) are NOT skills — they live in
-:mod:`deeptutor.services.persona` and are eagerly injected because a persona
-must shape the voice from the first token.
 """
 
 from __future__ import annotations

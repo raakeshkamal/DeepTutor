@@ -19,9 +19,6 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "en": {
         "api.content_required": "content is required",
         "api.invalid_channels_config": "Invalid channels config",
-        "api.persona_already_exists": "Persona already exists: {name}",
-        "api.persona_name_required": "Persona name is required",
-        "api.persona_not_found": "Persona not found: {name}",
         "api.soul_already_exists": "Soul '{name}' already exists",
         "api.soul_content_empty": "Custom soul content is empty",
         "api.soul_library_not_found": "Soul '{name}' not found in library",

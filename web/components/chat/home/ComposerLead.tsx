@@ -12,7 +12,7 @@ export interface LeadToken {
   /** What sort of thing it is, for the remove hint: "Skills", "MCP". */
   kind: string;
   /** Shown before the label in a different type treatment — only create
-   *  mode's "Create Skill" / "Create Persona" chip uses this today. */
+   *  mode's "Create Skill" chip uses this today. */
   prefix?: string;
   onRemove: () => void;
 }

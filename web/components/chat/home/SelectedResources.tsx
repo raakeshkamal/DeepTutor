@@ -18,7 +18,6 @@ const kinds: Record<string, ResourceKind> = {
   q: "question_bank",
   mem: "memory",
   kb: "knowledge",
-  persona: "persona",
 };
 export default function SelectedResources({
   items,

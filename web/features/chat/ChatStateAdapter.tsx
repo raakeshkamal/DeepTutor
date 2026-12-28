@@ -229,7 +229,7 @@ export interface ChatState {
   /** Note page this conversation is held beside (the notebook's companion);
    *  sent with every turn so the notes tools read and propose against it. */
   noteDocumentId: string | null;
-  /** Create mode: the artifact kind ("skill" | "persona") this conversation
+  /** Create mode: the artifact kind ("skill") this conversation
    *  is authoring, or null outside create mode. Sent on every turn (never
    *  reset after send — only an explicit removal or mode change clears it)
    *  and persisted on the session like `noteDocumentId`. */
@@ -240,9 +240,6 @@ export interface ChatState {
    *  that changed it mid-way would hand itself tools its kind withholds. */
   masterySessionMode: string | null;
   workspaceId: string | null;
-  /** Session-level persona preference; "" = Default (no persona). Applies
-   *  to every following message until changed (persisted on the session). */
-  personaSelection: string;
   /** Skills and MCP servers this conversation narrowed itself to. Empty means
    *  inherit — everything the workspace allows — which is what a conversation
    *  that never opened the pickers keeps sending. */
@@ -358,7 +355,6 @@ export interface MessageRequestSnapshot {
   masteryAnswer?: { question_id: string; text: string; answers?: Record<string, string> | null };
   masterySkip?: { question_id: string };
   timedMediaId?: string;
-  persona?: string;
   createTarget?: string | null;
   memoryReferences?: MemoryReferencePayload;
   llmSelection?: LLMSelection | null;
@@ -453,7 +449,6 @@ interface SessionSnapshot {
   noteDocumentId?: string | null;
   createTarget?: string | null;
   workspaceId?: string | null;
-  personaSelection?: string;
   resourceSelection?: ResourceSelection;
   language?: string;
   replyLanguageOverride?: string | null;
@@ -472,7 +467,6 @@ type Action =
   // composer omits it and means "the one on screen".
   | { type: "SET_MASTERY_PATH_ID"; masteryPathId: string | null; key?: string }
   | { type: "SET_MASTERY_SESSION_MODE"; mode: string | null; key?: string }
-  | { type: "SET_PERSONA_SELECTION"; persona: string }
   | { type: "SET_RESOURCE_SELECTION"; selection: ResourceSelection }
   | { type: "SET_CREATE_TARGET"; createTarget: string | null }
   | { type: "SET_LANGUAGE"; lang: string }
@@ -590,7 +584,6 @@ function createSessionEntry(
     noteDocumentId: null,
     createTarget: null,
     workspaceId: activeWorkspaceId() || null,
-    personaSelection: "",
     resourceSelection: emptyResourceSelection(),
     messages: [],
     messagesTotal: null,
@@ -931,11 +924,6 @@ function reduce(state: ProviderState, action: Action): ProviderState {
         },
       };
     }
-    case "SET_PERSONA_SELECTION":
-      return updateSelectedSession(state, (session) => ({
-        ...session,
-        personaSelection: action.persona,
-      }));
     case "SET_RESOURCE_SELECTION":
       return updateSelectedSession(state, (session) => ({
         ...session,
@@ -1507,10 +1495,6 @@ function reduce(state: ProviderState, action: Action): ProviderState {
                 ? action.createTarget
                 : existing.createTarget,
             workspaceId: action.workspaceId !== undefined ? action.workspaceId : existing.workspaceId,
-            personaSelection:
-              action.personaSelection !== undefined
-                ? action.personaSelection
-                : existing.personaSelection,
             resourceSelection:
               action.resourceSelection !== undefined
                 ? action.resourceSelection
@@ -1882,7 +1866,6 @@ interface ChatContextValue {
   setMasteryPathId: (masteryPathId: string | null) => void;
   /** What this mastery conversation is doing — see lib/mastery-mode. */
   setMasterySessionMode: (mode: string | null) => void;
-  setPersonaSelection: (persona: string) => void;
   setResourceSelection: (selection: ResourceSelection) => void;
   /** Create mode: the artifact kind this conversation authors towards, or
    *  null to leave it. */
@@ -1896,7 +1879,6 @@ interface ChatContextValue {
     historyReferences?: HistoryReferencePayload,
     options?: SendMessageOptions,
     questionNotebookReferences?: QuestionNotebookReferencePayload,
-    persona?: string,
     memoryReferences?: MemoryReferencePayload,
   ) => void;
   /** Hold a message sent while a turn runs; ``send`` is the turn it becomes
@@ -2121,10 +2103,6 @@ function hydrateRequestSnapshot(
   const questionNotebookReferences = asQuestionReferences(
     stored.questionNotebookReferences,
   );
-  const persona =
-    typeof stored.persona === "string" && stored.persona.length > 0
-      ? stored.persona
-      : "";
   const memoryReferences = asMemoryReferences(stored.memoryReferences);
   const bookReferences = normalizeBookReferences(stored.bookReferences);
   const readingReferences = normalizeReadingReferences(
@@ -2156,7 +2134,6 @@ function hydrateRequestSnapshot(
   if (readingReferences.length) {
     snapshot.readingReferences = readingReferences;
   }
-  if (persona) snapshot.persona = persona;
   if (memoryReferences.length) snapshot.memoryReferences = memoryReferences;
   if (llmSelection) snapshot.llmSelection = llmSelection;
   if (masteryPathId) snapshot.masteryPathId = masteryPathId;
@@ -3170,10 +3147,6 @@ export function ChatStateAdapterProvider({
             ? session.preferences.create_target || null
             : null,
         workspaceId: session.preferences?.workspace_id || null,
-        personaSelection:
-          typeof session.preferences?.persona === "string"
-            ? session.preferences.persona
-            : "",
         resourceSelection: {
           skills: asStringArray(session.preferences?.skills),
           mcp: asStringArray(session.preferences?.mcp),
@@ -3333,7 +3306,6 @@ export function ChatStateAdapterProvider({
       historyReferences?: HistoryReferencePayload,
       options?: SendMessageOptions,
       questionNotebookReferences?: QuestionNotebookReferencePayload,
-      persona?: string,
       memoryReferences?: MemoryReferencePayload,
     ) => {
       const generation = runtimeGeneration.current;
@@ -3388,12 +3360,6 @@ export function ChatStateAdapterProvider({
         replaySnapshot?.language ??
         session.replyLanguageOverride ??
         readStoredResponseLanguage();
-      // Persona resolution: replay snapshot wins; then an explicit per-call
-      // persona (quiz follow-up surface); then the session-level preference.
-      // Always a string — "" means Default / no persona.
-      const effectivePersona =
-        exactReplay ? (replaySnapshot?.persona ?? "") :
-        replaySnapshot?.persona ?? persona ?? session.personaSelection ?? "";
       // Replays retain the original resource selection, including one-turn choices.
       const effectiveResources =
         exactReplay ? (replaySnapshot?.resourceSelection ?? emptyResourceSelection()) :
@@ -3525,7 +3491,6 @@ export function ChatStateAdapterProvider({
         ...(options?.masteryAnswer ? { masteryAnswer: options.masteryAnswer } : {}),
         ...(options?.noteGeneration ? { noteGeneration: options.noteGeneration } : {}),
         ...(options?.masterySkip ? { masterySkip: options.masterySkip } : {}),
-        ...(effectivePersona ? { persona: effectivePersona } : {}),
         ...(effectiveCreateTarget ? { createTarget: effectiveCreateTarget } : {}),
         ...(effectiveMemoryReferences?.length
           ? { memoryReferences: [...effectiveMemoryReferences] }
@@ -3702,11 +3667,6 @@ export function ChatStateAdapterProvider({
         readingViewport: effectiveReadingTurnFields.reading_viewport ?? null,
         timedMediaId: effectiveTimedMediaId ?? null,
         timedMediaViewport: null,
-        // Always sent (possibly ""): an explicit key is the backend's signal
-        // to persist the value into session.preferences — "" clears back to
-        // Default. Omitting the key would make the backend fall back to the
-        // stored preference, so a clear could never propagate.
-        persona: effectivePersona,
         memoryReferences: effectiveMemoryReferences,
         llmSelection: effectiveLLMSelection,
         capabilityConfig: finalTurnConfig,
@@ -4041,7 +4001,6 @@ export function ChatStateAdapterProvider({
       noteDocumentId: current.noteDocumentId,
       createTarget: current.createTarget,
       workspaceId: current.workspaceId,
-      personaSelection: current.personaSelection,
       resourceSelection: current.resourceSelection,
       messages: current.messages,
       messagesTotal: current.messagesTotal,
@@ -4133,9 +4092,6 @@ export function ChatStateAdapterProvider({
     });
   }, []);
 
-  const setPersonaSelection = useCallback((persona: string) => {
-    dispatch({ type: "SET_PERSONA_SELECTION", persona });
-  }, []);
 
   const setResourceSelection = useCallback((selection: ResourceSelection) => {
     dispatch({ type: "SET_RESOURCE_SELECTION", selection });
@@ -4345,7 +4301,6 @@ export function ChatStateAdapterProvider({
         undefined,
         undefined,
         { parentMessageId: parentId, requestSnapshotOverride: requestSnapshot },
-        undefined,
         undefined,
         undefined,
       );
@@ -4572,7 +4527,6 @@ export function ChatStateAdapterProvider({
       setLLMSelection,
       setMasteryPathId,
       setMasterySessionMode,
-      setPersonaSelection,
       setResourceSelection,
       setCreateTarget,
       setLanguage,
@@ -4609,7 +4563,6 @@ export function ChatStateAdapterProvider({
       setLLMSelection,
       setMasteryPathId,
       setMasterySessionMode,
-      setPersonaSelection,
       setResourceSelection,
       setCreateTarget,
       setLanguage,

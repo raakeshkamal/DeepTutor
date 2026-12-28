@@ -156,7 +156,7 @@ export function TrayMenu({
           setRoom(roomFor(trigger, placement, align));
         }
       }
-      // The tray can move while unfolding for a controlled /persona command.
+      // The tray can move while unfolding for a controlled command.
       frame = requestAnimationFrame(place);
     };
     place();

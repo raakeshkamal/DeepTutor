@@ -9,8 +9,7 @@ import {
 } from "react";
 
 /**
- * Expansion state for the collapse-to-icon toolbar selectors (persona /
- * model). Expands on hover, focus or while the menu is open; on leave or
+ * Expansion state for the collapse-to-icon toolbar selectors (model). Expands on hover, focus or while the menu is open; on leave or
  * close it LINGERS for ~1.2s before collapsing, so the user can read the
  * (possibly just-changed) selection instead of having it snap shut.
  *

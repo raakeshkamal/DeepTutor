@@ -85,7 +85,6 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
     memory_references: input.memoryReferences ?? [],
     skills: input.skills ?? [],
     mcp: input.mcp ?? [],
-    persona: input.persona ?? null,
     llm_selection: input.llmSelection ?? null,
     workspace_mode: input.workspaceMode ?? null,
     mastery_path_id: input.masteryPathId ?? null,
@@ -133,7 +132,6 @@ export function legacySendMessageInput(
     capabilityConfig: legacy.config,
     historyReferences: legacy.historyReferences,
     questionNotebookReferences: legacy.questionNotebookReferences,
-    persona: legacy.persona,
     memoryReferences: legacy.memoryReferences,
   };
 }

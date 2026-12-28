@@ -7,18 +7,18 @@
 
 import { UserRound, Wand2, type LucideIcon } from "lucide-react";
 
-export type CreationKind = "skill" | "persona";
+export type CreationKind = "skill";
 
 export interface CreationKindDef {
   kind: CreationKind;
   icon: LucideIcon;
-  /** i18n key for the kind's own name — reuses the existing "Skill" / "Persona" entries. */
+  /** i18n key for the kind's own name — reuses the existing "Skill" entry. */
   labelKey: string;
   /** i18n key for the composer placeholder shown while this kind is being authored. */
   placeholderKey: string;
   /** i18n key for the one-line hint shown under the kind in the Create menu. */
   hintKey: string;
-  /** i18n key for the draft card's header ("Skill draft" / "Persona draft"). */
+  /** i18n key for the draft card's header ("Skill draft"). */
   draftHeaderKey: string;
   /** i18n key for the draft card's "manage your X" link label. */
   manageLabelKey: string;
@@ -37,22 +37,12 @@ export const CREATE_KINDS: Record<CreationKind, CreationKindDef> = {
     manageLabelKey: "composer.create.manageSkills",
     href: "/space/skills",
   },
-  persona: {
-    kind: "persona",
-    icon: UserRound,
-    labelKey: "Persona",
-    placeholderKey: "composer.create.placeholder.persona",
-    hintKey: "composer.tray.createHintPersona",
-    draftHeaderKey: "composer.create.draft.headerPersona",
-    manageLabelKey: "composer.create.managePersonas",
-    href: "/space/personas",
-  },
 };
 
-export const CREATION_KIND_ORDER: CreationKind[] = ["skill", "persona"];
+export const CREATION_KIND_ORDER: CreationKind[] = ["skill"];
 
 export function isCreationKind(value: unknown): value is CreationKind {
-  return value === "skill" || value === "persona";
+  return value === "skill";
 }
 
 /**

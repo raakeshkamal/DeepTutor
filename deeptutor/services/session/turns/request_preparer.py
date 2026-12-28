@@ -62,7 +62,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "memory_references": "memoryReferences",
     "skills": "skills",
     "mcp": "mcp",
-    "persona": "persona",
     "create_target": "createTarget",
     "llm_selection": "llmSelection",
     "workspace_mode": "workspaceMode",
@@ -178,7 +177,6 @@ class TurnRequestPreparer:
         payload = TurnRequest.model_validate(
             {key: value for key, value in payload.items() if key != "type"}
         ).to_payload()
-        persona_explicit = "persona" in payload
         if not payload.get("language"):
             from deeptutor.services.settings.interface_settings import (
                 get_response_language,
@@ -381,17 +379,8 @@ class TurnRequestPreparer:
             "mastery_path_lease_managed": mastery_lease_managed,
             "mastery_session_mode": mastery_session_mode,
         }
-        # Persona is a session-level preference (mirrors llm_selection): an
-        # explicit ``persona`` key in the payload — including an empty string,
-        # which means "Default" / no persona — wins and is persisted below.
-        # A course default is filled above only when that key was absent; with
-        # neither, the session's stored preference survives reloads.
-        persona_pref = str(
-            (payload.get("persona") if "persona" in payload else preferences.get("persona")) or ""
-        ).strip()
-        payload = {**payload, "persona": persona_pref}
         # Which skills and MCP servers this conversation narrowed itself to,
-        # resolved the same way as persona and the KB scope: an explicit key in
+        # resolved the same way as the KB scope: an explicit key in
         # the payload wins and is persisted below (an explicit empty list means
         # "back to everything the workspace allows"), an absent key keeps what
         # the conversation already chose so a reload does not widen its reach.
@@ -628,11 +617,8 @@ class TurnRequestPreparer:
                 )
         if llm_selection:
             preference_update["llm_selection"] = llm_selection
-        if persona_explicit:
-            # Persist explicit set AND explicit clear ("" = back to Default).
-            preference_update["persona"] = persona_pref
         if "create_target" in payload:
-            # Same explicit-set-and-explicit-clear shape as persona: the web
+            # The web
             # client sends create_target on every turn, so its presence alone
             # (including an empty/null clear) is what makes it durable.
             preference_update["create_target"] = payload.get("create_target") or ""

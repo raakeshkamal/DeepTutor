@@ -4,7 +4,6 @@ import {
   Bot,
   ClipboardList,
   History,
-  UserRound,
   Wand2,
   type LucideIcon,
 } from "lucide-react";
@@ -13,7 +12,6 @@ export type SpaceItemKey =
   | "chat_history"
   | "agents"
   | "question_bank"
-  | "personas"
   | "skills";
 
 export type SpaceMemoryFile = "summary" | "profile";
@@ -47,13 +45,6 @@ export const SPACE_ITEMS: SpaceItem[] = [
     label: "Question Bank",
     description: "Review and organize quiz questions across sessions.",
     icon: ClipboardList,
-  },
-  {
-    key: "personas",
-    href: "/space/personas",
-    label: "Personas",
-    description: "Behavior presets you can apply per chat turn.",
-    icon: UserRound,
   },
   {
     key: "skills",

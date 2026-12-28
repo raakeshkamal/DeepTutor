@@ -1,9 +1,9 @@
 """What create mode can author, and how each kind validates and publishes.
 
-A ``CreationKind`` is the only place that knows the difference between a
-Skill and a Persona. The loop capability, the ``propose_creation`` tool, the
+A ``CreationKind`` is the only place that knows how a kind validates and
+publishes. The loop capability, the ``propose_creation`` tool, the
 draft store, and the router all work through this adapter and never branch on
-kind — adding a third kind (e.g. a persona-adjacent "soul template") is
+kind — adding a second kind is
 adding a class here, not touching any of the shared plumbing.
 """
 
@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from deeptutor.services.creations.drafts import CreationDraft
 
-# Shared with SkillService/PersonaService's own slug rule so a name accepted
+# Shared with SkillService's own slug rule so a name accepted
 # here is guaranteed to be accepted by the service that ultimately writes it.
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 _TAG_RE = re.compile(r"^[a-z0-9][a-z0-9\- _]{0,31}$")
@@ -210,60 +210,9 @@ class SkillKind(CreationKind):
             shutil.rmtree(staging, ignore_errors=True)
 
 
-class PersonaKind(CreationKind):
-    key = "persona"
-    label = "Persona"
-    href = "/space/personas"
-
-    def normalize(self, fields: dict[str, Any]) -> dict[str, Any]:
-        # Tags and references are a Skill-only concept; a persona ignores them
-        # rather than rejecting a payload that still carries empty defaults.
-        name, description, content = _normalize_common(fields)
-        return {
-            "name": name,
-            "description": description,
-            "content": content,
-            "tags": [],
-            "references": [],
-        }
-
-    def name_in_use(self, name: str) -> bool:
-        from deeptutor.multi_user.paths import get_admin_path_service
-        from deeptutor.services.persona import PersonaNotFoundError, get_persona_service
-        from deeptutor.services.persona.service import PersonaService
-
-        service = get_persona_service()
-        try:
-            service.get_detail(name)
-            return True
-        except PersonaNotFoundError:
-            pass
-        admin_root = get_admin_path_service().get_workspace_dir() / "personas"
-        if admin_root.resolve() == service.root.resolve():
-            return False
-        try:
-            PersonaService(root=admin_root).get_detail(name)
-            return True
-        except PersonaNotFoundError:
-            return False
-
-    def list_names(self, limit: int = 60) -> list[str]:
-        from deeptutor.services.persona import get_persona_service
-
-        return [info.name for info in get_persona_service().list_personas()][:limit]
-
-    def publish(self, draft: "CreationDraft", *, replace: bool) -> str:
-        from deeptutor.services.persona import get_persona_service
-
-        service = get_persona_service()
-        if replace:
-            info = service.update(draft.name, description=draft.description, content=draft.content)
-        else:
-            info = service.create(draft.name, draft.description, draft.content)
-        return info.name
 
 
-CREATION_KINDS: dict[str, CreationKind] = {"skill": SkillKind(), "persona": PersonaKind()}
+CREATION_KINDS: dict[str, CreationKind] = {"skill": SkillKind()}
 
 
 def get_creation_kind(key: Any) -> CreationKind | None:
@@ -273,7 +222,6 @@ def get_creation_kind(key: Any) -> CreationKind | None:
 __all__ = [
     "CREATION_KINDS",
     "CreationKind",
-    "PersonaKind",
     "SkillKind",
     "get_creation_kind",
 ]

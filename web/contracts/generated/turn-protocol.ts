@@ -59,7 +59,6 @@ export type BlockId = string;
 export type Kind = string;
 export type ParentMessageId = number | null;
 export type PersistUserMessage = boolean;
-export type Persona = string | null;
 export type PreserveSessionPreferences = boolean;
 export type ProtocolVersion = "2.0";
 export type QuestionNotebookReferences = number[];
@@ -295,7 +294,6 @@ export interface StartTurnCommand {
   note_generation?: NoteGeneration | null;
   parent_message_id?: ParentMessageId;
   persist_user_message?: PersistUserMessage;
-  persona?: Persona;
   preserve_session_preferences?: PreserveSessionPreferences;
   protocol_version: ProtocolVersion;
   question_notebook_references?: QuestionNotebookReferences;

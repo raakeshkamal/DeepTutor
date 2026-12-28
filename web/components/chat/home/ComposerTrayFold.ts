@@ -84,7 +84,7 @@ interface Drag {
  * to whichever end it was thrown toward. A click on the grip, or anywhere on
  * the folded lip, does the same in one step.
  *
- * `summoned` is a list in the tray opened from elsewhere (`/persona`): the
+ * `summoned` is a list in the tray opened from elsewhere (`command`): the
  * sheet comes out for it and goes back when it closes, without touching the
  * preference.
  */

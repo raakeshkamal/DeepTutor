@@ -615,16 +615,7 @@ class TurnExecutor:
                 except (OSError, ValueError):
                     logger.exception("Unable to read the learning journal; preserving its file")
 
-            # Persona: at most one behaviour preset per turn, eagerly
-            # injected (a persona must shape the voice from the first
-            # token). Resolution: the user's own workspace first, then
-            # admin-authored presets for every role (personas carry no
-            # privileged workflow, so no grant gate applies).
             from deeptutor.multi_user.context import get_current_user
-            from deeptutor.services.persona import (
-                get_persona_service,
-                load_visible_for_context,
-            )
 
             current_user = get_current_user()
             learner_profile_prompt = ""
@@ -635,16 +626,6 @@ class TurnExecutor:
                 account = get_user_by_id(current_user.id)
                 if account and str(account[1].get("preset") or "standard") == "learner":
                     learner_profile_prompt = prompt_block(account[1].get("learner_profile"))
-            requested_persona = str(payload.get("persona") or "").strip()
-            persona_context = (
-                load_visible_for_context(
-                    requested_persona,
-                    workspace=get_persona_service(),
-                )
-                if requested_persona
-                else ""
-            )
-            active_persona = requested_persona if persona_context else ""
 
             from deeptutor.services.skill.runtime import skill_manifest
 
@@ -907,7 +888,6 @@ class TurnExecutor:
                             history_references=history_references,
                             question_notebook_references=question_notebook_references,
                             book_references=book_references,
-                            persona=active_persona,
                             memory_references=memory_references,
                             llm_selection=payload.get("llm_selection"),
                         ),
@@ -975,7 +955,6 @@ class TurnExecutor:
                 language=payload.get("language", "en"),
                 memory_context=memory_context,
                 learning_journal_context=learning_journal_context,
-                persona_context=persona_context,
                 sidebar_context=sidebar_system_context,
                 skills_manifest=skills_manifest,
                 source_manifest=source_manifest_text,
@@ -1043,7 +1022,6 @@ class TurnExecutor:
                     "memory_references": memory_references,
                     "question_bank_context": question_bank_context,
                     "memory_context": memory_context,
-                    "active_persona": active_persona,
                     "llm_selection": payload.get("llm_selection") or {},
                     "llm_model": str(getattr(llm_config, "model", "") or ""),
                     "llm_provider": str(getattr(llm_config, "provider_name", "") or ""),

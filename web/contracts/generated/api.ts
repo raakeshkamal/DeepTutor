@@ -5513,11 +5513,6 @@ export interface components {
        */
       readonly persist_user_message: boolean;
       /**
-       * Persona
-       * @default null
-       */
-      readonly persona: string | null;
-      /**
        * Preserve Session Preferences
        * @default false
        */

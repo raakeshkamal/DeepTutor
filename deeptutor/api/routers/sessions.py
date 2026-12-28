@@ -776,7 +776,6 @@ _TURN_PREFERENCE_FIELDS = (
     "tools",
     "skills",
     "mcp",
-    "persona",
     "create_target",
     "history_references",
     "book_references",

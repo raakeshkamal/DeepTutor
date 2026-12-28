@@ -1,9 +1,9 @@
 """User-scoped drafts produced by create mode's ``propose_creation`` tool.
 
 A draft is
-deliberately separate from the real Skill/Persona it may become. Only the
+deliberately separate from the real Skill it may become. Only the
 authenticated user's explicit Approve, through the ``/api/creations`` router,
-writes anything through ``SkillService``/``PersonaService``.
+writes anything through ``SkillService``.
 """
 
 from __future__ import annotations

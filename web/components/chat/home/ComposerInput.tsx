@@ -45,8 +45,6 @@ interface ComposerInputProps {
    * kept as a prop in case a surface wants the @ entry back.
    */
   knowledgeAvailable: boolean;
-  /** Hide the Persona entry (main chat: persona has its own selector). */
-  personaAvailable: boolean;
   /**
    * Connected subagents selectable via the ``@`` mention. When provided, ``@``
    * opens an agent picker (the main-chat behavior) instead of the Space menu;
@@ -64,13 +62,7 @@ interface ComposerInputProps {
   /** Hide the My Agents entry (e.g. the quiz follow-up surface). */
   agentsAvailable?: boolean;
   onSelectQuestionBankPicker: () => void;
-  onSelectPersonaPicker: () => void;
   onSelectMemoryPicker: () => void;
-  /**
-   * Opens the session persona selector from `/persona`. Surfaces without
-   * session personas (e.g. quiz follow-up) omit this command.
-   */
-  onOpenPersonaSelector?: () => void;
   /** Current conversation's reply-language choice. Null follows the account default. */
   replyLanguageOverride?: string | null;
   replyLanguageOptions?: readonly { value: string; label: string }[];
@@ -134,13 +126,13 @@ export function atMentionQuery(value: string, cursorPos: number): string {
   return match ? match[2] : "";
 }
 
-type SlashCommand = "persona" | "language";
+type SlashCommand = "language";
 
 /** Slash commands only match at the start of the composer. */
 export function matchingSlashCommands(
   value: string,
   cursorPos: number,
-  enabled: readonly SlashCommand[] = ["persona", "language"],
+  enabled: readonly SlashCommand[] = ["language"],
 ): SlashCommand[] {
   const match = /^\/([a-z]*)$/i.exec(value.slice(0, cursorPos));
   if (!match) return [];
@@ -160,7 +152,6 @@ export const ComposerInput = memo(
       onPaste,
       selectedCounts,
       knowledgeAvailable,
-      personaAvailable,
       connectedAgents = [],
       selectedAgent = null,
       onSelectAgent,
@@ -172,9 +163,7 @@ export const ComposerInput = memo(
       onSelectAgentsPicker,
       agentsAvailable = true,
       onSelectQuestionBankPicker,
-      onSelectPersonaPicker,
       onSelectMemoryPicker,
-      onOpenPersonaSelector,
       replyLanguageOverride = null,
       replyLanguageOptions = [],
       replyLanguageDefaultLabel = "English",
@@ -204,9 +193,8 @@ export const ComposerInput = memo(
     const slashListId = useId();
     const languageListId = useId();
     const availableSlashCommands = useMemo<SlashCommand[]>(() => [
-      ...(onOpenPersonaSelector ? ["persona" as const] : []),
       ...(onReplyLanguageChange && !replyLanguageDisabled ? ["language" as const] : []),
-    ], [onOpenPersonaSelector, onReplyLanguageChange, replyLanguageDisabled]);
+    ], [onReplyLanguageChange, replyLanguageDisabled]);
     const languageChoices = useMemo(() => [
       {
         value: "",
@@ -310,17 +298,13 @@ export const ComposerInput = memo(
       onInputChange("");
       setShowSlashPopup(false);
       setSlashCommands([]);
-      if (command === "persona") {
-        onOpenPersonaSelector?.();
-        return;
-      }
       const selectedIndex = languageChoices.findIndex(
         (choice) => choice.value === (replyLanguageOverride ?? ""),
       );
       setActiveLanguageIndex(Math.max(0, selectedIndex));
       setShowLanguagePopup(true);
       textareaRef.current?.focus();
-    }, [setInputBoth, onInputChange, onOpenPersonaSelector, languageChoices, replyLanguageOverride, textareaRef]);
+    }, [setInputBoth, onInputChange, languageChoices, replyLanguageOverride, textareaRef]);
 
     const handleSelectReplyLanguage = useCallback((value: string) => {
       setShowLanguagePopup(false);
@@ -482,7 +466,6 @@ export const ComposerInput = memo(
           | "books"
           | "reading"
           | "question_bank"
-          | "persona"
           | "memory",
       ) => {
         clearTrailingMention();
@@ -494,7 +477,6 @@ export const ComposerInput = memo(
         else if (key === "books") onSelectBookPicker();
         else if (key === "reading") onSelectReadingPicker?.();
         else if (key === "question_bank") onSelectQuestionBankPicker();
-        else if (key === "persona") onSelectPersonaPicker();
         else if (key === "memory") onSelectMemoryPicker();
       },
       [
@@ -506,7 +488,6 @@ export const ComposerInput = memo(
         onSelectBookPicker,
         onSelectReadingPicker,
         onSelectQuestionBankPicker,
-        onSelectPersonaPicker,
         onSelectMemoryPicker,
       ],
     );
@@ -629,7 +610,6 @@ export const ComposerInput = memo(
               variant="mention"
               selectedCounts={selectedCounts}
               knowledgeAvailable={knowledgeAvailable}
-              personaAvailable={personaAvailable}
               agentsAvailable={agentsAvailable}
               readingAvailable={Boolean(onSelectReadingPicker)}
               onSelectItem={handleSelectSpaceItem}
@@ -648,7 +628,7 @@ export const ComposerInput = memo(
               className="w-[300px] rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1.5 shadow-lg backdrop-blur-md"
             >
               {slashCommands.map((command, index) => {
-                const Icon = command === "persona" ? UserRound : Languages;
+                const Icon = Languages;
                 return (
                   <button
                     key={command}
@@ -671,12 +651,10 @@ export const ComposerInput = memo(
                     />
                     {/* Command syntax tokens must not be localized. */}
                     <span className="font-medium text-[var(--foreground)]">
-                      {command === "persona" ? "/persona" : "/language"}
+                      {"/language"}
                     </span>
                     <span className="min-w-0 truncate text-[var(--muted-foreground)]">
-                      {command === "persona"
-                        ? t("Switch the persona for this chat session")
-                        : t("Switch the reply language for this chat session")}
+                      {t("Switch the reply language for this chat session")}
                     </span>
                   </button>
                 );

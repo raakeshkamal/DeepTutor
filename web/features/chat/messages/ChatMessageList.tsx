@@ -1684,16 +1684,6 @@ export const UserMessage = memo(function UserMessage({
           } satisfies ContextTreeItem,
         ]
       : []),
-    ...(snap?.persona
-      ? [
-          {
-            key: "persona",
-            icon: UserRound,
-            kind: t("Persona"),
-            label: snap.persona,
-          } satisfies ContextTreeItem,
-        ]
-      : []),
     ...(snap?.memoryReferences ?? []).map((file): ContextTreeItem => ({
       key: `mem-${file}`,
       icon: Brain,
