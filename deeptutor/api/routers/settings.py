@@ -24,12 +24,6 @@ logger = logging.getLogger(__name__)
 
 from deeptutor.multi_user.context import get_current_user
 from deeptutor.multi_user.model_access import allowed_llm_options
-from deeptutor.services.codebuddy_auth import get_codebuddy_auth_service
-from deeptutor.services.codex_auth import (
-    CodexAuthError,
-    get_codex_oauth_service,
-    reconcile_codex_catalog_update,
-)
 from deeptutor.services.config import (
     CATALOG_SECRET_MASK,
     get_config_test_runner,
@@ -312,11 +306,6 @@ class SettingsPresetDraftRequest(SettingsDraftPayload):
     """The current draft envelope submitted alongside a named preset."""
 
 
-class CodexReasoningEffortUpdate(BaseModel):
-    model: str = Field(min_length=1)
-    reasoning_effort: str | None = None
-
-
 class ModelCapabilitiesQuery(BaseModel):
     binding: str = ""
     model: str = ""
@@ -471,30 +460,6 @@ def _require_settings_admin() -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Model configuration is managed by an administrator.",
         )
-
-
-def _require_codex_oauth_actor() -> None:
-    """Gate the Codex OAuth lifecycle: personal, not administrative.
-
-    Every one of these endpoints acts on the *caller's own* credentials —
-    ``get_codex_oauth_service()`` resolves the store, the model catalog, and
-    the callback route from owner scope — so requiring an administrator was
-    what left ordinary users unable to use Codex at all: an owner-bound
-    profile is (correctly) never grantable, and they could not sign in for
-    themselves either (#781).
-
-    """
-
-
-
-def _codex_http_exception(error: CodexAuthError) -> HTTPException:
-    return HTTPException(
-        status_code=error.http_status,
-        detail={
-            "code": error.code,
-            "message": error.public_message,
-        },
-    )
 
 
 def _provider_choices() -> dict[str, list[dict[str, Any]]]:
@@ -762,118 +727,6 @@ async def get_settings():
     }
 
 
-@router.post("/providers/openai-codex/oauth/start")
-async def start_openai_codex_oauth() -> dict[str, Any]:
-    _require_codex_oauth_actor()
-    try:
-        return await get_codex_oauth_service().start_login()
-    except CodexAuthError as exc:
-        raise _codex_http_exception(exc) from None
-
-
-@router.get("/providers/openai-codex/oauth/status")
-async def get_openai_codex_oauth_status() -> dict[str, Any]:
-    _require_codex_oauth_actor()
-    try:
-        return get_codex_oauth_service().public_status()
-    except CodexAuthError as exc:
-        raise _codex_http_exception(exc) from None
-
-
-class CodexOAuthCallbackPayload(BaseModel):
-    callback_url: str
-
-
-@router.post("/providers/openai-codex/oauth/complete")
-async def complete_openai_codex_oauth(payload: CodexOAuthCallbackPayload) -> dict[str, Any]:
-    """Finish a waiting Codex login from a callback address the user pasted.
-
-    The provider redirects the browser to a loopback listener. In Docker that
-    listener lives in the container and the published ports do not include it,
-    so the browser shows a failed page while the sign-in waits forever
-    (#1252). This is the way back in without a tunnel: the address is parsed
-    for its OAuth result and discarded, and the exchange is the same one the
-    listener would have driven.
-    """
-    _require_codex_oauth_actor()
-    try:
-        return await get_codex_oauth_service().complete_login_with_callback_url(
-            payload.callback_url
-        )
-    except CodexAuthError as exc:
-        raise _codex_http_exception(exc) from None
-
-
-@router.post("/providers/openai-codex/oauth/cancel")
-async def cancel_openai_codex_oauth() -> dict[str, Any]:
-    _require_codex_oauth_actor()
-    try:
-        return await get_codex_oauth_service().cancel_login()
-    except CodexAuthError as exc:
-        raise _codex_http_exception(exc) from None
-
-
-@router.post("/providers/openai-codex/oauth/logout")
-async def logout_openai_codex_oauth() -> dict[str, Any]:
-    _require_codex_oauth_actor()
-    try:
-        return await get_codex_oauth_service().logout()
-    except CodexAuthError as exc:
-        raise _codex_http_exception(exc) from None
-
-
-@router.post("/providers/openai-codex/models/refresh")
-async def refresh_openai_codex_models() -> dict[str, Any]:
-    _require_codex_oauth_actor()
-    try:
-        return await get_codex_oauth_service().refresh_models()
-    except CodexAuthError as exc:
-        raise _codex_http_exception(exc) from None
-
-
-@router.get("/providers/codebuddy/auth/status")
-async def get_codebuddy_auth_status() -> dict[str, Any]:
-    _require_settings_admin()
-    return await get_codebuddy_auth_service().status()
-
-
-@router.post("/providers/codebuddy/auth/start")
-async def start_codebuddy_auth() -> dict[str, Any]:
-    _require_settings_admin()
-    return await get_codebuddy_auth_service().start_login()
-
-
-@router.post("/providers/codebuddy/auth/cancel")
-async def cancel_codebuddy_auth() -> dict[str, Any]:
-    _require_settings_admin()
-    return await get_codebuddy_auth_service().cancel_login()
-
-
-@router.post("/providers/codebuddy/auth/logout")
-async def logout_codebuddy_auth() -> dict[str, Any]:
-    _require_settings_admin()
-    return await get_codebuddy_auth_service().logout()
-
-
-@router.post("/providers/openai-codex/models/reasoning-effort")
-async def update_openai_codex_reasoning_effort(
-    payload: CodexReasoningEffortUpdate,
-) -> dict[str, Any]:
-    _require_codex_oauth_actor()
-    # The codex service writes the catalog the runtime resolves against, like
-    # every other catalog write here — unbracketed, the next turn would keep
-    # the old effort until something else happened to reset the clients.
-    with _runtime_catalog_write():
-        try:
-            status_payload = await get_codex_oauth_service().set_reasoning_effort(
-                payload.model,
-                payload.reasoning_effort,
-            )
-        except CodexAuthError as exc:
-            raise _codex_http_exception(exc) from None
-    return status_payload
-
-
 @router.get("/catalog")
 async def get_catalog():
     _require_settings_admin()
@@ -1119,7 +972,7 @@ async def update_catalog(payload: CatalogPayload):
     service = get_model_catalog_service()
     current = service.load()
     restored = restore_catalog_secrets(payload.catalog, current)
-    proposed = reconcile_codex_catalog_update(current, restored)
+    proposed = restored
     with _runtime_catalog_write():
         catalog = service.save(proposed)
     return {"catalog": redact_catalog_secrets(catalog)}
@@ -1138,7 +991,6 @@ async def apply_registry_edit(payload: RegistryEditPayload):
     edit = payload.model_dump(exclude_none=True)
     try:
         proposed = merge_registry_edit(current, edit, stored_draft=stored.get("catalog"))
-        proposed = reconcile_codex_catalog_update(current, proposed)
         draft_catalog = stored.get("catalog")
         if isinstance(draft_catalog, dict):
             stored["catalog"] = merge_registry_edit(draft_catalog, edit, stored_draft=proposed)
@@ -1179,7 +1031,7 @@ async def apply_provider_edit(payload: ProviderEditPayload):
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    reconciled = reconcile_codex_catalog_update(current, proposed)
+    reconciled = proposed
     with _runtime_catalog_write():
         service.apply(reconciled)
     catalog = service.load()
@@ -1246,7 +1098,7 @@ async def apply_catalog_service(payload: CatalogServicePayload):
             apply_llm_selection_to_catalog(restored, selection)
         except (ValueError, AttributeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-    reconciled = reconcile_codex_catalog_update(current, restored)
+    reconciled = restored
     with _runtime_catalog_write():
         runtime = service.apply(reconciled)
     catalog = service.load()
@@ -1335,7 +1187,7 @@ async def apply_catalog(payload: CatalogPayload | None = None):
             if isinstance(draft_catalog, dict)
             else current
         )
-    catalog = reconcile_codex_catalog_update(current, proposed)
+    catalog = proposed
     with _runtime_catalog_write():
         applied = service.apply(catalog)
     catalog_after = service.load()

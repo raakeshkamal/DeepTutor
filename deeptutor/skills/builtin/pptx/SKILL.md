@@ -7,8 +7,6 @@ description: Read, create, or edit PowerPoint .pptx decks — build slides from 
 tags:
 - tool
 - office
-requires:
-  sandbox: shell
 ---
 
 # pptx

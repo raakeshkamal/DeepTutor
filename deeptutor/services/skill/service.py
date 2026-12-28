@@ -198,20 +198,6 @@ class TagExistsError(Exception):
     pass
 
 
-def _sandbox_available(kind: str) -> bool:
-    """Whether the execution sandbox satisfies a ``requires.sandbox`` gate.
-
-    Late import so the skill layer stays decoupled from the sandbox layer;
-    fails closed when the sandbox service is absent or disabled.
-    """
-    try:
-        from deeptutor.services.sandbox import exec_capability_available
-
-        return exec_capability_available(kind)
-    except Exception:
-        return False
-
-
 class SkillService:
     """CRUD + runtime loading for SKILL.md packages (builtin + user layers)."""
 
@@ -368,9 +354,7 @@ class SkillService:
         """Check ``requires`` gates; return ``(available, missing-labels)``.
 
         ``bins`` are checked against the host PATH. Once the runner-sidecar
-        sandbox ships, exec-flavoured skills should prefer the
-        ``sandbox`` gate over host ``bins`` (the runner image carries its
-        own binaries).
+        bins are checked against the host PATH.
         """
         requires = cls._requires_from_meta(meta)
         missing: list[str] = []
@@ -382,11 +366,6 @@ class SkillService:
             label = str(env_var).strip()
             if label and not os.environ.get(label):
                 missing.append(f"ENV: {label}")
-        sandbox = requires.get("sandbox")
-        if sandbox:
-            kind = "shell" if sandbox is True else str(sandbox).strip()
-            if kind and not _sandbox_available(kind):
-                missing.append(f"SANDBOX: {kind}")
         return (not missing), missing
 
     def _load_info(self, skill_dir: Path, source: str) -> SkillInfo | None:

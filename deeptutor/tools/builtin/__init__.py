@@ -1722,7 +1722,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
     "question_bank",
     "web_fetch",
     "github",
-    "exec",
     "ask_user",
     "mastery_topics",
     "mastery_sessions",
@@ -1731,8 +1730,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
 )
 
 _LAZY_CLASS_EXPORTS = {
-    "ExecTool": "deeptutor.tools.exec_tool:ExecTool",
-    "ImagegenTool": "deeptutor.tools.media_gen_tool:ImagegenTool",
     "SubmitVisualizationTool": "deeptutor.visualizers.tool:SubmitVisualizationTool",
 }
 
@@ -1759,11 +1756,9 @@ __all__ = [
     "USER_TOGGLEABLE_TOOL_NAMES",
     "AskUserTool",
     "BrainstormTool",
-    "ExecTool",
     "GeoGebraAnalysisTool",
     "GithubTool",
     "KbFilesTool",
-    "ImagegenTool",
     "KnowledgeFrontierTool",
     "PaperSearchToolWrapper",
     "QuestionBankTool",

@@ -6,8 +6,6 @@ description: Read, extract (text/tables), create, merge/split/rotate, watermark,
 tags:
 - tool
 - office
-requires:
-  sandbox: shell
 ---
 
 # PDF

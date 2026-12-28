@@ -8,8 +8,6 @@ description: Read, create, or edit Microsoft Word .docx files — extract/summar
 tags:
 - tool
 - office
-requires:
-  sandbox: shell
 ---
 
 # DOCX (Microsoft Word)

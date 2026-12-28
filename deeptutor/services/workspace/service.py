@@ -114,13 +114,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
 
     @staticmethod
     def security_level() -> str:
-        from deeptutor.services.sandbox.config import SandboxSettings, build_backend
-        from deeptutor.services.sandbox.spec import IsolationLevel
-
-        backend = build_backend(SandboxSettings.from_env())
-        if backend is None:
-            return "off"
-        return "hard" if backend.level is IsolationLevel.SYSTEM else "best_effort"
+        return "off"
 
     def _read_settings(self) -> dict[str, Any]:
         path = self._settings_file()

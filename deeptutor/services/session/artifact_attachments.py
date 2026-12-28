@@ -23,8 +23,8 @@ from deeptutor.services.path_service import get_path_service
 
 logger = logging.getLogger(__name__)
 
-# Artifact URLs are minted as ``"/files/outputs/" + quote(relative_path)`` by
-# ``services.sandbox.artifacts``. The URL is therefore the record's single
+# Artifact URLs are minted as /files/outputs/ + quote(relative_path). The URL is
+# therefore the record's single
 # source of truth for locating the file again — no redundant path field has to
 # be persisted (or leaked to the client).
 _OUTPUTS_URL_PREFIX = "/files/outputs/"
