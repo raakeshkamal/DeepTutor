@@ -34,7 +34,6 @@ from .._turn_runtime_shared import (
     _mastery_loop_managed,
     _mastery_path_id,
     _note_generation,
-    _partner_group_references,
     _resolve_side_chat_context,
     _TurnExecution,
     _workspace_mode,
@@ -58,7 +57,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "config": "config",
     "notebook_references": "notebookReferences",
     "history_references": "historyReferences",
-    "partner_group_references": "partnerGroupReferences",
     "question_notebook_references": "questionNotebookReferences",
     "book_references": "bookReferences",
     "reading_references": "readingReferences",
@@ -76,9 +74,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "mastery_session_mode": "masterySessionMode",
     "mastery_answer": "masteryAnswer",
     "mastery_skip": "masterySkip",
-    "consult_partner_id": "consultPartnerId",
-    "partner_discussion_group_id": "partnerDiscussionGroupId",
-    "answer_by": "answerBy",
     "auto_route": "autoRoute",
 }
 
@@ -225,7 +220,6 @@ class TurnRequestPreparer:
         # Freeze the content binding at admission, before scheduling the turn.
         # Existing conversations are moved through the organization endpoint;
         # a stale tab must never move one by sending its cached preference.
-        from deeptutor.core.identities import is_partner_user_id
         from deeptutor.multi_user.context import get_current_user
         from deeptutor.services.workspace import get_content_workspace_service
         from deeptutor.services.workspace.context import get_workspace_scope
@@ -246,11 +240,7 @@ class TurnRequestPreparer:
             if "workspace_id" in preferences and requested_workspace_id != content_workspace_id:
                 raise RuntimeError("The conversation workspace changed. Reload the conversation.")
             content_workspace_id = requested_workspace_id
-        content_workspace_enabled = (
-            "workspace_id" in preferences
-            or "workspace_id" in payload
-            or (not is_partner_user_id(get_current_user().id))
-        )
+        content_workspace_enabled = True
         if content_workspace_enabled:
             workspace_service = get_content_workspace_service()
             if content_workspace_id == workspace_service.general_binding().workspace_id:
@@ -529,9 +519,6 @@ class TurnRequestPreparer:
             "tools": list(payload.get("tools") or []),
             "knowledge_bases": list(payload.get("knowledge_bases") or []),
             "language": str(payload.get("language") or "en"),
-            # Who this conversation is handed to; "" when DeepTutor answers.
-            # The client restates it every turn, so the last one is current.
-            "answer_by": str(payload.get("answer_by") or ""),
         }
         if payload.get("capability_once"):
             # One turn in another mode; the conversation keeps its own.
@@ -637,7 +624,6 @@ class TurnRequestPreparer:
                     {
                         "parent_session_id": parent_session_id,
                         "session_kind": "selection_tutor",
-                        "side_chat_group_id": str(payload.get("partner_discussion_group_id") or ""),
                         **_tutor_thread_preferences(selection_tutor_context),
                     }
                 )

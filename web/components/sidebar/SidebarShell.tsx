@@ -42,7 +42,7 @@ import type { LearningSessions } from "@/components/sidebar/LearningNavigation";
 // The fallback history list is needed only by shells without organization.
 const SessionList = dynamic(() => import("@/components/SessionList"), { ssr: false });
 
-// Loaded on first ⌘K, with the learning and partner indexes it searches.
+// Loaded on first ⌘K, with the learning index it searches.
 const CommandPalette = dynamic(
   () => import("@/components/sidebar/CommandPalette").then((module) => module.CommandPalette),
   { ssr: false },
@@ -144,7 +144,7 @@ export function SidebarShell({
   // full, open sidebar or rail.
   const renderedFooter =
     typeof footerSlot === "function" ? footerSlot(false) : footerSlot;
-  // Conversations read like the learning and partner records: by day, in
+  // Conversations read like the learning records: by day, in
   // the order the learner picked, searchable in place.
   const chatView = useRecordView("deeptutor.navigation.chats.sort");
 
@@ -421,10 +421,9 @@ export function SidebarShell({
 
       {homeSlot ? homeSlot(false) : <CategoryTabs nav={categoryNav} collapsed={false} />}
 
-      {/* Partner previews stay visible while their conversation list scrolls. */}
       <div
         ref={recentsScrollRef}
-        className={`min-h-0 flex-1 ${!bodySlot && ["partners", "learning"].includes(categoryNav.category) ? "overflow-hidden" : "overflow-y-auto overscroll-contain pb-2"}`}
+        className={`min-h-0 flex-1 ${!bodySlot && ["learning"].includes(categoryNav.category) ? "overflow-hidden" : "overflow-y-auto overscroll-contain pb-2"}`}
       >
         <Suspense fallback={<div aria-busy="true" className="mx-4 mt-5 h-3 w-28 rounded bg-muted" />}>
           {bodySlot ? bodySlot(false) : <CategoryBody nav={categoryNav} collapsed={false} sessions={sessionContent} learningSessions={learningSessions} />}

@@ -19,7 +19,6 @@ class ComposerControls(BaseModel):
     model_config = ConfigDict(extra="forbid")
     skills: bool = True
     mcp: bool = True
-    partners: bool = True
     preferences: bool = True
 
 

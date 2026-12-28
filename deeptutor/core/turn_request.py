@@ -16,9 +16,6 @@ _LEGACY_RUNTIME_CONFIG_KEYS: dict[str, str] = {
     "followup_question_context": "followup_question_context",
     "selection_tutor_context": "selection_tutor_context",
     "subagent_consult_budget": "subagent_consult_budget",
-    "consult_partner_id": "consult_partner_id",
-    "partner_discussion_group_id": "partner_discussion_group_id",
-    "answer_by": "answer_by",
     "auto_route": "auto_route",
 }
 
@@ -187,7 +184,6 @@ class TurnRequest(BaseModel):
 
     notebook_references: list[NotebookReference] = Field(default_factory=list)
     history_references: list[str] = Field(default_factory=list)
-    partner_group_references: list[dict[str, Any]] = Field(default_factory=list)
     question_notebook_references: list[int] = Field(default_factory=list)
     book_references: list[BookReference] = Field(default_factory=list)
     reading_references: list[ReadingReference] = Field(default_factory=list)
@@ -245,27 +241,12 @@ class TurnRequest(BaseModel):
     followup_question_context: dict[str, Any] | None = None
     selection_tutor_context: dict[str, Any] | None = None
     subagent_consult_budget: int | None = Field(default=None, ge=0)
-    consult_partner_id: str | None = None
-    partner_discussion_group_id: str | None = None
-    # Who answers this turn when it is not DeepTutor: ``partner:<id>`` or
-    # ``subagent:<connection>``. The turn is handed over whole — see
-    # ``deeptutor.capabilities.handoff``.
-    answer_by: str | None = Field(default=None, pattern=r"^(partner|subagent):\S.*$")
     auto_route: bool | None = None
 
     @field_validator("reply_language_override")
     @classmethod
     def _validate_reply_language_override(cls, value: str | None) -> str | None:
         return validate_reply_language_override(value)
-
-    @field_validator("answer_by", mode="before")
-    @classmethod
-    def _blank_answer_by_hands_back(cls, value: Any) -> Any:
-        # Clients restate ``answer_by`` every turn and send "" to hand the
-        # thread back to DeepTutor; the field stays set, so that still clears it.
-        if isinstance(value, str) and not value.strip():
-            return None
-        return value
 
     @model_validator(mode="before")
     @classmethod

@@ -30,7 +30,6 @@ import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import { hasPendingAskUser } from "@/lib/ask-user-state";
 import { buildQuizFollowupConfig } from "@/lib/quiz-types";
 import { quoteAttachment } from "@/lib/quote-attachments";
-import SideChatResponderMenu from "@/components/chat/home/SideChatResponderMenu";
 import { sideChatTurnConfig, type SideChatResponder } from "@/lib/side-chat";
 
 // Single-capability list — the follow-up tab is locked to "chat".
@@ -218,17 +217,6 @@ function FollowupChatComposerImpl({
       docked
       showCapabilityChip={false}
       // In a side chat, who answers is the side chat — its own menu says so.
-      partnerControls={!context.sideChat}
-      trayEnd={
-        context.sideChat && onResponderChange ? (
-          <SideChatResponderMenu
-            value={context.sideChat.responder}
-            onChange={onResponderChange}
-            agents={agents}
-            aboutConversation={Boolean(context.sideChat.parentSessionId)}
-          />
-        ) : undefined
-      }
       resourceCatalog={resourceCatalog}
       resourceSelection={thread.resourceSelection}
       onResourceSelectionChange={setResourceSelection}

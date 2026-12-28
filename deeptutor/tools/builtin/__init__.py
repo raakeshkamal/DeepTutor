@@ -19,7 +19,6 @@ from deeptutor.knowledge.manifest import KB_FILES_DEFAULT_LIMIT, KB_FILES_MAX_LI
 from deeptutor.tools.builtin_specs import (
     BUILTIN_TOOL_NAMES,
     BUILTIN_TOOL_SPECS,
-    PARTNER_BUILTIN_TOOL_NAMES,
     TOOL_ALIASES,
     LazyBuiltinToolTypes,
 )
@@ -1970,10 +1969,8 @@ class CronTool(_PromptHintsMixin, BaseTool):
     """Schedule, list, and cancel timed tasks for the current conversation.
 
     Mirrors nanobot's cron tool. Jobs belong to the conversation that
-    created them: a chat job re-runs as a turn appended to that session; a
-    partner job is injected into the partner's message bus so the reply
-    rides the original IM channel. The owner routing context arrives via
-    the pipeline-injected ``_cron_owner`` kwarg — never from the model.
+    created them: a job re-runs as a turn appended to that session. The owner
+    routing context arrives via the pipeline-injected ``_cron_owner`` kwarg — never from the model.
     """
 
     def get_definition(self) -> ToolDefinition:
@@ -2086,12 +2083,10 @@ USER_TOGGLEABLE_TOOL_NAMES: tuple[str, ...] = ()
 
 # Built-in tools the chat agent loop auto-mounts under context gates (a KB
 # attached, the sandbox enabled, the user having memory/notebooks, …) rather
-# than user toggles — "locked-on" in the product chat composer. Partners,
-# however, can selectively allow/deny these per companion (default: all
-# allowed) so an IM-facing partner can be denied e.g. memory access.
-# ``tool_composition.AUTO_MOUNTED_TOOLS`` is derived from this tuple, so the
-# two stay in lockstep; this ordering is the canonical display order for the
-# partner config UI. Capability-owned tools (the mastery *tutoring* tools,
+# than user toggles — "locked-on" in the product chat composer.
+# tool_composition.AUTO_MOUNTED_TOOLS is derived from this tuple, so the
+# two stay in lockstep; this ordering is the canonical display order for
+# built-ins. Capability-owned tools (the mastery *tutoring* tools,
 # solve/obsidian/subagent) are intentionally absent — they are gated by
 # capability activation, never by this surface. The four ``mastery_*``
 # navigation tools listed here are the exception that proves the rule: they
@@ -2133,9 +2128,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
 _LAZY_CLASS_EXPORTS = {
     "ExecTool": "deeptutor.tools.exec_tool:ExecTool",
     "ImagegenTool": "deeptutor.tools.media_gen_tool:ImagegenTool",
-    "PartnerReadTool": "deeptutor.tools.partner_memory:PartnerReadTool",
-    "PartnerMemorizeTool": "deeptutor.tools.partner_memory:PartnerMemorizeTool",
-    "PartnerSearchTool": "deeptutor.tools.partner_memory:PartnerSearchTool",
     "SubmitVisualizationTool": "deeptutor.visualizers.tool:SubmitVisualizationTool",
 }
 
@@ -2158,7 +2150,6 @@ __all__ = [
     "COMING_SOON_TOOL_NAMES",
     "COMING_SOON_TOOL_TYPES",
     "CONFIGURABLE_BUILTIN_TOOL_NAMES",
-    "PARTNER_BUILTIN_TOOL_NAMES",
     "TOOL_ALIASES",
     "USER_TOGGLEABLE_TOOL_NAMES",
     "AskUserTool",
@@ -2173,9 +2164,6 @@ __all__ = [
     "PaperSearchToolWrapper",
     "QuestionBankTool",
     "ZoteroSearchToolWrapper",
-    "PartnerMemorizeTool",
-    "PartnerReadTool",
-    "PartnerSearchTool",
     "RAGTool",
     "LoadToolsTool",
     "ReadMemoryTool",

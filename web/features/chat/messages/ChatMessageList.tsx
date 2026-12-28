@@ -100,8 +100,6 @@ import {
 } from "@/lib/mastery-question";
 import { SetupCredentialCard } from "@/components/chat/home/SetupCredentialCard";
 import { extractSetupCredential } from "@/lib/setup-signals";
-import { PartnerDraftCard } from "@/components/chat/home/PartnerDraftCard";
-import { extractPartnerDraft } from "@/lib/partner-draft";
 import { CreationDraftCard } from "@/components/chat/home/CreationDraftCard";
 import { extractCreationDraft } from "@/lib/creation-draft";
 import { extractMasteryHandoffs } from "@/lib/mastery-handoff";
@@ -116,9 +114,7 @@ import {
 import { hasSettledFinalRound } from "@/features/chat/trace/selectors";
 import type { MessageTraceMetadata } from "@/features/chat/trace/memory";
 import { supportsSubmissionReplacement, type OrphanedFailedTurn } from "@/lib/session-api";
-import { useConsultationReference } from "@/hooks/useConsultationReference";
 import { useStableToolResultEvents } from "@/hooks/useStableToolResultEvents";
-import { usePartner } from "@/hooks/usePartnerRoster";
 import { AnswererMark } from "@/features/chat/trace/AnswererMark";
 import { answererOf, parseAnswerBy } from "@/features/chat/trace/answerer";
 import {
@@ -959,10 +955,6 @@ export const AssistantMessage = memo(function AssistantMessage({
     [msg.events],
   );
 
-  const partnerDraft = useMemo(
-    () => extractPartnerDraft(msg.events),
-    [msg.events],
-  );
 
   const creationDraft = useMemo(
     () => extractCreationDraft(msg.events),
@@ -1119,7 +1111,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       : undefined;
   }, [headerProcess, t]);
 
-  // A turn handed to a partner or an agent is theirs: the header shows them.
+  // A turn handed to an agent is theirs: the header shows them.
   const answerer = useMemo(() => answererOf(events), [events]);
 
   const researchInProgress =
@@ -1329,7 +1321,6 @@ export const AssistantMessage = memo(function AssistantMessage({
           supplements the answer ("here's where to paste the key") rather than
           replacing it, and applies to every branch. */}
       {setupCredential ? <SetupCredentialCard data={setupCredential} /> : null}
-      {partnerDraft ? <PartnerDraftCard data={partnerDraft} /> : null}
       {creationDraft ? <CreationDraftCard data={creationDraft} /> : null}
       {masteryHandoffs.length > 0 && <MasteryHandoffCards handoffs={masteryHandoffs} />}
     </>
@@ -1571,7 +1562,6 @@ export const UserMessage = memo(function UserMessage({
   // Connected subagents ride in knowledge_bases (same selection path) but are
   // agents, not KBs — this maps a selected name to its backend kind so the
   // reference chip can badge it with the agent's brand icon.
-  const consultation = useConsultationReference(msg.requestSnapshot?.config);
   // ``msg.id`` can be a negative client-side sentinel for optimistic
   // (just-sent, not yet reconciled with the server) rows. We still allow
   // the Edit button to surface — ``editMessage`` in the context handles
@@ -1637,13 +1627,6 @@ export const UserMessage = memo(function UserMessage({
   const snap = msg.requestSnapshot;
   const handedTo = parseAnswerBy(snap?.config?.answer_by);
   const refTreeItems: ContextTreeItem[] = [
-    ...(consultation ? [{
-      key: `${consultation.kind}-${consultation.id}`,
-      icon: consultation.kind === "partner_group" ? UsersRound : UserRound,
-      kind: t(consultation.kind === "partner_group" ? "Organize partner discussion" : "Ask partner"),
-      label: consultation.name,
-      onClick: onOpenConsultation,
-    }] : []),
     ...(msg.attachments ?? []).filter((a) => !isQuoteAttachment(a)).map((a, ai): ContextTreeItem => {
       const filename = a.filename || t("Attachment");
       const spec = docIconFor(filename);
@@ -2561,13 +2544,12 @@ function HandedToBadge({
   id,
   agentKind,
 }: {
-  kind: "partner" | "subagent";
+  kind: "subagent";
   id: string;
   agentKind?: string;
 }) {
   const { t } = useTranslation();
-  const partner = usePartner(kind === "partner" ? id : null);
-  const name = partner?.name ?? id;
+  const name = id;
   return (
     <div className="flex items-center justify-end gap-1.5 pr-1 text-[11px] text-[var(--muted-foreground)]">
       <AnswererMark answerer={{ kind, id, name, agent: agentKind }} size={14} />

@@ -2,7 +2,6 @@ import { LayoutGrid, MessageCircle, Plus, type LucideIcon } from 'lucide-react'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
-  PartnersShelfIcon,
   PersonalizationShelfIcon,
   ResourcesShelfIcon,
 } from './ShelfIcons'
@@ -26,7 +25,7 @@ export interface PageEntry {
 }
 
 export interface PageSection {
-  id: 'home' | 'learning' | 'resources' | 'partners' | 'personalization'
+  id: 'home' | 'learning' | 'resources' | 'personalization'
   label: string
   icon: LucideIcon
   /** Everything in it travels with the account rather than the workspace. */
@@ -39,8 +38,8 @@ export interface PageSection {
  * capability gates the shelves apply — so the page bar and the sidebar can
  * never disagree about where a page lives or what sits beside it.
  *
- * The first three shelves hold the workspace's content; partners and
- * personalization are the account's and look the same in every workspace.
+ * The first three shelves hold the workspace's content; personalization is
+ * the account's and looks the same in every workspace.
  */
 export function pageSections({
   t,
@@ -117,8 +116,8 @@ const OWN_HEADER = [
 
 /**
  * The section and page a pathname belongs to: the feature page itself, or
- * the feature page a detail view (a conversation, a book, a path, a folder,
- * a partner) lives under.
+ * the feature page a detail view (a conversation, a book, a path, a folder)
+ * lives under.
  */
 export function locatePage(pathname: string, sections: PageSection[]) {
   for (const section of sections) {
@@ -149,7 +148,7 @@ const EVERY_PAGE = pageSections({ t: key => key, zh: false, allowedSurfaces: nul
  */
 export function switchDestination(pathname: string): string {
   // The account's own pages are the same on both sides of a switch.
-  if (['partners', 'personalization'].includes(categoryForPath(pathname))) return pathname
+  if (categoryForPath(pathname) === 'personalization') return pathname
   if (EVERY_PAGE.some(section => section.pages.some(page => page.href === pathname))) return pathname
   const owner = ownerOf(pathname, EVERY_PAGE, true)
   if (owner) return owner.page.href

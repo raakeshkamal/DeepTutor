@@ -533,7 +533,7 @@ class TopicSourceKind(str, Enum):
     inside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery
     goal rework — the working history that shows what they have actually been
     doing: past conversations, their own wrong answers, drafts they are
-    writing, and study partner transcripts.
+    writing.
     """
 
     GOAL = "goal"
@@ -541,16 +541,13 @@ class TopicSourceKind(str, Enum):
     NOTEBOOK = "notebook"
     KNOWLEDGE_BASE = "knowledge_base"
     FILE = "file"
-    #: One chat session. ``source_id`` is its session id, or a
-    #: ``partner:{pid}:{session_key}`` reference for a study partner's.
+    #: One chat session. ``source_id`` is its session id.
     CHAT = "chat"
     #: One question-bank entry — a question the learner has already answered.
     #: ``source_id`` is its numeric entry id.
     QUESTION_BANK = "question_bank"
     #: One Co-Writer draft. ``source_id`` is the document id.
     COWRITER = "cowriter"
-    #: One partner-group conversation, as ``{group_id}:{session_key}``.
-    PARTNER_GROUP = "partner_group"
 
 
 class TopicSource(BaseModel):

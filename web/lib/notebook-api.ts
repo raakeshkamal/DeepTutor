@@ -263,7 +263,6 @@ export type AssessmentSource =
   | "mastery_path"
   | "immersive_reading"
   | "book"
-  | "partner_chat"
   | "import";
 
 export type QuestionOriginType =

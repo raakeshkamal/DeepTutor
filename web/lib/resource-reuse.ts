@@ -10,8 +10,6 @@ export const RESOURCE_KINDS = [
   "knowledge",
   "persona",
   "agent",
-  "partner",
-  "partner_group",
   "skills",
   "mcp",
 ] as const;
@@ -29,8 +27,6 @@ export const DEFAULT_RESOURCE_REUSE: ResourceReuse = {
   knowledge: true,
   persona: true,
   agent: true,
-  partner: true,
-  partner_group: true,
   skills: true,
   mcp: true,
 };

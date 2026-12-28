@@ -177,7 +177,6 @@ class TurnApplicationService:
                 "question_notebook_references": list(
                     payload.get("question_notebook_references") or []
                 ),
-                "partner_group_references": list(payload.get("partner_group_references") or []),
             },
         )
         # Keep historical source references even when the current turn no

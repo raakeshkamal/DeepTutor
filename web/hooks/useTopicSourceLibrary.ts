@@ -8,17 +8,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SUBAGENT_KB_TYPE } from '@/lib/knowledge-helpers'
 import type { TopicSourceInput, TopicSourceKind } from '@/lib/learning-api'
 import { listNotebookEntries } from '@/lib/notebook-api'
-import { listPartnerGroups, listPartnerGroupSessions } from '@/lib/partner-groups-api'
-import { getPartnerSessions, listPartners } from '@/lib/partners-api'
 
 export type SourceCandidateKind = Exclude<TopicSourceKind, 'goal'>
 
 /**
- * A row that only exists to be opened: a question-bank category, a study
- * partner, a partner group. It holds no text of its own — its children do —
- * so it renders without a checkbox and never enters the selection.
+ * A row that only exists to be opened: a question-bank category. It holds
+ * no text of its own — its children do — so it renders without a checkbox
+ * and never enters the selection.
  */
-export type SourceContainerKind = 'category' | 'partner' | 'partner_group_root'
+export type SourceContainerKind = 'category'
 
 export interface SourceCandidate extends LearningOrigin {
   key: string
@@ -29,8 +27,8 @@ export interface SourceCandidate extends LearningOrigin {
   available: boolean
   /**
    * False for a container row — one that is opened rather than chosen. The
-   * selection and the hydration both skip these, so a partner or a category
-   * can never travel to the server as a material.
+   * selection and the hydration both skip these, so a category can never
+   * travel to the server as a material.
    */
   selectable?: boolean
   /** Whether opening this row fetches a child list. */
@@ -64,8 +62,6 @@ export interface SourceLibrary {
   questionPage?: { hasMore: boolean; loading: boolean; search: (query: string) => void; more: () => void }
   /** Co-Writer drafts — the learner's own writing on the subject. */
   drafts: SourceCandidate[]
-  /** Study partners and partner groups; their transcripts load on open. */
-  partners: SourceCandidate[]
   failures: string[]
   /**
    * Library fields whose request has not settled yet. Each kind lands on its
@@ -89,7 +85,6 @@ const EMPTY_LIBRARY: SourceLibrary = {
   chats: [],
   questionSets: [],
   drafts: [],
-  partners: [],
   failures: [],
 }
 
@@ -104,7 +99,6 @@ type SourceField =
   | 'chats'
   | 'questionSets'
   | 'drafts'
-  | 'partners'
 
 /** The dashboard source-library endpoint kinds, in fetch order. */
 type SourceRequestKind = 'books' | 'notebooks' | 'knowledge' | 'chats' | 'practice' | 'drafts'
@@ -134,7 +128,6 @@ const SOURCE_FIELDS: SourceField[] = [
   'chats',
   'questionSets',
   'drafts',
-  'partners',
 ]
 
 //: Every field starts out loading; each clears as its own request settles.
@@ -276,33 +269,6 @@ export function useTopicSourceLibrary(tr: Translate) {
         .catch(() => land(KIND_FIELD[kind], [], kind))
     )
 
-    tasks.push(
-      Promise.all([listPartners().catch(() => []), listPartnerGroups().catch(() => [])]).then(
-        ([partners, groups]) =>
-          land('partners', [
-            ...partners.map(row => ({
-              key: `partner:${row.partner_id}`,
-              kind: 'partner' as const,
-              sourceId: row.partner_id,
-              label: row.name,
-              detail: '',
-              available: true,
-              selectable: false,
-              expandable: true,
-            })),
-            ...groups.map(row => ({
-              key: `partner_group_root:${row.group_id}`,
-              kind: 'partner_group_root' as const,
-              sourceId: row.group_id,
-              label: row.name,
-              detail: '',
-              available: true,
-              selectable: false,
-              expandable: true,
-            })),
-          ])
-      )
-    )
 
     // The aggregate still reports when everything has settled, for callers that
     // gate on the whole library; the per-field slices above are already usable.
@@ -317,7 +283,7 @@ export function useTopicSourceLibrary(tr: Translate) {
   }, [tr])
 
   // Child lists are fetched per row, only when the learner opens one: a
-  // workspace with a dozen libraries, categories and partners would otherwise
+  // workspace with a dozen libraries and categories would otherwise
   // pay for every listing to answer a question about one of them.
   const [childLists, setChildLists] = useState<Record<string, SourceChildren>>({})
 
@@ -364,7 +330,6 @@ export function useTopicSourceLibrary(tr: Translate) {
         ...library.chats,
         ...Object.values(questionSeen),
         ...library.drafts,
-        ...library.partners,
         ...Object.values(childLists).flatMap(entry => entry.candidates),
         // Containers are opened, never chosen — keeping them out here means
         // neither the selection nor hydration has to know about them.
@@ -423,32 +388,6 @@ async function fetchChildren(
         : tr('Answered wrong'),
       available: true,
       excerpt: entry.question,
-      parentKey,
-    }))
-  }
-  if (candidate.kind === 'partner') {
-    const sessions = await getPartnerSessions(candidate.sourceId)
-    return sessions.map(session => ({
-      key: `chat:partner:${candidate.sourceId}:${session.session_key}`,
-      kind: 'chat' as const,
-      // The reference form chat's own transcript reader understands.
-      sourceId: `partner:${candidate.sourceId}:${session.session_key}`,
-      label: session.title || tr('Untitled conversation'),
-      detail: tr('{{count}} messages', { count: session.message_count }),
-      available: true,
-      excerpt: session.last_message || '',
-      parentKey,
-    }))
-  }
-  if (candidate.kind === 'partner_group_root') {
-    const sessions = await listPartnerGroupSessions(candidate.sourceId)
-    return sessions.map(session => ({
-      key: `partner_group:${candidate.sourceId}:${session.session_key}`,
-      kind: 'partner_group' as const,
-      sourceId: `${candidate.sourceId}:${session.session_key}`,
-      label: session.title || tr('Untitled discussion'),
-      detail: tr('{{count}} messages', { count: session.message_count }),
-      available: true,
       parentKey,
     }))
   }
@@ -559,8 +498,7 @@ async function hydrateSource(candidate: SourceCandidate): Promise<TopicSourceInp
     if (
       candidate.kind === 'chat' ||
       candidate.kind === 'question_bank' ||
-      candidate.kind === 'cowriter' ||
-      candidate.kind === 'partner_group'
+      candidate.kind === 'cowriter'
     ) {
       // The listing already showed enough to ground an outline, and the full
       // text is read server-side during tutoring — so hydration here is an

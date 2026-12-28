@@ -55,8 +55,6 @@ import ChatSpaceMenu from "@/components/chat/space/ChatSpaceMenu";
 import type { SpaceMemoryFile } from "@/lib/space-items";
 import type { SelectedBookReference } from "@/lib/book-references";
 import type { SelectedReadingReference } from "@/lib/reading-references";
-import { usePartnerRoster } from "@/hooks/usePartnerRoster";
-import { usePartnerGroups } from "@/hooks/usePartnerGroups";
 import ContextBudgetChip, { type ContextBudget } from "./ContextBudgetChip";
 import ComposerResources, {
   type ComposerResourceItem,
@@ -66,7 +64,7 @@ import ModelSelector from "./ModelSelector";
 import ReasoningEffortSelector from "./ReasoningEffortSelector";
 import styles from "./ChatComposer.module.css";
 import { ComposerTray, type TrayCreate, type TrayMode } from "./ComposerTray";
-import type { AnswerModeProps, PartnerLinkProps } from "./AnswerModeMenu";
+import type { AnswerModeProps } from "./AnswerModeMenu";
 import type { LeadToken } from "./ComposerLead";
 import { modeIcon } from "./ComposerIcons";
 import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
@@ -220,12 +218,6 @@ export default memo(function ChatComposer({
   activeCap,
   knowledgeBases,
   connectedAgents = [],
-  selectedPartner = null,
-  onSelectPartner,
-  selectedPartnerGroup = null,
-  onSelectPartnerGroup,
-  answerBy = null,
-  onAnswerByChange,
   selectedAgent = null,
   onSelectAgent,
   subagentBudget = null,
@@ -336,14 +328,6 @@ export default memo(function ChatComposer({
   knowledgeBases: KnowledgeBase[];
   /** Connected local subagents (Claude Code / Codex) selectable for this turn. */
   connectedAgents?: { name: string; kind?: string }[];
-  /** The connected agent selected for this turn, if any (single-select). */
-  selectedPartner?: string | null;
-  onSelectPartner?: (id: string | null) => void;
-  selectedPartnerGroup?: string | null;
-  onSelectPartnerGroup?: (id: string | null) => void;
-  /** Who answers instead of DeepTutor: `partner:<id>`, `subagent:<name>`, or null. */
-  answerBy?: string | null;
-  onAnswerByChange?: (value: string | null) => void;
   selectedAgent?: string | null;
   onSelectAgent?: (name: string | null) => void;
   /** Max times DeepTutor may consult the selected agent this turn. */
@@ -503,20 +487,6 @@ export default memo(function ChatComposer({
   // The modern layout picks the mode in the tray and writes it at the start
   // of the message; the classic one keeps its chip in the toolbar.
   const modeInTray = useUiLayout() === "modern" && showCapabilityChip;
-  const canSelectPartner = Boolean(onSelectPartner || onAnswerByChange);
-  const canSelectGroup = Boolean(onSelectPartnerGroup);
-  const {
-    partners,
-    loading: partnersLoading,
-    error: partnerLoadError,
-  } = usePartnerRoster(canSelectPartner);
-  const partnerName = partners.find(partner => partner.partner_id === selectedPartner)?.name || selectedPartner;
-  const {
-    groups: partnerGroups,
-    loading: groupsLoading,
-    error: groupLoadError,
-  } = usePartnerGroups(canSelectGroup);
-  const partnerGroupName = partnerGroups.find(group => group.group_id === selectedPartnerGroup)?.name || selectedPartnerGroup;
 
   const CapIcon = activeCap.icon;
 
@@ -1168,61 +1138,14 @@ export default memo(function ChatComposer({
       : []),
   ];
   const answerMode: AnswerModeProps | undefined =
-    onPersonaSelectionChange || onAnswerByChange
+    onPersonaSelectionChange
       ? {
-          persona: onPersonaSelectionChange
-            ? { value: personaSelection ?? "", onChange: onPersonaSelectionChange }
-            : undefined,
-          answerers: onAnswerByChange
-            ? {
-                value: answerBy,
-                onChange: onAnswerByChange,
-                partners,
-                agents: connectedAgents,
-                loading: partnersLoading,
-                error: partnerLoadError,
-              }
-            : undefined,
-          // `/persona` opens this list; only when the parent can hear it close.
+          persona: { value: personaSelection ?? "", onChange: onPersonaSelectionChange },
+          // /persona opens this list; only when the parent can hear it close.
           open: onPersonaSelectorOpenChange ? Boolean(personaSelectorOpen) : undefined,
           onOpenChange: onPersonaSelectorOpenChange,
         }
       : undefined;
-  // Working with partners: DeepTutor still answers, having asked them first.
-  const partnerLinks: PartnerLinkProps | undefined =
-    onSelectAgent || onSelectPartner || onSelectPartnerGroup
-      ? {
-          agents:
-            onSelectAgent && connectedAgents.length
-              ? {
-                  options: connectedAgents,
-                  selected: selectedAgent,
-                  onSelect: onSelectAgent,
-                  budget: subagentBudget,
-                  onBudgetChange: onSubagentBudgetChange,
-                }
-              : undefined,
-          partners: onSelectPartner
-            ? {
-                options: partners,
-                selected: selectedPartner,
-                onSelect: onSelectPartner,
-                loading: partnersLoading,
-                error: partnerLoadError,
-              }
-            : undefined,
-          groups: onSelectPartnerGroup
-            ? {
-                options: partnerGroups,
-                selected: selectedPartnerGroup,
-                onSelect: onSelectPartnerGroup,
-                loading: groupsLoading,
-                error: groupLoadError,
-              }
-            : undefined,
-        }
-      : undefined;
-
   const handleManualSend = useCallback(() => {
     if (isConfigBlocked) {
       // Don't silently fail — surface the config card so the user knows
@@ -1673,7 +1596,7 @@ export default memo(function ChatComposer({
             </div>
           </div>
         </div>
-        {trayMode || (resourceCatalog && resourceSelection && onResourceSelectionChange) || trayCreate || answerMode || partnerLinks || trayEnd ? (
+        {trayMode || (resourceCatalog && resourceSelection && onResourceSelectionChange) || trayCreate || answerMode || trayEnd ? (
           <ComposerTray
             controls={controls}
             placement={hasMessages || docked ? "up" : "down"}
@@ -1684,7 +1607,6 @@ export default memo(function ChatComposer({
                 : undefined
             }
             create={trayCreate}
-            partners={partnerLinks}
             answer={answerMode}
             end={trayEnd}
           />

@@ -1,6 +1,6 @@
 """User-scoped drafts produced by create mode's ``propose_creation`` tool.
 
-Modelled closely on :mod:`deeptutor.services.partners.drafts`: a draft is
+A draft is
 deliberately separate from the real Skill/Persona it may become. Only the
 authenticated user's explicit Approve, through the ``/api/creations`` router,
 writes anything through ``SkillService``/``PersonaService``.

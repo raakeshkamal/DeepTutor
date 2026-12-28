@@ -55,8 +55,6 @@ def apply_learning_policy(payload: dict[str, Any]) -> dict[str, Any]:
         "kb_name": "",
         "enable_rag": False,
         "enable_web_search": False,
-        "partner_id": None,
-        "bot_id": None,
     }
 
 

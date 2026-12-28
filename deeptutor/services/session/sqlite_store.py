@@ -1362,7 +1362,7 @@ class SQLiteSessionStore:
 
     async def ensure_notebook_session(self, session_id: str, title: str) -> bool:
         """Insert a placeholder session row so notebook-only sources can file
-        entries against it (partner chat has no rows in this store otherwise).
+        entries against it.
 
         Returns ``True`` when a row was created, ``False`` when it existed.
         """
@@ -5032,9 +5032,8 @@ def get_sqlite_session_store() -> SQLiteSessionStore:
 def get_sqlite_session_store_for(path_service: Any) -> SQLiteSessionStore:
     """Store for an explicit path service (a scope other than the current one).
 
-    Partner turns run inside the partner's synthetic scope but record question
-    bank entries into the learner-facing bank; the target scope's path service
-    resolves its chat-history db, and instances stay cached per resolved path.
+    The target scope's path service resolves its chat-history db, and
+    instances stay cached per resolved path.
     """
     db_path = path_service.get_chat_history_db().resolve()
     key = str(db_path)

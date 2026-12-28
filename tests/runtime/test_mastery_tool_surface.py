@@ -2,7 +2,7 @@
 
 See ``docs-for-dev/cleanup-contract.md``. This test is deliberately free of
 I/O and settings so it fails loudly the moment a composer toggle, a context
-gate, a capability-owned extra or a partner ``forced`` tool is allowed to
+gate, a capability-owned extra or a ``forced`` tool is allowed to
 widen the surface again.
 """
 
@@ -44,11 +44,11 @@ def test_no_other_tool_can_be_mounted_on_a_mastery_turn() -> None:
         mount_flags=None,
         capability_owned=["workspace_present", "exec", "read_memory"],
         exclusive=False,
-        forced=["partner_read"],
+        forced=["web_fetch"],
         suppressed=[],
     )
     assert mounted == list(MASTERY_TOOL_NAMES)
-    for forbidden in ("web_search", "web_fetch", "exec", "workspace_present", "partner_read"):
+    for forbidden in ("web_search", "web_fetch", "exec", "workspace_present", "web_fetch"):
         assert forbidden not in mounted
 
 

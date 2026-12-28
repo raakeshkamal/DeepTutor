@@ -153,7 +153,6 @@ export function SourcesStep({
     { key: 'questionSets', label: 'Question bank', icon: ListChecks },
     { key: 'chats', label: 'Conversations', icon: MessagesSquare },
     { key: 'drafts', label: 'Co-Writer drafts', icon: PenLine },
-    { key: 'partners', label: 'Partners', icon: Users },
   ] as const
   const [tab, setTab] = useState<string>('knowledgeBases')
   const tabId = useId()
@@ -197,7 +196,6 @@ export function SourcesStep({
         className="flex gap-1 overflow-x-auto border-b border-border"
       >
         {groups
-          .filter(item => item.key !== 'partners' || library.partners.length)
           .map(item => (
             <button
               type="button"
@@ -302,9 +300,9 @@ function SourceRow({
   bare?: boolean
 }) {
   const { t } = useTranslation()
-  // A container holds no text of its own — a question-bank category, a study
-  // partner. Showing it a checkbox would promise a selection the server has no
-  // way to honour, so it renders as a plain heading and only opens.
+  // A container holds no text of its own — a question-bank category. Showing
+  // it a checkbox would promise a selection the server has no way to honour,
+  // so it renders as a plain heading and only opens.
   const selectable = item.selectable !== false
   return (
     <button
@@ -344,8 +342,8 @@ function SourceRow({
 }
 
 /**
- * What sits inside one opened row: a library's documents, a category's
- * questions, a partner's conversations.
+ * What sits inside one opened row: a library's documents or a category's
+ * questions.
  *
  * Taking the whole container answers "what does this say about my goal?".
  * Picking one child answers "build this around chapter 3" — a different

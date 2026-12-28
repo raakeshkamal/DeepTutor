@@ -848,19 +848,6 @@
     "StartTurnCommand": {
       "additionalProperties": false,
       "properties": {
-        "answer_by": {
-          "anyOf": [
-            {
-              "pattern": "^(partner|subagent):\\S.*$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Answer By"
-        },
         "attachments": {
           "items": {
             "$ref": "#/$defs/OutgoingAttachment"
@@ -922,18 +909,6 @@
           "additionalProperties": true,
           "title": "Config",
           "type": "object"
-        },
-        "consult_partner_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Consult Partner Id"
         },
         "content": {
           "title": "Content",
@@ -1116,26 +1091,6 @@
           ],
           "default": null,
           "title": "Parent Message Id"
-        },
-        "partner_discussion_group_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Partner Discussion Group Id"
-        },
-        "partner_group_references": {
-          "items": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "title": "Partner Group References",
-          "type": "array"
         },
         "persist_user_message": {
           "default": true,

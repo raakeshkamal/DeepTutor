@@ -3,8 +3,7 @@
 One pure read-only function per surface. Adapters never mutate
 workspace state. They read whatever lives under
 ``data/user/workspace/`` (or, for chat/quiz, the chat history SQLite
-DB; for kb-list, the kb config JSON; for the ``partner`` surface, the
-per-partner conversation JSONL under ``data/partners/``).
+DB; for kb-list, the kb config JSON).
 
 Each adapter returns a ``list[Entity]`` with stable ``id`` and a
 deterministic ``fingerprint`` so the diff engine can detect changes
@@ -268,165 +267,6 @@ def read_book_entities() -> list[Entity]:
     return out
 
 
-def _partner_display_name(partner_dir, partner_id: str) -> str:
-    """Read ``name`` out of a partner's ``config.yaml`` for tagging.
-
-    Falls back to the directory id when the config is missing or unreadable.
-    """
-    cfg = partner_dir / "config.yaml"
-    if not cfg.exists():
-        return partner_id
-    try:
-        import yaml
-
-        data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
-    except Exception:
-        return partner_id
-    if isinstance(data, dict):
-        name = data.get("name")
-        if isinstance(name, str) and name.strip():
-            return name.strip()
-    return partner_id
-
-
-def _partner_session_entity(
-    path, partner_id: str, partner_name: str, *, archived: bool = False
-) -> Entity | None:
-    """Build one Entity from a partner session JSONL file.
-
-    The conversation is inlined as ``user / assistant`` blocks (mirroring
-    :func:`read_chat_entities`) so L2 sees the actual dialogue, and the
-    originating partner is tagged into both the label and the metadata so
-    the consolidator carries provenance into L2/L3.
-    """
-    records: list[dict] = []
-    try:
-        with path.open("r", encoding="utf-8") as fh:
-            for line_number, raw in enumerate(fh, 1):
-                raw = raw.strip()
-                if not raw:
-                    continue
-                try:
-                    obj = json.loads(raw)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(obj, dict):
-                    continue
-                content = obj.get("content")
-                if not isinstance(content, str):
-                    if content is not None:
-                        logger.warning(
-                            "partner snapshot skipped non-text message in %s at line %d",
-                            path,
-                            line_number,
-                        )
-                    continue
-                records.append(obj)
-    except OSError:
-        return None
-
-    blocks: list[str] = []
-    for r in records:
-        role = r.get("role") or ""
-        body = (r.get("content") or "").strip()
-        if not body:
-            continue
-        blocks.append(f"### {role}\n{body}")
-    if not blocks:
-        return None
-
-    session_key = path.stem
-    archived = archived or session_key.startswith("_archived_")
-    last = records[-1]
-    last_ts = last.get("timestamp", "")
-    last_content = last.get("content", "")
-    return Entity(
-        id=f"{partner_id}:{session_key}",
-        label=f"{session_key} · {partner_name}",
-        ts=_iso(last_ts),
-        content="\n\n".join(blocks),
-        metadata={
-            "partner_id": partner_id,
-            "partner_name": partner_name,
-            "session_key": session_key,
-            "archived": archived,
-            "message_count": len(blocks),
-        },
-        # Preserve existing active-session fingerprints; archive/restore must
-        # still count as a change when the JSONL history itself is unchanged.
-        fingerprint=_sha1(len(blocks), last_ts, last_content, True if archived else None),
-    )
-
-
-def _partner_archived_sessions(sessions_dir: Path) -> set[str]:
-    """Read soft archive flags once per directory without creating any files."""
-    try:
-        index = json.loads((sessions_dir / "_index.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return set()
-    if not isinstance(index, dict):
-        return set()
-    return {
-        key for key, entry in index.items() if isinstance(entry, dict) and entry.get("archived")
-    }
-
-
-def read_partner_entities() -> list[Entity]:
-    """One Entity per partner conversation *session* (archived + active),
-    tagged with the originating partner. Surfaced under the ``partner``
-    surface (UI label "partner").
-
-    Partner runtimes persist conversations as JSONL under
-    ``data/partners/<id>/sessions/*.jsonl`` — a store entirely separate from
-    the chat-history SQLite DB the ``chat`` adapter reads. This adapter
-    bridges that store into the memory pipeline so partner conversations
-    consolidate into L2/L3 like every other surface.
-
-    Admins see the legacy process-wide Partner sessions. Regular users see only
-    their own per-user sessions for Partners that are still assigned to them;
-    neither side scans another user's relationship-state directory.
-    """
-    from deeptutor.multi_user.context import get_current_user
-    from deeptutor.multi_user.partner_access import assigned_partner_ids
-    from deeptutor.multi_user.paths import get_admin_path_service
-
-    user = get_current_user()
-    admin_root = get_admin_path_service().workspace_root.resolve()
-    # Read-only adapters are also called directly in maintenance/tests where no
-    # CurrentUser ContextVar is installed. Preserve the older path-scope guard
-    # instead of treating a non-admin workspace as the implicit local admin.
-    if user.is_admin and get_path_service().workspace_root.resolve() != admin_root:
-        return []
-    partners_root = admin_root / "partners"
-    if not partners_root.exists():
-        return []
-
-    allowed = None if user.is_admin else assigned_partner_ids(user.id)
-    out: list[Entity] = []
-    for partner_dir in sorted(partners_root.iterdir()):
-        if not partner_dir.is_dir():
-            continue
-        partner_id = partner_dir.name
-        if allowed is not None and partner_id not in allowed:
-            continue
-        sessions_dir = (
-            partner_dir / "sessions"
-            if user.is_admin
-            else partner_dir / "users" / user.id / "sessions"
-        )
-        if not sessions_dir.is_dir():
-            continue
-        partner_name = _partner_display_name(partner_dir, partner_id)
-        archived_sessions = _partner_archived_sessions(sessions_dir)
-        for sess_file in sorted(sessions_dir.glob("*.jsonl")):
-            entity = _partner_session_entity(
-                sess_file, partner_id, partner_name, archived=sess_file.stem in archived_sessions
-            )
-            if entity is not None:
-                out.append(entity)
-    return out
-
-
 def read_kb_entities() -> list[Entity]:
     """KB *list* snapshot — one Entity per registered knowledge base.
 
@@ -670,7 +510,6 @@ _READERS = {
     "notebook": read_notebook_entities,
     "cowriter": read_cowriter_entities,
     "book": read_book_entities,
-    "partner": read_partner_entities,
     "kb": read_kb_entities,
     "chat": read_chat_entities,
     "quiz": read_quiz_entities,

@@ -79,7 +79,6 @@ class AppAccess:
 def authorized_apps(
     *,
     owner_id: str,
-    is_partner: bool = False,
     granted: set[str] | None = None,
     exec_allowed: bool | None = None,
 ) -> AppAccess:
@@ -97,15 +96,10 @@ def authorized_apps(
     certain to fail is worse than offering none. Reported as a reason, not as an
     empty list.
 
-    A partner has no account of its own, so it gets nothing here — its owner's
-    grant authorises the *owner*, and an assistant acting on their behalf running
-    third-party binaries is a decision nobody made.
     """
     installed = load_installed()
     if not installed:
         return AppAccess(apps=())
-    if is_partner:
-        return AppAccess(apps=(), blocked_reason="cli_apps.blocked_partner")
     if exec_allowed is False:
         return AppAccess(apps=(), blocked_reason="cli_apps.blocked_exec_denied")
 

@@ -553,7 +553,7 @@ function escapeStrayDollars(text: string): string {
     const close = text.indexOf("$", i + 1);
 
     if (close === -1 || close > limit) {
-      // No partner on this line. A lone `$` is currency more often than an
+      // No matching delimiter on this line. A lone `$` is currency more often than an
       // unfinished formula, but escaping one mid-stream would flash a
       // backslash at the reader, so leave it: remark-math needs the pair too.
       out += "$";

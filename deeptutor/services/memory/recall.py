@@ -190,7 +190,7 @@ def recent(
 
 # The trace kinds that carry a learner-authored question: knowledge-base
 # searches and ordinary chat turns. The other emitters record system-side
-# facts (a stated preference, a partner turn), not something the learner typed
+# facts (a stated preference), not something the learner typed
 # as a question.
 _QUERY_KINDS: dict[Surface, str] = {"chat": "query", "kb": "query"}
 

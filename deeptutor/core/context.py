@@ -72,9 +72,6 @@ class TurnRuntimeContext:
     model_turn: dict[str, Any] | None = None
     previous_model_turn: dict[str, Any] | None = None
     subagent_consult_budget: int | None = None
-    consult_partner_id: str | None = None
-    partner_discussion_group_id: str | None = None
-    answer_by: str | None = None
     min_loop_rounds: int = 0
     workspace: WorkspaceRuntimeContext | None = None
 
@@ -111,8 +108,7 @@ class UnifiedContext:
         allowed_builtin_tools: Whitelist gating the built-in auto-mounted tools
             (rag / read_memory / web_fetch / …). ``None`` (the product-chat
             default) means "no gating" — every built-in mounts under its usual
-            context condition. A list restricts which built-ins may mount;
-            partners set this so an owner can deny built-ins per companion.
+            context condition. A list restricts which built-ins may mount.
         active_capability: Capability name selected by the user, or None for plain chat.
         knowledge_bases: KB names to use for RAG.
         attachments: Images / files sent with the message.

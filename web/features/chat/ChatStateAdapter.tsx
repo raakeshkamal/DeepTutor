@@ -246,10 +246,6 @@ export interface ChatState {
   /** Session-level persona preference; "" = Default (no persona). Applies
    *  to every following message until changed (persisted on the session). */
   personaSelection: string;
-  /** Who answers this conversation instead of DeepTutor — `partner:<id>` or
-   *  `subagent:<name>`; null when DeepTutor does. Sent with every turn and
-   *  kept on the session, so it holds until the learner hands it back. */
-  answerBy: string | null;
   /** Skills and MCP servers this conversation narrowed itself to. Empty means
    *  inherit — everything the workspace allows — which is what a conversation
    *  that never opened the pickers keeps sending. */
@@ -462,7 +458,6 @@ interface SessionSnapshot {
   createTarget?: string | null;
   workspaceId?: string | null;
   personaSelection?: string;
-  answerBy?: string | null;
   resourceSelection?: ResourceSelection;
   language?: string;
   replyLanguageOverride?: string | null;
@@ -482,7 +477,6 @@ type Action =
   | { type: "SET_MASTERY_PATH_ID"; masteryPathId: string | null; key?: string }
   | { type: "SET_MASTERY_SESSION_MODE"; mode: string | null; key?: string }
   | { type: "SET_PERSONA_SELECTION"; persona: string }
-  | { type: "SET_ANSWER_BY"; answerBy: string | null }
   | { type: "SET_RESOURCE_SELECTION"; selection: ResourceSelection }
   | { type: "SET_CREATE_TARGET"; createTarget: string | null }
   | { type: "SET_LANGUAGE"; lang: string }
@@ -601,7 +595,6 @@ function createSessionEntry(
     createTarget: null,
     workspaceId: activeWorkspaceId() || null,
     personaSelection: "",
-    answerBy: null,
     resourceSelection: emptyResourceSelection(),
     messages: [],
     messagesTotal: null,
@@ -946,11 +939,6 @@ function reduce(state: ProviderState, action: Action): ProviderState {
       return updateSelectedSession(state, (session) => ({
         ...session,
         personaSelection: action.persona,
-      }));
-    case "SET_ANSWER_BY":
-      return updateSelectedSession(state, (session) => ({
-        ...session,
-        answerBy: action.answerBy,
       }));
     case "SET_RESOURCE_SELECTION":
       return updateSelectedSession(state, (session) => ({
@@ -1527,8 +1515,6 @@ function reduce(state: ProviderState, action: Action): ProviderState {
               action.personaSelection !== undefined
                 ? action.personaSelection
                 : existing.personaSelection,
-            answerBy:
-              action.answerBy !== undefined ? action.answerBy : existing.answerBy,
             resourceSelection:
               action.resourceSelection !== undefined
                 ? action.resourceSelection
@@ -1901,7 +1887,6 @@ interface ChatContextValue {
   /** What this mastery conversation is doing — see lib/mastery-mode. */
   setMasterySessionMode: (mode: string | null) => void;
   setPersonaSelection: (persona: string) => void;
-  setAnswerBy: (answerBy: string | null) => void;
   setResourceSelection: (selection: ResourceSelection) => void;
   /** Create mode: the artifact kind this conversation authors towards, or
    *  null to leave it. */
@@ -2149,9 +2134,6 @@ function hydrateRequestSnapshot(
 
   const config = {
     ...(asRecord(stored.config) ?? {}),
-    ...(typeof stored.consultPartnerId === "string" ? { consult_partner_id: stored.consultPartnerId } : {}),
-    ...(typeof stored.partnerDiscussionGroupId === "string" ? { partner_discussion_group_id: stored.partnerDiscussionGroupId } : {}),
-    ...(typeof stored.answerBy === "string" ? { answer_by: stored.answerBy } : {}),
   };
   const notebookReferences = asNotebookReferences(stored.notebookReferences);
   const historyReferences = asStringArray(stored.historyReferences);
@@ -3213,10 +3195,6 @@ export function ChatStateAdapterProvider({
           typeof session.preferences?.persona === "string"
             ? session.preferences.persona
             : "",
-        answerBy:
-          typeof session.preferences?.answer_by === "string" && session.preferences.answer_by
-            ? session.preferences.answer_by
-            : null,
         resourceSelection: {
           skills: asStringArray(session.preferences?.skills),
           mcp: asStringArray(session.preferences?.mcp),
@@ -3530,11 +3508,7 @@ export function ChatStateAdapterProvider({
       const effectiveTimedMediaId = replaySnapshot?.timedMediaId;
       const effectiveWatchingTurnFields = replaySnapshot?.watchingTurnFields ??
         (effectiveTimedMediaId ? { timed_media_id: effectiveTimedMediaId } : {});
-      // The bubble names who it was handed to, as the stored snapshot will.
-      const snapshotConfig =
-        session.answerBy && effectiveConfig?.answer_by === undefined
-          ? { ...(effectiveConfig ?? {}), answer_by: session.answerBy }
-          : effectiveConfig;
+      const snapshotConfig = effectiveConfig;
       const requestSnapshot: MessageRequestSnapshot = replaySnapshot ? { ...replaySnapshot } : {
         resourceSelection: {skills:[...effectiveResources.skills],mcp:[...effectiveResources.mcp]},
         content,
@@ -3663,9 +3637,6 @@ export function ChatStateAdapterProvider({
         followup_question_context: followupQuestionContext,
         selection_tutor_context: selectionTutorContext,
         subagent_consult_budget: subagentConsultBudget,
-        consult_partner_id: consultPartnerId,
-        partner_discussion_group_id: partnerDiscussionGroupId,
-        answer_by: answerBy,
         auto_route: autoRoute,
         ...finalTurnConfig
       } = effectiveConfig ?? {};
@@ -3713,13 +3684,6 @@ export function ChatStateAdapterProvider({
           selectionTutorContext && typeof selectionTutorContext === "object"
             ? (selectionTutorContext as Record<string, unknown>)
             : null,
-        consultPartnerId: typeof consultPartnerId === "string" ? consultPartnerId : null,
-        partnerDiscussionGroupId: typeof partnerDiscussionGroupId === "string" ? partnerDiscussionGroupId : null,
-        // A replay restates the answerer it ran with; a new turn goes to
-        // whoever this conversation is handed to now.
-        answerBy: typeof answerBy === "string"
-          ? answerBy
-          : exactReplay ? null : session.answerBy,
         subagentConsultBudget:
           typeof subagentConsultBudget === "number"
             ? subagentConsultBudget
@@ -4108,7 +4072,6 @@ export function ChatStateAdapterProvider({
       createTarget: current.createTarget,
       workspaceId: current.workspaceId,
       personaSelection: current.personaSelection,
-      answerBy: current.answerBy,
       resourceSelection: current.resourceSelection,
       messages: current.messages,
       messagesTotal: current.messagesTotal,
@@ -4202,10 +4165,6 @@ export function ChatStateAdapterProvider({
 
   const setPersonaSelection = useCallback((persona: string) => {
     dispatch({ type: "SET_PERSONA_SELECTION", persona });
-  }, []);
-
-  const setAnswerBy = useCallback((answerBy: string | null) => {
-    dispatch({ type: "SET_ANSWER_BY", answerBy });
   }, []);
 
   const setResourceSelection = useCallback((selection: ResourceSelection) => {
@@ -4645,7 +4604,6 @@ export function ChatStateAdapterProvider({
       setMasteryPathId,
       setMasterySessionMode,
       setPersonaSelection,
-      setAnswerBy,
       setResourceSelection,
       setCreateTarget,
       setLanguage,
@@ -4683,7 +4641,6 @@ export function ChatStateAdapterProvider({
       setMasteryPathId,
       setMasterySessionMode,
       setPersonaSelection,
-      setAnswerBy,
       setResourceSelection,
       setCreateTarget,
       setLanguage,

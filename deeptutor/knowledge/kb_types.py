@@ -15,9 +15,8 @@ flavours exist today:
   KB is queried by its bound ``rag_provider`` exactly like an ordinary KB.
 * ``subagent`` — a pointer to a connected agent the capability drives live
   through the ``consult_subagent`` tool. ``agent_kind`` names the backend: a
-  *local* CLI (Claude Code / Codex), keyed by an optional ``cwd``; or a
-  ``partner`` (one of the user's own partners), keyed by ``partner_id``. It has
-  no path on disk and nothing to index or retrieve. See ``capabilities/subagent``.
+  *local* CLI (Claude Code / Codex), keyed by an optional ``cwd``. It has no
+  path on disk and nothing to index or retrieve.
 * ``lightrag_server`` — a pointer (``server_url`` + optional ``api_key``) to an
   external, standalone LightRAG server the user already runs and indexed. We
   never index or store anything locally: retrieval is offloaded to that server's

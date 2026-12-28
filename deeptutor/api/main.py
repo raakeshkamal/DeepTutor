@@ -172,7 +172,7 @@ async def lifespan(app: FastAPI):
     from deeptutor.runtime.coordination import BackgroundCommandKind
 
     async def _handle_background_command(command) -> None:
-        # Mastery-only: calendar cron reloads and partner channel commands
+        # Mastery-only: calendar cron reloads
         # belong to features that were removed. No background command is
         # actionable on this branch; log and return instead of importing
         # deleted services.
@@ -229,19 +229,13 @@ async def lifespan(app: FastAPI):
     # backup folder so the v2 three-layer subsystem starts clean.
     try:
         if module_enabled("memory"):
-            from deeptutor.services.memory import (
-                migrate_partner_surface_if_needed,
-                migrate_v1_if_needed,
-            )
+            from deeptutor.services.memory import migrate_v1_if_needed
             from deeptutor.services.path_service import get_path_service
 
             get_path_service().migrate_legacy_memory_markdown()
             backup = migrate_v1_if_needed()
             if backup is not None:
                 logger.info("v1 memory archived to %s", backup)
-            # Rename the legacy ``tutorbot`` memory surface (footnote refs, L2
-            # doc, snapshot/trace dirs, L3 meta keys) to ``partner``.
-            migrate_partner_surface_if_needed()
     except Exception as e:
         logger.warning(f"v1 memory migration failed: {e}")
 

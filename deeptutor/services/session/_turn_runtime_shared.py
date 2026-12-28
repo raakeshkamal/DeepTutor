@@ -594,25 +594,6 @@ def _llm_selection_dict(value: Any) -> dict[str, str] | None:
     return selection.to_dict() if selection else None
 
 
-def _partner_group_references(value: Any) -> list[dict[str, str]]:
-    """Normalize the structured home-chat reference contract."""
-    if not isinstance(value, list):
-        return []
-    references: list[dict[str, str]] = []
-    seen: set[tuple[str, str]] = set()
-    for raw in value[:20]:
-        if not isinstance(raw, dict):
-            continue
-        group_id = str(raw.get("group_id") or "").strip()[:80]
-        session_key = str(raw.get("session_key") or "").strip()[:120]
-        key = (group_id, session_key)
-        if not all(key) or key in seen:
-            continue
-        seen.add(key)
-        references.append({"group_id": group_id, "session_key": session_key})
-    return references
-
-
 def _note_generation(value: Any) -> dict[str, str] | None:
     """The learning block a turn fills in, in its wire shape, or None."""
     if not isinstance(value, dict) or not value.get("block_id"):
@@ -629,7 +610,6 @@ def _request_snapshot_metadata(
     attachments: list[dict[str, Any]],
     notebook_references: list[Any],
     history_references: list[Any],
-    partner_group_references: list[dict[str, str]],
     question_notebook_references: list[Any],
     book_references: list[Any],
     persona: str,
@@ -649,7 +629,6 @@ def _request_snapshot_metadata(
         "config": dict(config),
         "notebookReferences": list(notebook_references),
         "historyReferences": list(history_references),
-        "partnerGroupReferences": list(partner_group_references),
         "questionNotebookReferences": list(question_notebook_references),
         "bookReferences": list(book_references),
         "memoryReferences": list(memory_references),
@@ -661,13 +640,6 @@ def _request_snapshot_metadata(
         ("workspace_id", "workspaceId"),
         ("mastery_session_mode", "masterySessionMode"),
         ("auto_route", "autoRoute"),
-    ):
-        if payload_key in payload:
-            snapshot[snapshot_key] = payload[payload_key]
-    for payload_key, snapshot_key in (
-        ("consult_partner_id", "consultPartnerId"),
-        ("partner_discussion_group_id", "partnerDiscussionGroupId"),
-        ("answer_by", "answerBy"),
     ):
         if payload_key in payload:
             snapshot[snapshot_key] = payload[payload_key]

@@ -63,7 +63,7 @@ def _collect_when_idle(generation: int) -> None:
 
 @contextmanager
 def interactive_memory_scope():
-    """Coalesce full GC after quiet time across chat, partner and capabilities.
+    """Coalesce full GC after quiet time across chat and capabilities.
 
     Generational GC stays enabled throughout. Full collection still takes the
     GIL; this policy moves it away from active turns rather than claiming a

@@ -10,7 +10,6 @@ import { MessageCircle, Search } from 'lucide-react'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
-  PartnersShelfIcon,
   PersonalizationShelfIcon,
   ResourcesShelfIcon,
 } from './ShelfIcons'
@@ -28,9 +27,6 @@ import type { LearningSessions } from './LearningNavigation'
 const LearningNavigation = dynamic(() =>
   import('./LearningNavigation').then(module => module.LearningNavigation)
 )
-const PartnerNavigation = dynamic(() =>
-  import('./PartnerNavigation').then(module => module.PartnerNavigation)
-)
 const ResourcesNavigation = dynamic(() =>
   import('./ResourcesNavigation').then(module => module.ResourcesNavigation)
 )
@@ -39,7 +35,7 @@ const PersonalizationNavigation = dynamic(() =>
 )
 
 /**
- * The shelves, workspace content first. Partners and personalization belong
+ * The shelves, workspace content first. Personalization belongs
  * to the account — the same in every workspace — and sit past a divider so
  * the bar itself says which half a switch of workspace changes.
  */
@@ -47,7 +43,6 @@ export const CATEGORIES = [
   { id: 'home', label: 'navigation.home', icon: HomeShelfIcon, href: '/chat', account: false },
   { id: 'learning', label: 'navigation.learning', icon: LearningShelfIcon, href: '/learning', account: false },
   { id: 'resources', label: 'navigation.resources', icon: ResourcesShelfIcon, href: '/space', account: false },
-  { id: 'partners', label: 'navigation.partners', icon: PartnersShelfIcon, href: '/partners', account: true },
   {
     id: 'personalization',
     label: 'navigation.personalization',
@@ -225,7 +220,7 @@ export function CategoryBody({
       id="category-content"
       role="tabpanel"
       aria-labelledby={`category-${nav.category}`}
-      className={`dt-category-content ${['partners', 'learning'].includes(nav.category) ? 'dt-category-content-fixed' : ''}`}
+      className={`dt-category-content ${['learning'].includes(nav.category) ? 'dt-category-content-fixed' : ''}`}
     >
       {nav.category === 'home' && (
         <>
@@ -239,11 +234,6 @@ export function CategoryBody({
       {(nav.category === 'learning' || nav.visited.includes('learning')) && (
         <div hidden={nav.category !== 'learning'} className="dt-category-panel">
           <LearningNavigation active={nav.category === 'learning'} sessions={learningSessions} />
-        </div>
-      )}
-      {(nav.category === 'partners' || nav.visited.includes('partners')) && (
-        <div hidden={nav.category !== 'partners'} className="dt-category-panel">
-          <PartnerNavigation active={nav.category === 'partners'} />
         </div>
       )}
       {(nav.category === 'resources' || nav.visited.includes('resources')) && (

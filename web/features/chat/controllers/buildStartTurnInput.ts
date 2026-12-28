@@ -14,9 +14,6 @@ const RUNTIME_ONLY_CONFIG_KEYS = new Set([
   "followup_question_context",
   "selection_tutor_context",
   "subagent_consult_budget",
-  "consult_partner_id",
-  "partner_discussion_group_id",
-  "answer_by",
 ]);
 
 function invalid(message: string): never {
@@ -83,7 +80,6 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
     attachments: input.attachments ?? [],
     notebook_references: input.notebookReferences ?? [],
     history_references: input.historyReferences ?? [],
-    partner_group_references: input.partnerGroupReferences ?? [],
     question_notebook_references: input.questionNotebookReferences ?? [],
     book_references: input.bookReferences ?? [],
     reading_references: input.readingReferences ?? [],
@@ -118,9 +114,6 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
     followup_question_context: input.followupQuestionContext ?? null,
     selection_tutor_context: input.selectionTutorContext ?? null,
     subagent_consult_budget: input.subagentConsultBudget ?? null,
-    ...(input.consultPartnerId ? { consult_partner_id: input.consultPartnerId } : {}),
-    ...(input.partnerDiscussionGroupId ? { partner_discussion_group_id: input.partnerDiscussionGroupId } : {}),
-    ...(input.answerBy ? { answer_by: input.answerBy } : {}),
     auto_route: input.autoRoute ?? null,
     ...(input.capabilityOnce ? { capability_once: true } : {}),
   });

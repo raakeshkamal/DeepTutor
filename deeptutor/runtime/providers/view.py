@@ -211,9 +211,7 @@ async def _owned_tools(manager: Any, scope: ToolScope) -> list[BaseTool]:
     has been emitted. A slow server must cost this turn its own tools, not the
     whole turn's first token.
     """
-    if scope.is_partner or not scope.owner_id:
-        # A partner has no account of its own, so it has no self-configured
-        # servers; its surface is the deployment's, filtered by its own list.
+    if not scope.owner_id:
         return []
     try:
         return list(
@@ -252,7 +250,6 @@ def _cli_app_tools(scope: ToolScope) -> list[BaseTool]:
 
         access = authorized_apps(
             owner_id=scope.owner_id,
-            is_partner=scope.is_partner,
             granted=allowed_cli_apps(),
             exec_allowed=exec_override(),
         )
@@ -263,14 +260,7 @@ def _cli_app_tools(scope: ToolScope) -> list[BaseTool]:
 
 
 def _user_grant(scope: ToolScope) -> Allowlist:
-    """The caller's ``grant.mcp_tools``, or unrestricted for a partner turn.
-
-    A partner has no account and therefore no grant; its surface is decided by
-    the partner's own configured whitelist, which reaches us as
-    ``scope.caller_whitelist``.
-    """
-    if scope.is_partner:
-        return Allowlist.unrestricted()
+    """The caller's grant.mcp_tools whitelist."""
     from deeptutor.multi_user.tool_access import allowed_mcp_tools
 
     return Allowlist.of(allowed_mcp_tools())

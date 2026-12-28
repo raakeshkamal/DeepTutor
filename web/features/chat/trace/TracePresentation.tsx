@@ -299,10 +299,8 @@ function describeToolCall(
       };
     case "invoke_other":
       return {
-        verb: t("Proposing a Partner follow-up"),
-        chip: str(a.target_partner_id)
-          ? `@${str(a.target_partner_id).replace(/^@/, "")}`
-          : null,
+        verb: t("Proposing a follow-up"),
+        chip: null,
         mono: false,
       };
     case "github":
@@ -1084,9 +1082,7 @@ function TraceRowItem({
         callEvents.map((e) => getTraceMeta(e).subagent_name).find(Boolean) ||
           "",
       );
-      const kind = callEvents.map((event) => getTraceMeta(event).subagent_kind).find(Boolean);
-      const action = kind === "partner_group" ? t("Organize partner discussion")
-        : kind === "partner" ? t("Ask partner") : t("Ask subagent");
+      const action = t("Ask subagent");
       headline = agentName ? `${action} ${agentName}` : action;
     }
   } else if (isRetrieve) {
@@ -1568,7 +1564,7 @@ export function StreamingStatus({
   events: StreamEvent[];
   isStreaming?: boolean;
   content?: string;
-  /** A turn handed to a partner or an agent: they own the line, mark and all. */
+  /** A turn handed to an agent: it owns the line, mark and all. */
   answerer?: Answerer;
   /** The turn's real span, when ``events`` is only a preview of it. */
   traceBounds?: { started_at?: number | null; ended_at?: number | null } | null;
@@ -1583,12 +1579,8 @@ export function StreamingStatus({
   onToggle?: () => void;
   // What the folded stack holds, shown while it is closed.
   summary?: ReactNode;
-  // Who is doing the thinking — partner chat passes the partner's name so
-  // the status reads "Ada Exploring…" instead of the product name.
+  // Who is doing the thinking, when the turn was handed to an agent.
   agentName?: string;
-  // Partner chat shows the partner avatar beside this row, which already
-  // signals "who / working", so it hides the activity mark to avoid two
-  // icons fighting on one line.
   showMark?: boolean;
 }) {
   const { t } = useTranslation();
@@ -1858,9 +1850,9 @@ export function AssistantActivity({
   className?: string;
   /** Forwarded to StreamingStatus — names the thinker in the status row. */
   agentName?: string;
-  /** Forwarded to StreamingStatus — the partner or agent a turn was handed to. */
+  /** Forwarded to StreamingStatus — the agent a turn was handed to. */
   answerer?: Answerer;
-  /** Hide the activity mark (partner chat shows its avatar instead). */
+  /** Hide the activity mark. */
   showMark?: boolean;
   /** Extra classes on the status header row (e.g. a min-height so the row
    *  vertically centers against an adjacent avatar). */

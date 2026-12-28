@@ -65,7 +65,6 @@ def _assert_move_id_available(base_dir: Path, name: str) -> None:
 
     workspace_id = workspace_id_for_kb_base_dir(base_dir)
     if workspace_id is None:
-        # A manager targeting a partner's separate directory has no catalog ID.
         return
     resource_id = qualified_kb_id(name, workspace_id)
     if canonical_kb_id(resource_id) != resource_id:
@@ -816,8 +815,6 @@ class KnowledgeBaseManager:
         Every other ``register_*`` method builds a pointer entry from user
         input. This one takes an entry that already exists elsewhere: a
         connected KB has no ``<kb>/`` tree under ``base_dir``, so handing one
-        to a partner workspace means copying its ``kb_config.json`` row rather
-        than the folder that provisioning copies for an indexed KB.
 
         Returns ``False`` when the name is already registered here, leaving
         the existing entry untouched, so callers can provision idempotently.
@@ -935,8 +932,6 @@ class KnowledgeBaseManager:
         name = validate_knowledge_base_name(name)
         _assert_move_id_available(self.base_dir, name)
         agent_kind = (agent_kind or "").strip()
-        if agent_kind == "partner":
-            raise ValueError("Select partners directly through Ask partner instead.")
         if not agent_kind:
             raise ValueError("agent_kind is required.")
         resolved_cwd = ""
@@ -1346,7 +1341,6 @@ class KnowledgeBaseManager:
                 # Subagent connection fields (None for non-subagent KBs).
                 "agent_kind": kb_config.get("agent_kind"),
                 "cwd": kb_config.get("cwd"),
-                "partner_id": kb_config.get("partner_id"),
             }
             metadata.update(self._embedding_fields(kb_config))
             # Remove None values

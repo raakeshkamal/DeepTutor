@@ -190,10 +190,8 @@ export interface KnowledgeBase {
     server_url?: string;
     zim_name?: string;
     zim_title?: string;
-    /** Backend of a connected subagent (when type === "subagent"): "claude_code" | "codex" | "antigravity" | "kimi" | "opencode" | "mimo" | "hermes" | "openclaw" | "deepseek_harness" | "partner". */
+    /** Backend of a connected subagent (when type === "subagent"): "claude_code" | "codex" | "antigravity" | "kimi" | "opencode" | "mimo" | "hermes" | "openclaw" | "deepseek_harness". */
     agent_kind?: string;
-    /** Bound partner id when agent_kind === "partner". */
-    partner_id?: string;
     indexing_policy?: LightRagIndexingPolicy;
     indexing_model_unavailable?: boolean;
   };
@@ -307,7 +305,7 @@ export const formatKnowledgeTimestamp = (value?: string): string | null => {
 export const MARGINNOTE4_KB_TYPE = "marginnote4";
 
 /**
- * A connected subagent (partner or local CLI), reachable live via
+ * A connected subagent (local CLI), reachable live via
  * `consult_subagent`. It owns no documents and nothing to retrieve, so any
  * picker that feeds static context into a generation step (Mastery topic
  * sources, Book sources) must exclude it — unlike the chat composer's

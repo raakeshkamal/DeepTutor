@@ -156,8 +156,6 @@ class SQLiteCronRepository:
     @staticmethod
     def _owner_key(payload: dict[str, Any]) -> str:
         owner = payload.get("owner") or {}
-        if owner.get("kind") == "partner":
-            return f"partner:{owner.get('partner_id') or ''}"
         return f"chat:{owner.get('user_id') or 'local-admin'}"
 
     @classmethod

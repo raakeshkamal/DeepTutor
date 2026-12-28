@@ -83,13 +83,7 @@ def empty_grant(user_id: str) -> dict[str, Any]:
         "models": {"llm": []},
         "knowledge_bases": [],
         "skills": [],
-        # Partners an admin has lent this user. People build their own partners
-        # now, so a grant is only about someone *else's*: it lets the user talk
-        # to the named partners — never configure them — and their side of each
-        # conversation stays private to their account. Same shape as ``skills``
-        # (``[{"partner_id": ...}]``).
-        "partners": [],
-        # Tool whitelists share the partner-config semantics for built-ins:
+        # Tool whitelists gate built-ins:
         # ``enabled_tools=None`` means "default" (every tool in the pool),
         # ``[]`` means none, a list is an explicit whitelist. MCP tools can
         # proxy host-side capabilities, so non-admin runtime access treats
@@ -174,7 +168,7 @@ def normalize_grant(user_id: str, payload: dict[str, Any] | None) -> dict[str, A
     if not isinstance(items, list):
         items = []
     base["models"]["llm"] = [dict(item) for item in items if isinstance(item, dict)]
-    for key in ("knowledge_bases", "skills", "partners"):
+    for key in ("knowledge_bases", "skills"):
         # Read once, then narrow. Two separate ``.get`` calls cannot be narrowed
         # together — nothing promises they return the same object — so the
         # inline-conditional form left this iterating a possible ``None``.

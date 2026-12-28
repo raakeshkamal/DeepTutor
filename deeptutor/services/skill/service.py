@@ -67,9 +67,7 @@ _TAG_RE = re.compile(r"^[a-z0-9][a-z0-9\- _]{0,31}$")
 _DEFAULT_TAGS: tuple[str, ...] = ("style", "tool")
 _TAGS_FILE = ".tags.json"
 
-# Builtin skills shipped inside the package. Partners run on the chat agent
-# loop, so this is the single builtin set for both product chat and partner
-# workspaces (the old TutorBot-only skill set died with its engine).
+# Builtin skills shipped inside the package.
 BUILTIN_SKILLS_ROOT = Path(__file__).resolve().parents[2] / "skills" / "builtin"
 
 # Hard cap for read_skill payloads so a huge reference file cannot flood the
@@ -1047,15 +1045,9 @@ def get_admin_skill_service() -> SkillService:
 
 
 def get_skill_service() -> SkillService:
-    from deeptutor.core.identities import is_partner_user_id
-    from deeptutor.multi_user.context import get_current_user
     from deeptutor.services.workspace import get_content_workspace_service
 
-    root = (
-        get_path_service().get_workspace_dir() / "skills"
-        if is_partner_user_id(get_current_user().id)
-        else get_content_workspace_service().system_binding().root / "skills"
-    ).resolve()
+    root = (get_content_workspace_service().system_binding().root / "skills").resolve()
     key = str(root)
     if key not in _instances:
         _instances[key] = SkillService(root=root)

@@ -223,11 +223,6 @@ interface StandaloneComposerProps {
   docked?: boolean;
   /** A surface's own control at the far end of the tray (who answers). */
   trayEnd?: React.ReactNode;
-  /**
-   * Offer the partner controls (ask a partner, convene a group, consult an
-   * agent). Off where who answers is already the surface's own choice.
-   */
-  partnerControls?: boolean;
 }
 
 function StandaloneComposerImpl({
@@ -258,7 +253,6 @@ function StandaloneComposerImpl({
   contextBudget = null,
   docked = false,
   trayEnd,
-  partnerControls = true,
 }: StandaloneComposerProps) {
   const { t } = useTranslation();
 
@@ -372,7 +366,7 @@ function StandaloneComposerImpl({
     () =>
       new Set(
         knowledgeBases
-          .filter((kb) => kb.metadata?.type === "subagent" && kb.metadata?.agent_kind !== "partner")
+          .filter((kb) => kb.metadata?.type === "subagent")
           .map((kb) => kb.name),
       ),
     [knowledgeBases],
@@ -384,7 +378,7 @@ function StandaloneComposerImpl({
   const agentOptions = useMemo(
     () =>
       knowledgeBases
-        .filter((kb) => kb.metadata?.type === "subagent" && kb.metadata?.agent_kind !== "partner")
+        .filter((kb) => kb.metadata?.type === "subagent")
         .map((kb) => ({
           name: kb.name,
           kind: kb.metadata?.agent_kind as string | undefined,
@@ -618,21 +612,10 @@ function StandaloneComposerImpl({
     },
     [agentNameSet, applyKnowledgeBases, selectedKnowledgeBases],
   );
-  const handleSelectPartnerGroup = useCallback((id: string | null) => {
-    setSelectedPartnerGroup(id);
-    if (id) { setSelectedPartner(null); handleSelectAgent(null); }
-  }, [handleSelectAgent]);
-  const handleSelectPartner = useCallback((id: string | null) => {
-    setSelectedPartner(id);
-    if (id) { setSelectedPartnerGroup(null); handleSelectAgent(null); }
-  }, [handleSelectAgent]);
-
   // Seeded from the configured default; the chip's stepper overrides it for
   // the next turn. Null until the setting loads, which is also what "no agent
   // selected" looks like — neither case has a budget to send.
   const [subagentBudget, setSubagentBudget] = useState<number | null>(null);
-  const [selectedPartner, setSelectedPartner] = useState<string | null>(null);
-  const [selectedPartnerGroup, setSelectedPartnerGroup] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -773,8 +756,6 @@ function StandaloneComposerImpl({
         config = buildResearchWSConfig(researchConfig);
       }
 
-      if (selectedPartner) config = { ...(config ?? {}), consult_partner_id: selectedPartner };
-      if (selectedPartnerGroup) config = { ...(config ?? {}), partner_discussion_group_id: selectedPartnerGroup };
       config = { ...(config ?? {}), _resource_reuse: resourceReuse.policy,
         _persistent_knowledge_bases: retainedKnowledgeBases(selectedKnowledgeBases, agentNameSet, resourceReuse.policy) };
       onSubmit({
@@ -794,8 +775,6 @@ function StandaloneComposerImpl({
 
       // One-shot references are consumed by the send; the knowledge-base
       // scope is sticky and deliberately survives it.
-      if (!resourceReuse.policy.partner) setSelectedPartner(null);
-      if (!resourceReuse.policy.partner_group) setSelectedPartnerGroup(null);
       // A quote belongs to the message it was sent with, whatever the policy.
       setAttachments((prev) =>
         resourceReuse.policy.attachments ? prev.filter((a) => !isQuoteAttachment(a)) : [],
@@ -839,8 +818,6 @@ function StandaloneComposerImpl({
       selectedPersona,
       selectedQuestionEntries,
       subagentBudget,
-      selectedPartnerGroup,
-      selectedPartner,
       visualizeConfig,
     ],
   );
@@ -924,12 +901,8 @@ function StandaloneComposerImpl({
         activeCap={activeCap}
         knowledgeBases={kbOptions}
         connectedAgents={agentOptions}
-        selectedAgent={selectedPartnerGroup || selectedPartner ? null : selectedAgent}
-        onSelectAgent={partnerControls ? (name) => { if (name) { setSelectedPartnerGroup(null); setSelectedPartner(null); } handleSelectAgent(name); } : undefined}
-        selectedPartnerGroup={selectedPartnerGroup}
-        onSelectPartnerGroup={partnerControls ? handleSelectPartnerGroup : undefined}
-        selectedPartner={selectedPartner}
-        onSelectPartner={partnerControls ? handleSelectPartner : undefined}
+        selectedAgent={selectedAgent}
+        onSelectAgent={handleSelectAgent}
         subagentBudget={subagentBudget}
         onSubagentBudgetChange={setSubagentBudget}
         personaSelection={personaSelection}

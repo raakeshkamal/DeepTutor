@@ -16,7 +16,6 @@ export type ClientCommand =
   | UserInputCommand
   | CheckActiveTurnCommand
   | PingCommand;
-export type AnswerBy = string | null;
 export type Base64 = string | null;
 export type Filename = string | null;
 export type Id = string | null;
@@ -31,7 +30,6 @@ export type BookReferences = BookReference[];
 export type Capability = string | null;
 export type CapabilityOnce = boolean;
 export type ClientSubmissionId = string | null;
-export type ConsultPartnerId = string | null;
 export type Content = string;
 export type CreateTarget = string | null;
 export type FollowupQuestionContext = {
@@ -63,10 +61,6 @@ export type NotebookId = string;
 export type RecordIds = string[];
 export type NotebookReferences = NotebookReference[];
 export type ParentMessageId = number | null;
-export type PartnerDiscussionGroupId = string | null;
-export type PartnerGroupReferences = {
-  [k: string]: unknown;
-}[];
 export type PersistUserMessage = boolean;
 export type Persona = string | null;
 export type PreserveSessionPreferences = boolean;
@@ -279,7 +273,6 @@ export interface TurnProtocolDocument {
  * via the `definition` "StartTurnCommand".
  */
 export interface StartTurnCommand {
-  answer_by?: AnswerBy;
   attachments?: Attachments;
   auto_route?: AutoRoute;
   book_references?: BookReferences;
@@ -287,7 +280,6 @@ export interface StartTurnCommand {
   capability_once?: CapabilityOnce;
   client_submission_id?: ClientSubmissionId;
   config?: Config;
-  consult_partner_id?: ConsultPartnerId;
   content: Content;
   create_target?: CreateTarget;
   followup_question_context?: FollowupQuestionContext;
@@ -306,8 +298,6 @@ export interface StartTurnCommand {
   note_generation?: NoteGeneration | null;
   notebook_references?: NotebookReferences;
   parent_message_id?: ParentMessageId;
-  partner_discussion_group_id?: PartnerDiscussionGroupId;
-  partner_group_references?: PartnerGroupReferences;
   persist_user_message?: PersistUserMessage;
   persona?: Persona;
   preserve_session_preferences?: PreserveSessionPreferences;

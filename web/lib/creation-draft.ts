@@ -54,7 +54,7 @@ function asReferences(value: unknown): CreationDraftReference[] {
 
 /**
  * Reads the latest `creation_draft` tool-result metadata out of a message's
- * events. Defensive like `extractPartnerDraft`: a payload missing optional
+ * events. Defensive: a payload missing optional
  * fields degrades to sensible defaults rather than being dropped, but a
  * malformed id or an unrecognised kind is rejected outright.
  */

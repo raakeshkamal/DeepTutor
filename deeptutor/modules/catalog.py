@@ -134,7 +134,7 @@ def installed_distributions() -> list[str]:
 
 def module_enabled(name: str, *, selected: dict[str, bool] | None = None) -> bool:
     # Mastery-only: legacy call sites still probe modules that the cleanup
-    # removed (books, reading, partners, …). A probe for a module that no
+    # removed (books, reading, …). A probe for a module that no
     # longer has a manifest means "feature absent", not "configuration
     # error". require_module() still fails loudly when a caller actually
     # tries to execute one of those features.

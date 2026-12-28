@@ -81,7 +81,7 @@ export function useChatAutoScroll({
       });
     };
     // A scrollport's own box does not grow with scrollHeight. Observe its
-    // content children too: main chat has a wrapper, PartnerChat has rows.
+    // content children too: main chat has a wrapper.
     const observed = new Set<Element>();
     const resize = new ResizeObserver(schedule);
     const observeContent = () => {

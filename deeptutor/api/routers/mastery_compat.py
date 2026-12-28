@@ -1,6 +1,6 @@
 """Mastery-only compatibility shims for the retained workspace shell.
 
-The cleanup removed partners, reading, subagents, MCP, the task board, the
+The cleanup removed reading, subagents, MCP, the task board, the
 learning dashboard and the settings-driven tool catalogue. A handful of shared
 shell components (sidebar, composer, viewer providers) still probe those read
 endpoints on mount even on the mastery page. Rather than restore those features,
@@ -28,21 +28,6 @@ async def learning_index() -> dict:
         },
         "failed": [],
     }
-
-
-@router.get("/api/partners")
-async def partners() -> list:
-    return []
-
-
-@router.get("/api/partners/navigation")
-async def partner_navigation() -> dict:
-    return {"partners": [], "groups": [], "agents": []}
-
-
-@router.get("/api/partner-groups")
-async def partner_groups() -> list:
-    return []
 
 
 @router.get("/api/reading/workspaces/index")

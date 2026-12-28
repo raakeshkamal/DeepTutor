@@ -1174,9 +1174,7 @@ def _codex_user_root() -> Path:
     A Codex token is issued against one person's ChatGPT plan. Resolving other
     users to the administrator's root would run a whole deployment on a single
     subscription, so every account signs in for itself or does not use Codex.
-    Owner resolution is what keeps that true while still letting a partner —
-    a synthetic user with a workspace but no account — inherit the login of
-    the person who owns it (#711).
+    subscription, so every account signs in for itself or does not use Codex.
 
     This is where the store used to live; :func:`_codex_secrets_root` is where
     it lives now, and this is only the location it is relocated from.

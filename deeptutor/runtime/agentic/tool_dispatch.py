@@ -243,11 +243,7 @@ async def dispatch_tool_calls(
             return rejection
         # Pause tools intentionally wait for user interaction. A wall-clock
         # tool timeout must not cancel that wait.
-        policy_exempt = tool_name in PAUSE_LAST_TOOLS or (
-            tool_name == "consult_subagent"
-            and isinstance(exec_args.get("_subagent"), dict)
-            and exec_args["_subagent"].get("kind") == "partner_group"
-        )
+        policy_exempt = tool_name in PAUSE_LAST_TOOLS
         return await execute_tool_call(
             registry=registry,
             tool_name=tool_name,
@@ -492,7 +488,7 @@ async def _reject_if_args_missing(
         # ``execute_tool_call`` does — a rejected call must not leave a row
         # that reads as still running. ``progress`` (not ``error``): this is
         # a recoverable per-call correction, and a stream ERROR makes a
-        # partner turn re-run the whole turn on its backup model.
+        # failed turn re-run on its backup model.
         unsatisfied = [*absent, *blank]
         reason = "empty" if blank and not absent else "missing"
         await stream.progress(
@@ -537,8 +533,6 @@ RESERVED_ARGUMENT_NAMES = frozenset(
         "_mastery_source_context",
         "_note_document_id",
         "_note_read_state",
-        "_partner_authoring_context",
-        "_partner_group_context",
         "_present_mastery_sources",
         "_profile_recorded",
         "_requested_visualizer",
@@ -902,8 +896,7 @@ async def execute_tool_call(
             # A raising tool closes its sub-trace with a terminal *progress*
             # event, not a stream ERROR. The frontend keys terminality off
             # ``call_state`` alone, while an ERROR event means "the turn is in
-            # trouble" to other consumers — a partner turn collects them and
-            # re-runs the whole turn on its backup model, which would re-execute
+            # trouble" to other consumers — a retried turn would re-execute
             # side-effecting tools (exec, file and notebook writes) that one
             # failed call never used to trigger. Retrieval keeps its ERROR event:
             # that path predates this and has no side effects to repeat.

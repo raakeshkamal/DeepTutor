@@ -174,8 +174,8 @@ class PathService:
             return candidate
 
         # Content-workspace runtimes write chat outputs beneath their selected
-        # workspace. Partner execution scopes therefore materialize the legacy
-        # chat shapes as ``workspace/outputs/chat/<session>/<turn>/<kind>/...``.
+        # workspace. Legacy chat shapes materialize as
+        # workspace/outputs/chat/<session>/<turn>/<kind>/...
         if (
             len(parts) >= 6
             and parts[:3] == ("workspace", "outputs", "chat")

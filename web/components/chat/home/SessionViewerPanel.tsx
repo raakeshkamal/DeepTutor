@@ -9,7 +9,7 @@ import { browserStorage } from "@/shared/storage";
 /**
  * SessionViewerPanel — full right-side sidebar with browser-style tabs:
  * file previews, web pages, a Markdown note, quiz follow-ups, side chats
- * (with Dito, a partner, an agent or a partner group), GeoGebra boards and
+ * (with Dito or an agent), GeoGebra boards and
  * subagent runs.
  *
  * - Tabs across the top of the panel; each closeable. The "+" launcher
@@ -72,7 +72,6 @@ import ViewerLauncher, {
   type LauncherThread,
 } from "@/components/chat/home/ViewerLauncher";
 import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
-import ResponderFace from "@/components/chat/home/ResponderFace";
 import QuizFollowupTabBody from "@/components/quiz/QuizFollowupTabBody";
 import ConsultationTabBody from "@/components/chat/home/ConsultationTabBody";
 import {
@@ -92,8 +91,6 @@ import {
   sideChatKey,
   type SideChatResponder,
 } from "@/lib/side-chat";
-import { usePartnerRoster } from "@/hooks/usePartnerRoster";
-import { usePartnerGroups } from "@/hooks/usePartnerGroups";
 import { listSessionThreads, type SessionSummary } from "@/lib/session-api";
 import { subscribeSessionChanges } from "@/lib/session-events";
 import { isPlaceholderSessionTitle } from "@/lib/session-title";
@@ -414,7 +411,7 @@ function parsePersistedViewerTabs(
     if (
       !responder ||
       typeof responder !== "object" ||
-      !["dito", "partner", "partner_group", "subagent"].includes(responder.kind)
+      !["dito", "subagent"].includes(responder.kind)
     ) {
       continue;
     }
@@ -435,9 +432,7 @@ function parsePersistedViewerTabs(
 
 const RESPONDER_ICONS: Record<SideChatResponder["kind"], LucideIcon> = {
   dito: MessagesSquare,
-  partner: UserRound,
   subagent: Bot,
-  partner_group: UsersRound,
 };
 
 function geogebraTabIdFor(payloadId: string): string {
@@ -761,24 +756,7 @@ function SessionViewerPanelInner(
     [onAutoOpen],
   );
 
-  // Names for a responder known only by id (a thread reopened from the
-  // server); the shared rosters fill them in once loaded.
-  const { partners } = usePartnerRoster(open);
-  const { groups } = usePartnerGroups(open);
-  const named = useCallback(
-    (responder: SideChatResponder): SideChatResponder => {
-      if (responder.kind === "partner") {
-        const partner = partners.find((p) => p.partner_id === responder.id);
-        return partner ? { ...responder, name: partner.name } : responder;
-      }
-      if (responder.kind === "partner_group") {
-        const group = groups.find((g) => g.group_id === responder.id);
-        return group ? { ...responder, name: group.name } : responder;
-      }
-      return responder;
-    },
-    [groups, partners],
-  );
+  const named = useCallback((responder: SideChatResponder): SideChatResponder => responder, []);
   const responderLabel = useCallback(
     (responder: SideChatResponder) => (responder.kind === "dito" ? "Dito" : responder.name),
     [],
@@ -1569,16 +1547,7 @@ function TabBar({
                 aria-label={tab.label}
                 className={`inline-flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 pr-1 text-left ${TAB_FOCUS}`}
               >
-                {/* A side chat wears the face of whoever answers it. */}
-                {tab.kind === "side-chat" && tab.context.sideChat ? (
-                  <ResponderFace
-                    responder={tab.context.sideChat.responder}
-                    agents={agents}
-                    size={13}
-                  />
-                ) : (
-                  <Icon size={13} strokeWidth={1.8} className="shrink-0" />
-                )}
+                <Icon size={13} strokeWidth={1.8} className="shrink-0" />
                 <span className="truncate">{tab.label}</span>
               </button>
               <Tooltip label={t("Close tab")} side="bottom">

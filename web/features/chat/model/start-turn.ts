@@ -27,7 +27,6 @@ export interface StartTurnInput {
   attachments?: OutgoingAttachment[];
   notebookReferences?: NotebookReference[];
   historyReferences?: string[];
-  partnerGroupReferences?: Array<Record<string, unknown>>;
   questionNotebookReferences?: number[];
   bookReferences?: BookReference[];
   readingReferences?: ReadingReference[];
@@ -60,10 +59,6 @@ export interface StartTurnInput {
   followupQuestionContext?: Record<string, unknown> | null;
   selectionTutorContext?: Record<string, unknown> | null;
   subagentConsultBudget?: number | null;
-  consultPartnerId?: string | null;
-  partnerDiscussionGroupId?: string | null;
-  /** Hand the turn to a partner or a connected agent: `partner:<id>` / `subagent:<name>`. */
-  answerBy?: string | null;
   autoRoute?: boolean | null;
   /** Run `capability` for this turn only; the session keeps its own mode. */
   capabilityOnce?: boolean;

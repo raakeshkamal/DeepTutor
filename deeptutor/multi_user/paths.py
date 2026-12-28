@@ -5,7 +5,6 @@ one tree to mount and back up:
 
 * ``data/user``           — the admin workspace (admin scope root is ``data/``)
 * ``data/users/<uid>``    — one workspace per non-admin user
-* ``data/partners/<id>``  — partner (synthetic-user) workspaces
 * ``data/system``         — deployment state: accounts, grants, audit, and the
   per-owner secrets of :func:`get_owner_secrets_dir`. Never mounted into the
   sandbox runner — see ``docker-compose.yml``.
@@ -111,13 +110,7 @@ def ensure_user_workspace(user_id: str) -> Path:
 
 
 def ensure_scope_workspace(scope: UserScope) -> Path:
-    """Create the workspace tree for *scope* at its own root.
-
-    Resolving from ``scope.root`` (instead of recomputing ``USERS_ROOT /
-    user_id``) keeps this correct for synthetic scopes whose root lives
-    elsewhere — e.g. partner workspaces under ``data/partners/<id>/workspace``.
-    For regular users both paths are identical.
-    """
+    """Create the workspace tree for *scope* at its own root."""
     root = scope.root.resolve()
     PathService(workspace_root=root).ensure_all_directories()
     (root / "knowledge_bases").mkdir(parents=True, exist_ok=True)
@@ -179,18 +172,12 @@ def _resolve_owner() -> tuple[str, PathService]:
     "give up and assume admin" fallback fails open onto the most privileged
     account there is).
     """
-    from deeptutor.core.identities import is_partner_user_id
-
     from .context import get_current_user_or_none
 
     user = get_current_user_or_none()
     if user is None:
         # No request scope: CLI runs and background jobs act as the deployment.
         return LOCAL_ADMIN_ID, PathService.get_instance()
-    if is_partner_user_id(user.id):
-        # A partner is a synthetic user, not a person: it has a workspace but no
-        # account, so an asset keyed to an account belongs to its owner.
-        return LOCAL_ADMIN_ID, get_admin_path_service()
     if user.scope.kind == "user":
         ensure_scope_workspace(user.scope)
         return user.id, get_path_service_for_scope(user.scope)
@@ -198,19 +185,7 @@ def _resolve_owner() -> tuple[str, PathService]:
 
 
 def get_owner_path_service() -> PathService:
-    """Resolve to the root of the human account that owns the current scope.
-
-    A partner is a *synthetic* user, not a person: it has a workspace under
-    ``data/partners/<id>`` but no account of its own, and that workspace is
-    created by — and lives inside — the admin tree. Assets keyed to a real
-    account rather than to a workspace (OAuth credentials, above all) must
-    therefore resolve to the owner, or a partner turn would look for a login
-    that can never exist there. Every other scope owns itself.
-
-    Use this only for owner-keyed assets; workspace-keyed ones (rag, skills,
-    notebooks, memory) belong to the partner and go through
-    :func:`get_current_path_service`.
-    """
+    """Resolve to the root of the human account that owns the current scope."""
     return _resolve_owner()[1]
 
 
@@ -241,9 +216,7 @@ def get_owner_secrets_dir(*, runtime_home: Path | None = None) -> Path:
     ``data/system`` is the one branch of the tree the sandbox runner does not
     mount, so credentials that authorize a *person* — OAuth refresh tokens above
     all — belong here rather than inside a workspace subtree that every
-    account's ``exec`` shares. The owner is resolved by :func:`_resolve_owner`,
-    the same decision :func:`get_owner_path_service` uses, so a partner turn
-    lands on the directory of the human who owns it.
+    account's ``exec`` shares.
 
     Laid out like a user root (``private/<asset>/``) so a store written against
     one can be pointed here without changing what it knows about its own files.
@@ -257,7 +230,7 @@ def get_owner_secrets_dir(*, runtime_home: Path | None = None) -> Path:
 
 
 def current_owner_id() -> str:
-    """Id of the account owning the current scope (a partner's is its owner's)."""
+    """Id of the account owning the current scope."""
     return _resolve_owner()[0]
 
 

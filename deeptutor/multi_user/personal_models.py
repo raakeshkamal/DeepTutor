@@ -21,8 +21,7 @@ credential store at call time).
 
 Ownership resolution is shared with the credential store via
 :func:`~deeptutor.multi_user.paths.get_owner_path_service`, so a profile and
-the token that authorizes it can never be resolved to different accounts —
-and a partner turn keeps inheriting the login of the human who owns it.
+the token that authorizes it can never be resolved to different accounts.
 """
 
 from __future__ import annotations
@@ -51,7 +50,7 @@ def owner_catalog_service() -> ModelCatalogService:
     For an administrator — and for any scope with no request context, i.e.
     CLI runs and background jobs — this is the shared deployment catalog, so
     administrator behaviour is exactly what it was. For an ordinary user it
-    is their own file; for a partner, its owner's.
+    is their own file.
     """
     return ModelCatalogService.get_instance(
         get_owner_path_service().get_settings_file("model_catalog")

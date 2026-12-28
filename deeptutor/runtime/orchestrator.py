@@ -95,8 +95,8 @@ class ChatOrchestrator:
                 yield event
             return
 
-        # Partners and connected agents are gone on this branch, so there is
-        # no hand-off turn and no ``chat`` fallback capability to select.
+        # Mastery-only build: there is no hand-off turn and no chat fallback
+        # capability to select.
         cap_name = "mastery_path"
         capability = self._cap_registry.get(cap_name)
 

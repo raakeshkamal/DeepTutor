@@ -21,7 +21,6 @@ export const ROUTE_CAPABILITIES: ReadonlyArray<{
   capability: Capability;
 }> = [
   { prefix: "/chat", capability: "llm" },
-  { prefix: "/partners", capability: "llm" },
   { prefix: "/co-writer", capability: "llm" },
   { prefix: LEARNING_HUB, capability: "llm" },
 ];

@@ -401,8 +401,7 @@ export type TopicSourceKind =
   | "file"
   | "chat"
   | "question_bank"
-  | "cowriter"
-  | "partner_group";
+  | "cowriter";
 
 export interface TopicSource {
   id: string;

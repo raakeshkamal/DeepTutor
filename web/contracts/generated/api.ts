@@ -2198,57 +2198,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/partner-groups": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Partner Groups */
-    readonly get: operations["partner_groups_api_partner_groups_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/partners": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Partners */
-    readonly get: operations["partners_api_partners_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/partners/navigation": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Partner Navigation */
-    readonly get: operations["partner_navigation_api_partners_navigation_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/reading/workspaces/index": {
     readonly parameters: {
       readonly query?: never;
@@ -4060,11 +4009,6 @@ export interface components {
        */
       readonly mcp: boolean;
       /**
-       * Partners
-       * @default true
-       */
-      readonly partners: boolean;
-      /**
        * Preferences
        * @default true
        */
@@ -5387,7 +5331,7 @@ export interface components {
      *     inside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery
      *     goal rework — the working history that shows what they have actually been
      *     doing: past conversations, their own wrong answers, drafts they are
-     *     writing, and study partner transcripts.
+     *     writing.
      * @enum {string}
      */
     readonly TopicSourceKind:
@@ -5398,8 +5342,7 @@ export interface components {
       | "file"
       | "chat"
       | "question_bank"
-      | "cowriter"
-      | "partner_group";
+      | "cowriter";
     /** TopicSourceRequest */
     readonly TopicSourceRequest: {
       /**
@@ -5480,11 +5423,6 @@ export interface components {
      *     clients continue to work while receiving a deprecation warning.
      */
     readonly TurnRequest: {
-      /**
-       * Answer By
-       * @default null
-       */
-      readonly answer_by: string | null;
       /** Attachments */
       readonly attachments?: readonly components["schemas"]["OutgoingAttachment"][];
       /**
@@ -5513,11 +5451,6 @@ export interface components {
       readonly config?: {
         readonly [key: string]: unknown;
       };
-      /**
-       * Consult Partner Id
-       * @default null
-       */
-      readonly consult_partner_id: string | null;
       /** Content */
       readonly content: string;
       /**
@@ -5583,15 +5516,6 @@ export interface components {
        * @default null
        */
       readonly parent_message_id: number | null;
-      /**
-       * Partner Discussion Group Id
-       * @default null
-       */
-      readonly partner_discussion_group_id: string | null;
-      /** Partner Group References */
-      readonly partner_group_references?: readonly {
-        readonly [key: string]: unknown;
-      }[];
       /**
        * Persist User Message
        * @default true
@@ -10605,68 +10529,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly partner_groups_api_partner_groups_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly unknown[];
-        };
-      };
-    };
-  };
-  readonly partners_api_partners_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly unknown[];
-        };
-      };
-    };
-  };
-  readonly partner_navigation_api_partners_navigation_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
         };
       };
     };

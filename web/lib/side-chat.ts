@@ -2,21 +2,15 @@
  * A side chat: a conversation opened next to the main one, about it, that
  * never writes back into it.
  *
- * Who answers is the side chat's own choice, made when it is opened — Dito by
- * default, or a partner, a connected agent, or a partner group. Dito reads the
- * whole parent conversation; a partner or an agent answers in its own session
- * with whatever the learner sends (a quoted passage rides along as an
- * attachment); a group is convened by Dito, which reads the conversation and
- * brings the group's discussion back.
+ * Dito answers by default; a connected agent answers in its own session with
+ * whatever the learner sends (a quoted passage rides along as an attachment).
  */
 
 import type { SessionPreferences } from "@/lib/session-api";
 
 export type SideChatResponder =
   | { kind: "dito" }
-  | { kind: "partner"; id: string; name: string }
-  | { kind: "subagent"; id: string; name: string }
-  | { kind: "partner_group"; id: string; name: string };
+  | { kind: "subagent"; id: string; name: string };
 
 export const DITO: SideChatResponder = { kind: "dito" };
 
@@ -44,14 +38,7 @@ export function sameResponder(
   );
 }
 
-/** The ``answer_by`` value a partner or an agent answers through. */
-function answerBy(responder: SideChatResponder): string | null {
-  if (responder.kind === "partner") return `partner:${responder.id}`;
-  if (responder.kind === "subagent") return `subagent:${responder.id}`;
-  return null;
-}
-
-/** The turn fields that make a send a side-chat turn for ``context``. */
+/** The turn fields that make a send a side-chat turn for context. */
 export function sideChatTurnConfig(
   context: SideChatContext,
 ): Record<string, unknown> {
@@ -64,30 +51,19 @@ export function sideChatTurnConfig(
             source_message_id: context.leafMessageId,
             // Which message the quote came from. The branch tip above is a
             // reading bound; this is what the message-level entry point files
-            // the thread under. Sent every turn, like ``create_target``: null
-            // is an explicit detach, and a new id moves the thread.
+            // the thread under. Sent every turn: null is an explicit detach,
+            // and a new id moves the thread.
             quoted_message_id: context.sourceMessageId ?? null,
           },
         }
       : {}),
-    answer_by: answerBy(responder) ?? "",
-    ...(responder.kind === "partner_group"
-      ? { partner_discussion_group_id: responder.id }
-      : {}),
   };
 }
 
-/** Who answered a side chat before, read back from its stored preferences.
- *  Names fill in from the live rosters; the id is enough to keep answering. */
+/** Who answered a side chat before, read back from its stored preferences. */
 export function responderFromPreferences(
   preferences: SessionPreferences | undefined,
 ): SideChatResponder {
-  const groupId = preferences?.side_chat_group_id?.trim();
-  if (groupId) return { kind: "partner_group", id: groupId, name: groupId };
-  const [kind, ...rest] = String(preferences?.answer_by ?? "").split(":");
-  const id = rest.join(":").trim();
-  if (id && kind === "partner") return { kind: "partner", id, name: id };
-  if (id && kind === "subagent") return { kind: "subagent", id, name: id };
   return DITO;
 }
 

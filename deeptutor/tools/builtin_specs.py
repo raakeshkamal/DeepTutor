@@ -50,11 +50,6 @@ BUILTIN_TOOL_SPECS: tuple[BuiltinToolSpec, ...] = tuple(
 )
 
 BUILTIN_TOOL_NAMES: tuple[str, ...] = tuple(spec.name for spec in BUILTIN_TOOL_SPECS)
-PARTNER_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
-    "partner_read",
-    "partner_memorize",
-    "partner_search",
-)
 BUILTIN_TOOL_SPEC_BY_NAME: dict[str, BuiltinToolSpec] = {
     spec.name: spec for spec in BUILTIN_TOOL_SPECS
 }
@@ -94,6 +89,5 @@ __all__ = [
     "BUILTIN_TOOL_SPECS",
     "BuiltinToolSpec",
     "LazyBuiltinToolTypes",
-    "PARTNER_BUILTIN_TOOL_NAMES",
     "TOOL_ALIASES",
 ]

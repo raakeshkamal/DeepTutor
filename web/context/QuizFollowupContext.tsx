@@ -499,9 +499,6 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         followup_question_context: followupQuestionContext,
         selection_tutor_context: selectionTutorContext,
         subagent_consult_budget: subagentConsultBudget,
-        consult_partner_id: consultPartnerId,
-        partner_discussion_group_id: partnerDiscussionGroupId,
-        answer_by: answerBy,
         auto_route: autoRoute,
         ...capabilityConfig
       } = input.config ?? {};
@@ -539,10 +536,7 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
               >,
             }
           : {}),
-        ...(typeof consultPartnerId === "string" && consultPartnerId ? { consult_partner_id: consultPartnerId } : {}),
-        ...(typeof partnerDiscussionGroupId === "string" && partnerDiscussionGroupId ? { partner_discussion_group_id: partnerDiscussionGroupId } : {}),
         // Always restated, like the main chat: "" hands the thread back to Dito.
-        ...(typeof answerBy === "string" ? { answer_by: answerBy } : {}),
         ...(typeof subagentConsultBudget === "number"
           ? { subagent_consult_budget: subagentConsultBudget }
           : {}),

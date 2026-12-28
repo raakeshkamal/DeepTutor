@@ -1,4 +1,4 @@
-"""Run a due cron job for its owner (chat session or partner conversation)."""
+"""Run a due cron job for its owner (a chat session)."""
 
 from __future__ import annotations
 
@@ -15,8 +15,6 @@ logger = logging.getLogger(__name__)
 
 async def execute_job(job: CronJob) -> tuple[str, str | None]:
     """Returns ``(status, error)`` — status is ok/error/skipped."""
-    if job.owner.kind == "partner":
-        return await _execute_partner_job(job)
     return await _execute_chat_job(job)
 
 
@@ -39,8 +37,7 @@ def _notification_text(text: str, *, limit: int = 240) -> str:
 async def _maybe_send_desktop_notification(job: CronJob, text: str) -> None:
     """Best-effort local desktop notification for interactive reminders.
 
-    DeepTutor still persists/delivers through its normal chat or partner
-    channel. This is only a convenience for local macOS runs; failures are
+    DeepTutor still persists/delivers through its normal chat channel. This is
     deliberately non-fatal because launchd/headless servers often cannot
     show notifications.
     """
@@ -48,9 +45,6 @@ async def _maybe_send_desktop_notification(job: CronJob, text: str) -> None:
         return
     if not text.strip():
         return
-    if job.owner.kind == "partner" and (job.owner.channel or "web") != "web":
-        return
-
     title = f"DeepTutor: {job.name or 'Reminder'}"
     body = _notification_text(text)
     try:
@@ -72,11 +66,6 @@ async def _maybe_send_desktop_notification(job: CronJob, text: str) -> None:
             logger.debug("macOS notification failed: %s", stderr.decode(errors="ignore"))
     except Exception:
         logger.debug("macOS notification failed", exc_info=True)
-
-
-async def _execute_partner_job(job: CronJob) -> tuple[str, str | None]:
-    # mastery-only: deeptutor.services.partners was removed
-    return None
 
 
 async def _execute_chat_job(job: CronJob) -> tuple[str, str | None]:

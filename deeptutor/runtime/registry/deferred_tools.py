@@ -123,7 +123,7 @@ class DeferredToolLoader:
         self._session_id = session_id
         self._loaded = set(loaded)
         # ``None`` = every deferred tool is loadable; a set restricts the
-        # loadable pool (e.g. a partner's configured MCP tool whitelist).
+        # loadable pool.
         # Enforced here, not only at manifest time, so the model cannot load
         # an off-list tool by guessing its name.
         self._allowed = set(allowed) if allowed is not None else None

@@ -57,8 +57,8 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <AppShellProvider>
-          {/* Mastery-only: the global workspace nav probes deleted learning,
-              partner and reading indexes. It is not part of the mastery page. */}
+          {/* Mastery-only: the global workspace nav probes deleted learning and
+              reading indexes. It is not part of the mastery page. */}
           <MotionProvider>
             <I18nClientBridge>{children}</I18nClientBridge>
           </MotionProvider>

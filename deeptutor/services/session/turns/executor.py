@@ -33,7 +33,6 @@ from .._turn_runtime_shared import (
     _format_side_chat_context,
     _mastery_action_context,
     _mastery_path_id,
-    _partner_group_references,
     _request_snapshot_metadata,
     _resolve_side_chat_context,
     _resolve_turn_failure_metadata,
@@ -335,9 +334,6 @@ class TurnExecutor:
                 branch_parent_id = None
             notebook_references = payload.get("notebook_references", []) or []
             history_references = payload.get("history_references", []) or []
-            partner_group_references = _partner_group_references(
-                payload.get("partner_group_references")
-            )
             question_notebook_references = payload.get("question_notebook_references", []) or []
             book_context_result = SourceContext()
             # mastery-only: dead deeptutor.book.context branch removed
@@ -695,7 +691,6 @@ class TurnExecutor:
                     fresh_book_references=book_references,
                     fresh_history_session_ids=history_references,
                     fresh_question_entry_ids=question_notebook_references,
-                    fresh_partner_group_references=partner_group_references,
                     language=str(payload.get("language", "en") or "en"),
                 )
                 source_manifest_text, source_index = render_manifest(inventory)
@@ -917,7 +912,6 @@ class TurnExecutor:
                             attachments=persisted_attachment_records,
                             notebook_references=notebook_references,
                             history_references=history_references,
-                            partner_group_references=partner_group_references,
                             question_notebook_references=question_notebook_references,
                             book_references=book_references,
                             persona=active_persona,
@@ -999,9 +993,6 @@ class TurnExecutor:
                     wait_for_user_reply=_wait_for_user_reply,
                     drain_user_inputs=inbox.drain,
                     subagent_consult_budget=payload.get("subagent_consult_budget"),
-                    consult_partner_id=payload.get("consult_partner_id"),
-                    partner_discussion_group_id=payload.get("partner_discussion_group_id"),
-                    answer_by=payload.get("answer_by"),
                     workspace=get_content_workspace_service().create_runtime_context(
                         capability=capability_name,
                         session_id=session_id,
@@ -1021,7 +1012,6 @@ class TurnExecutor:
                     "side_chat_context": side_chat_context or {},
                     "notebook_references": notebook_references,
                     "history_references": history_references,
-                    "partner_group_references": partner_group_references,
                     "question_notebook_references": question_notebook_references,
                     "book_references": book_references,
                     "learner_profile_prompt": learner_profile_prompt,

@@ -71,8 +71,8 @@ interface OrganizedSessionListProps {
   recents?: boolean;
   /**
    * The sidebar's record view: conversations by day, in the chosen order,
-   * filtered by its search — the same shape as the learning and partner
-   * records. Hand ordering and groups do not apply there.
+   * filtered by its search — the same shape as the learning records.
+   * Hand ordering and groups do not apply there.
    */
   timeline?: RecordView;
   /** Show each row's last activity, as the record lists do, without grouping by day. */

@@ -32,7 +32,6 @@ const SEGMENT_COLORS: Record<string, string> = {
   tool_manifest: "#84cc16",
   extended_tools: "#f59e0b",
   persona_style: "#f97316",
-  partner_turn_policy: "#d946ef",
   memory: "#a855f7",
   learning_journal: "#3b82f6",
   knowledge_base_note: "#8b5cf6",

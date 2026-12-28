@@ -5,13 +5,11 @@ import { CalendarDays } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Columns3, CornerDownLeft, MessageCircle, MessagesSquare, PenLine, Search, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Columns3, CornerDownLeft, MessageCircle, MessagesSquare, PenLine, Search, Settings, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import NeutralAvatar from '@/components/chat/NeutralAvatar'
 import { DASHBOARD_GROUPS, PERSONALIZATION_GROUPS, visibleGroups } from '@/components/space/dashboard-groups'
 import { useCapabilityFilter } from '@/features/capabilities/useCapabilityCatalog'
 import { useLearningIndex } from '@/hooks/useLearningIndex'
-import { usePartnerNavigation } from '@/hooks/usePartnerNavigation'
 import { allLearningActivity } from '@/lib/learning-dashboard'
 import { navigateTask } from '@/lib/workspace-scope'
 import type { SessionSummary } from '@/lib/session-api'
@@ -36,7 +34,7 @@ const includes = (text: string, query: string) => text.toLocaleLowerCase().inclu
 
 /**
  * ⌘K: one field that finds anything the sidebar holds — places, conversations,
- * learning, partners — and opens it. It reads the same sources as the sidebar
+ * learning — and opens it. It reads the same sources as the sidebar
  * shelves (all client-cached), so opening it costs no extra round trip.
  */
 export function CommandPalette({
@@ -61,7 +59,6 @@ export function CommandPalette({
   const zh = i18n.language.startsWith('zh')
   const available = useCapabilityFilter()
   const { sources } = useLearningIndex(open)
-  const { data: partnerData } = usePartnerNavigation(open)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -154,21 +151,6 @@ export function CommandPalette({
         run: go(item.href),
       }
     })
-    const partners: PaletteItem[] = [
-      ...partnerData.partners.map(partner => ({
-        id: `partner:${partner.partner_id}`,
-        label: partner.name,
-        icon: <NeutralAvatar name={partner.name} emoji={partner.emoji} image={partner.avatar} color={partner.color} size={18} />,
-        run: go(`/partners/${encodeURIComponent(partner.partner_id)}`),
-      })),
-      ...partnerData.groups.map(group => ({
-        id: `group:${group.group_id}`,
-        label: group.name,
-        detail: t('Groups'),
-        icon: glyph(Users),
-        run: go(`/partners/groups/${encodeURIComponent(group.group_id)}`),
-      })),
-    ]
     const pick = (items: PaletteItem[], idle: number) =>
       q ? items.filter(item => includes(`${item.label} ${item.detail ?? ''}`, q)).slice(0, 6) : items.slice(0, idle)
     return [
@@ -176,9 +158,8 @@ export function CommandPalette({
       { title: t('Conversations'), items: pick(conversations, 5) },
       { title: t('Little Tutor'), items: pick(sideChats, q ? 6 : 3) },
       { title: t('navigation.learning'), items: pick(learning, q ? 6 : 0) },
-      { title: t('navigation.partners'), items: pick(partners, q ? 6 : 0) },
     ].filter(group => group.items.length > 0)
-  }, [query, categories, allowedSurfaces, available, zh, sessions, sources, partnerData, onSelectSession, onNewChat, router.push, t])
+  }, [query, categories, allowedSurfaces, available, zh, sessions, sources, onSelectSession, onNewChat, router.push, t])
 
   const flat = groups.flatMap(group => group.items)
   const current = Math.min(activeIndex, Math.max(0, flat.length - 1))

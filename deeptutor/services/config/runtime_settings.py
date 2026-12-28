@@ -59,7 +59,7 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
         "use_moderation": False,
     },
     # Chat attachment policy. Size caps gate what the composer accepts and
-    # what the turn runtime / partner upload endpoints extract; the char
+    # what the turn runtime and upload endpoints extract; the char
     # budgets bound how much extracted text is inlined into the LLM context
     # per document / per turn. Enforcement reads these at call time, so
     # changes apply to the next message — but uploads whose base64 payload
@@ -1110,7 +1110,7 @@ def get_chat_attachment_limits() -> ChatAttachmentLimits:
     """Resolve the chat attachment policy from system.json (+ env overrides).
 
     Read at call time by every enforcement site (turn runtime extraction,
-    partner uploads, the composer via the settings API) so edits apply to the
+    composer uploads via the settings API) so edits apply to the
     next message without a restart.
     """
     system = load_system_settings()

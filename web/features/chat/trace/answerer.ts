@@ -9,11 +9,9 @@ import type { StreamEvent } from "@/features/chat/model/protocol";
  * result in its preview — so either finds the answerer.
  */
 export interface Answerer {
-  kind: "partner" | "subagent";
+  kind: "subagent";
   id: string;
   name: string;
-  emoji?: string;
-  color?: string;
   /** A connected agent's backend kind, for its brand mark. */
   agent?: string;
 }
@@ -25,13 +23,11 @@ function card(source: Record<string, unknown>, prefix: string): Answerer | undef
   };
   const kind = read("kind");
   const name = read("name");
-  if ((kind !== "partner" && kind !== "subagent") || !name) return undefined;
+  if (kind !== "subagent" || !name) return undefined;
   return {
     kind,
     id: read("id") ?? name,
     name,
-    emoji: read("emoji"),
-    color: read("color"),
     agent: read("agent"),
   };
 }
@@ -50,12 +46,12 @@ export function answererOf(events: readonly StreamEvent[] | undefined): Answerer
   return undefined;
 }
 
-/** `partner:<id>` / `subagent:<name>` → its parts; null for anything else. */
+/** subagent:<name> -> its parts; null for anything else. */
 export function parseAnswerBy(value: unknown): { kind: Answerer["kind"]; id: string } | null {
   if (typeof value !== "string") return null;
   const at = value.indexOf(":");
   const kind = value.slice(0, at);
   const id = value.slice(at + 1).trim();
-  if ((kind === "partner" || kind === "subagent") && id) return { kind, id };
+  if (kind === "subagent" && id) return { kind, id };
   return null;
 }

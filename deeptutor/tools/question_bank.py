@@ -23,7 +23,6 @@ the same — look, then file:
 * ``unfile``    — take entries back out of a category.
 * ``bookmark``  — star / unstar entries for later review.
 * ``record``    — write one wrong question the learner just owned up to
-  in conversation (source ``partner_chat``). Partner turns are the main
   caller (#1244): the tutor coaches a photographed homework mistake and
   the question lands in the bank the family reviews, instead of dying
   in the chat transcript.
@@ -124,31 +123,9 @@ def _render_categories(categories: list[dict[str, Any]]) -> str:
 async def _resolve_store(store: Any) -> Any:
     if store is not None:
         return store
-    target_paths = _partner_bank_paths()
-    if target_paths is not None:
-        from deeptutor.services.session import get_sqlite_session_store_for
-
-        return get_sqlite_session_store_for(target_paths)
     from deeptutor.services.session import get_sqlite_session_store
 
     return get_sqlite_session_store()
-
-
-def _partner_bank_paths() -> Any | None:
-    """Path service of the bank a partner turn should read and record into.
-
-    Partner turns execute inside the partner's synthetic user scope, where the
-    default store would be the partner's own — a bank nobody can see in the
-    web UI. The partner turn context exposes the scope the family actually
-    browses (the admin's for IM/admin turns, the assigned learner's own for
-    assigned ones); ``None`` outside partner turns, so product chat keeps
-    resolving the current user's store.
-    """
-    # mastery-only: dead deeptutor.services.partners.interaction branch removed
-    pass
-    if context is None:
-        return None
-    return context.shared_memory
 
 
 async def _overview(store: Any) -> QuestionBankOutcome:
@@ -368,31 +345,6 @@ def _record_question_id(question: str) -> str:
     return "pq_" + hashlib.sha1(normalized.encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
 
 
-def _partner_record_origin() -> tuple[str, str]:
-    """Stable ``(origin_ref, title)`` naming one partner pairing's mistakes.
-
-    Deterministic per partner + partner-of pairing so every recorded mistake
-    lands in the same external origin the family can review as one list.
-    """
-    partner_id = ""
-    actor_id = ""
-    name = ""
-    # mastery-only: dead deeptutor.services.partners.interaction branch removed
-    pass
-    if context is not None:
-        partner_id = str(getattr(context, "partner_id", "") or "")
-        actor_id = str(getattr(context, "actor_id", "") or "")
-        name = str(getattr(context, "partner_name", "") or "").strip()
-    origin_ref = f"partner:{partner_id or 'unknown'}:{actor_id or 'admin'}"
-    if name:
-        title = f"{name} (Partner)"
-    elif partner_id:
-        title = f"Partner {partner_id} notebook"
-    else:
-        title = "Partner notebook"
-    return origin_ref, title
-
-
 async def _record(
     store: Any,
     *,
@@ -411,7 +363,7 @@ async def _record(
             action="record",
             error="`question` is required — the problem as the learner wrote or photographed it.",
         )
-    origin_ref, origin_title = _partner_record_origin()
+    origin_ref, origin_title = "chat:local", "Conversation"
     item = {
         "origin_type": "external_import",
         "origin_ref": origin_ref,
@@ -421,7 +373,7 @@ async def _record(
         "correct_answer": _truncate(correct_answer, MAX_RECORD_FIELD),
         "explanation": _truncate(explanation, MAX_RECORD_FIELD),
         "user_answer": _truncate(user_answer, MAX_RECORD_FIELD),
-        "source": "partner_chat",
+        "source": "chat",
         "material_title": origin_title,
         "is_correct": bool(is_correct),
     }
@@ -438,7 +390,7 @@ async def _record(
         "origin_type": "external_import",
         "origin_ref": origin_ref,
         "question_id": item["question_id"],
-        "source": "partner_chat",
+        "source": "chat",
     }
     name = (category or "").strip()[:MAX_CATEGORY_NAME]
     if name:

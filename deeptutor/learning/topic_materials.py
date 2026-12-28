@@ -1,9 +1,8 @@
 """Expose a mastery topic's selected materials to the tutoring turn.
 
 Mastery-only cleanup: the single supported material is a knowledge base.
-Books, notebooks, co-writer pages, question banks and partner-group
-transcripts no longer exist, so no lazy imports into those packages remain
-here. A knowledge base (and a file picked out of one) is searched with
+Legacy material kinds no longer exist, so no lazy imports into those packages
+remain here. A knowledge base (and a file picked out of one) is searched with
 ``rag``; nothing is expanded into ``source_index`` — the tutor decides,
 knowledge point by knowledge point, whether to query it this turn.
 """

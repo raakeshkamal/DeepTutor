@@ -160,7 +160,7 @@ class KnowledgeCapability:
     #: still passes its usual gate in
     #: :func:`~deeptutor.agents._shared.tool_composition.compose_enabled_tools`
     #: — the user's composer toggle (``web_search``), the always-on rule
-    #: (``web_fetch``) — and the partner ``builtin_whitelist``. Default: none.
+    #: (web_fetch). Default: none.
     coexisting_tools: tuple[str, ...] = ()
 
     def owned_kbs(self, context: UnifiedContext) -> set[str]:

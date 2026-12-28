@@ -113,9 +113,6 @@ export interface SessionPreferences {
   create_target?: string;
   /** Session-level persona preference; "" / absent = Default (no persona). */
   persona?: string;
-  /** Who the conversation is handed to — `partner:<id>` / `subagent:<name>`;
-   *  "" / absent when DeepTutor answers. Rewritten with every turn. */
-  answer_by?: string;
   /** What this conversation narrowed its skill / MCP reach to. Absent or empty
    *  means it inherits everything its workspace allows. */
   skills?: string[];
@@ -128,9 +125,6 @@ export interface SessionPreferences {
   parent_session_id?: string;
   /** ``selection_tutor`` marks a side chat (the name predates side chats). */
   session_kind?: "chat" | "selection_tutor" | "immersive_reading";
-  /** The partner group a side chat convenes; a partner or an agent answering
-   *  one is ``answer_by``. Written by the backend on each turn. */
-  side_chat_group_id?: string;
   /** ``selection`` tutored one passage; ``conversation`` is about the whole
    *  parent conversation. Written by the backend on each side-chat turn. */
   tutor_scope?: "selection" | "conversation";

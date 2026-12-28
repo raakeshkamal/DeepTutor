@@ -2,7 +2,7 @@
 
 The cleanup contract in ``docs-for-dev/cleanup-contract.md`` fixes the tool
 surface for every turn: eleven mastery tools plus ``rag``, ``read_source``
-and ``ask_user``. Composer toggles, context gates, partner whitelists and
+and ``ask_user``. Composer toggles, context gates and
 capability-owned extras no longer add or subtract anything — a turn mounts
 exactly :data:`MASTERY_TOOL_NAMES`.
 
@@ -92,7 +92,7 @@ def default_optional_tools(excluded: Iterable[str] = ()) -> list[str]:
 
 
 def admin_enabled_optional_tools() -> list[str]:
-    """No global toggles remain (partners and the settings screen are gone)."""
+    """No global toggles remain (the settings screen is gone)."""
     return []
 
 
@@ -162,11 +162,6 @@ def user_has_question_bank() -> bool:
         return False
 
 
-def partner_can_record_questions() -> bool:
-    """Partners no longer exist on this branch."""
-    return False
-
-
 __all__ = [
     "AUTO_MOUNTED_TOOLS",
     "MASTERY_TOOL_NAMES",
@@ -174,7 +169,6 @@ __all__ = [
     "admin_enabled_optional_tools",
     "compose_enabled_tools",
     "default_optional_tools",
-    "partner_can_record_questions",
     "user_has_mastery_topics",
     "user_has_memory",
     "user_has_notebooks",

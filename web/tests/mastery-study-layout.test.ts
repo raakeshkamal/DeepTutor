@@ -48,7 +48,7 @@ test("mastery study keeps the transcript flow and drops deleted features", () =>
     /\.mastery-ui \.md-renderer\.prose p,[\s\S]*?max-width: none;/,
   );
   assert.match(study, /Loading earlier turns…/);
-  // The cleanup removed notebooks, partner/notes research outlines and the
+  // The cleanup removed notebooks, research outlines and the
   // calendar runtime. None of them may be pulled back into the mastery page.
   assert.doesNotMatch(study, /SaveToNotebookModal|buildConversationNotebookSave/);
   assert.doesNotMatch(study, /useResearchOutlineContinuation/);
