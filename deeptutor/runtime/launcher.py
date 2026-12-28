@@ -1495,7 +1495,7 @@ def start(
     init_user_directories(runtime_home)
     ensure_runtime_settings_files()
     settings = load_launch_settings(runtime_home)
-    backend_workers = max(1, int(load_system_settings().get("backend_workers") or 1))
+    backend_workers = 1
     runtime_env = export_runtime_settings_to_env(overwrite=True)
     auth_enabled = False
     # One clear failure before anything binds (LEAR-87).

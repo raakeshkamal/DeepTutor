@@ -42,12 +42,6 @@ _TOOL_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "kb_files": {
         "en": "List the documents a knowledge base holds, with the total count.",
     },
-    "paper_search": {
-        "en": "Search arXiv preprints and return paper metadata.",
-    },
-    "zotero_search": {
-        "en": "Search a user-supplied Zotero library for references.",
-    },
     "reason": {
         "en": "Use a dedicated reasoning model call for hard reasoning tasks.",
     },

@@ -84,9 +84,9 @@ _PRESETS: tuple[SettingsPreset, ...] = (
         resource_cost="medium",
         credentials=("llm",),
         prerequisites=("llm_profile", "markdown_parser", "search_profile"),
-        unlocked_features=("document_parsing", "web_search", "paper_search", "reasoning"),
+        unlocked_features=("document_parsing", "web_search", "reasoning"),
         parser_engine="text_only",
-        tools=("brainstorm", "web_search", "paper_search", "reason"),
+        tools=("brainstorm", "web_search", "reason"),
     ),
     SettingsPreset(
         id="full_generation",
@@ -98,14 +98,12 @@ _PRESETS: tuple[SettingsPreset, ...] = (
         unlocked_features=(
             "document_parsing",
             "web_search",
-            "paper_search",
             "image_generation",
         ),
         parser_engine="text_only",
         tools=(
             "brainstorm",
             "web_search",
-            "paper_search",
             "reason",
             "imagegen",
         ),

@@ -146,10 +146,7 @@ _SERVICE_LABELS = {
 _TOOL_LABELS = {
     "brainstorm": "Brainstorm tool",
     "web_search": "Web search tool",
-    "paper_search": "Paper search tool",
-    "zotero_search": "Zotero search tool",
     "reason": "Reason tool",
-    "geogebra_analysis": "GeoGebra tool",
     "imagegen": "Image generation tool",
 }
 
@@ -167,10 +164,7 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
         "Image generation",
         "Brainstorm tool",
         "Web search tool",
-        "Paper search tool",
-        "Zotero search tool",
         "Reason tool",
-        "GeoGebra tool",
         "Image generation tool",
         "Selected parser",
         "Knowledge bases",
@@ -178,7 +172,6 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
         "Invidious",
         "Selected video provider",
         "In-memory turn coordination",
-        "Redis turn coordination",
     }
 )
 
@@ -186,7 +179,6 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
 _TOOL_DEPENDENCIES = {
     "web_search": "catalog.search",
     "reason": "catalog.task",
-    "geogebra_analysis": "visualizer.geogebra",
     "imagegen": "catalog.imagegen",
 }
 
@@ -686,84 +678,23 @@ def video_learning_rows(settings: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def coordination_rows(
-    *, backend: str, backend_workers: int, redis_configured: bool, redis_reachable: bool
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    memory_selected = backend == "memory"
-    memory_misconfigured = memory_selected and backend_workers > 1
-    memory_state: ReadinessState = (
-        "misconfigured"
-        if memory_misconfigured
-        else "enabled_verified"
-        if memory_selected
-        else "available_disabled"
-    )
+def coordination_rows() -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """The single local process runs on in-memory turn coordination."""
     rows = [
         readiness_row(
             "runtime.coordination.memory",
             "runtime",
             "In-memory turn coordination",
-            memory_state,
-            "multiple_workers_require_redis"
-            if memory_misconfigured
-            else "coordination_ready"
-            if memory_selected
-            else "coordination_not_selected",
-            enabled=memory_selected,
+            "enabled_verified",
+            "coordination_ready",
+            enabled=True,
             available=True,
             configured=True,
-            verified=memory_selected and not memory_misconfigured,
-            required=memory_selected,
+            verified=True,
+            required=True,
         )
     ]
-
-    redis_selected = backend == "redis"
-    if redis_selected and not redis_configured:
-        redis_state: ReadinessState = "misconfigured"
-        redis_detail = "redis_url_missing"
-    elif redis_selected and not redis_reachable:
-        redis_state = "misconfigured"
-        redis_detail = "redis_unreachable"
-    elif redis_selected:
-        redis_state = "enabled_verified"
-        redis_detail = "coordination_ready"
-    elif redis_reachable:
-        redis_state = "available_disabled"
-        redis_detail = "coordination_not_selected"
-    elif redis_configured:
-        redis_state = "unavailable"
-        redis_detail = "redis_unreachable"
-    else:
-        redis_state = "not_selected"
-        redis_detail = "redis_not_configured"
-    rows.append(
-        readiness_row(
-            "runtime.coordination.redis",
-            "runtime",
-            "Redis turn coordination",
-            redis_state,
-            redis_detail,
-            enabled=redis_selected,
-            available=redis_reachable,
-            configured=redis_configured,
-            verified=redis_selected and redis_reachable,
-            required=redis_selected,
-        )
-    )
-
-    notices: list[dict[str, str]] = []
-    if memory_selected and redis_reachable:
-        # Advisory only: single-worker installs run fine on in-memory
-        # coordination, so this is an available upgrade, not a fault.
-        notices.append(
-            {
-                "code": "redis_available_but_memory_selected",
-                "row_id": "runtime.coordination.redis",
-                "section": "runtime",
-                "severity": "suggestion",
-            }
-        )
-    return rows, notices
+    return rows, []
 
 
 def _severity_rank(notice: dict[str, str]) -> int:
@@ -813,25 +744,6 @@ def readiness_snapshot(
         "rows": rows,
         "notices": notices,
     }
-
-
-async def _redis_reachable(redis_url: str) -> bool:
-    if not redis_url:
-        return False
-    coordinator = None
-    try:
-        from deeptutor.runtime.coordination.redis import RedisCoordinator
-
-        coordinator = RedisCoordinator(redis_url)
-        return bool(await asyncio.wait_for(coordinator.health(), timeout=1.5))
-    except Exception:
-        return False
-    finally:
-        if coordinator is not None:
-            try:
-                await asyncio.wait_for(coordinator.close(), timeout=1.0)
-            except Exception:
-                pass
 
 
 def _module_available(name: str) -> bool:
@@ -947,20 +859,7 @@ async def build_settings_readiness() -> dict[str, Any]:
     # mastery-only: dead deeptutor.video_learning branch removed
     pass
 
-    integrations = runtime_service.load_integrations(include_process_overrides=True)
-    system = runtime_service.load_system(include_process_overrides=True)
-    coordination = (
-        integrations.get("turn_coordination")
-        if isinstance(integrations.get("turn_coordination"), dict)
-        else {}
-    )
-    redis_url = str(coordination.get("redis_url") or "")
-    runtime_rows, runtime_notices = coordination_rows(
-        backend=str(coordination.get("backend") or "memory"),
-        backend_workers=max(1, int(system.get("backend_workers") or 1)),
-        redis_configured=bool(redis_url),
-        redis_reachable=await _redis_reachable(redis_url),
-    )
+    runtime_rows, runtime_notices = coordination_rows()
     rows.extend(runtime_rows)
     return readiness_snapshot(rows, extra_notices=runtime_notices)
 

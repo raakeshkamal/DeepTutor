@@ -11,7 +11,6 @@ from deeptutor.runtime.capability_catalog import get_capability_catalog
 from deeptutor.runtime.coordination import (
     CoordinationSettings,
     MemoryCoordinator,
-    RedisCoordinator,
     RuntimeConfigurationError,
     RuntimeCoordinator,
     TurnRecoveryService,
@@ -107,15 +106,9 @@ class ApplicationContainer:
             load_system_settings(), load_integrations_settings()
         )
         coordinator: RuntimeCoordinator
-        if settings.backend == "redis":
-            coordinator = RedisCoordinator(
-                settings.redis_url,
-                key_prefix=settings.key_prefix,
-                lease_ttl_seconds=settings.lease_ttl_seconds,
-                stream_retention_seconds=settings.stream_retention_seconds,
-            )
-        else:
-            coordinator = MemoryCoordinator(lease_ttl_seconds=settings.lease_ttl_seconds)
+        coordinator: RuntimeCoordinator = MemoryCoordinator(
+            lease_ttl_seconds=settings.lease_ttl_seconds
+        )
         worker_id = new_worker_id()
         return cls(settings=settings, coordinator=coordinator, worker_id=worker_id)
 
@@ -268,15 +261,9 @@ class ApplicationContainer:
 
     async def runtime_report(self) -> dict[str, Any]:
         report = self.settings.runtime_report()
-        coordinator_healthy = await self.coordinator.health()
         report.update(
             {
                 "worker_id": self.worker_id,
-                "redis_status": (
-                    "ok"
-                    if self.settings.backend == "redis" and coordinator_healthy
-                    else ("unavailable" if self.settings.backend == "redis" else "not_configured")
-                ),
                 "leader_id": await self.coordinator.leader_id(),
                 "owner_turn_count": self.runtime_registry.owner_turn_count(),
                 "recovery_backlog": sum(

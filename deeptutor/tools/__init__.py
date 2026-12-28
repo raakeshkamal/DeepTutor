@@ -6,12 +6,6 @@ import importlib
 
 _LAZY_EXPORTS = {
     "rag_search": (".rag_tool", "rag_search"),
-    "PaperSearchTool": (".paper_search_tool", "PaperSearchTool"),
-    "TexChunker": (".tex_chunker", "TexChunker"),
-    "TexDownloader": (".tex_downloader", "TexDownloader"),
-    "read_tex_file": (".tex_downloader", "read_tex_file"),
-    "GeoGebraAnalysisTool": (".builtin", "GeoGebraAnalysisTool"),
-    "PaperSearchToolWrapper": (".builtin", "PaperSearchToolWrapper"),
     "RAGTool": (".builtin", "RAGTool"),
     "ToolPromptComposer": (".prompting", "ToolPromptComposer"),
     "load_prompt_hints": (".prompting", "load_prompt_hints"),

@@ -60,7 +60,6 @@ DEFAULT_MAIN_SETTINGS = {
                 "note_agent_mode": "auto",
                 "tool_timeout": 60,
                 "tool_max_retries": 2,
-                "paper_search_years_limit": 3,
             },
         },
         "question": {
