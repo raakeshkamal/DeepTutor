@@ -12,7 +12,35 @@ from deeptutor.utils.secret_files import ensure_private_directory, ensure_privat
 
 from .config import LoggingConfig, load_logging_config
 from .formatters import ConsoleFormatter, ContextFilter, JsonlFormatter
-from .loguru_bridge import install_loguru_bridge
+
+
+# --- merged from deeptutor.logging.loguru_bridge ---
+
+
+import logging
+from typing import Any
+
+
+def install_loguru_bridge(level: int = logging.DEBUG) -> bool:
+    """Forward loguru logs to stdlib if loguru is installed."""
+    try:
+        from loguru import logger as loguru_logger
+    except Exception:
+        return False
+
+    def sink(message: Any) -> None:
+        record = message.record
+        std_logger = logging.getLogger(record["name"])
+        std_logger.log(
+            record["level"].no,
+            record["message"],
+            exc_info=record["exception"],
+            extra={"loguru": True},
+        )
+
+    loguru_logger.remove()
+    loguru_logger.add(sink, level=level, enqueue=False, backtrace=False, diagnose=False)
+    return True
 
 _CONFIGURED = False
 _MANAGED_ATTR = "_deeptutor_managed"

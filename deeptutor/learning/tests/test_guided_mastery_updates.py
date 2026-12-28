@@ -11,7 +11,8 @@ to end.
 
 import pytest
 
-from deeptutor.learning.mastery import compute_mastery
+from deeptutor.learning.service import compute_mastery
+
 from deeptutor.learning.models import (
     KnowledgePoint,
     KnowledgeType,

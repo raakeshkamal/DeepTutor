@@ -6,8 +6,6 @@ import time
 from typing import TYPE_CHECKING, Any, Literal
 import uuid
 
-from deeptutor.learning.grading import classify_error, grade_answer
-from deeptutor.learning.mastery import compute_mastery
 from deeptutor.learning.models import (
     DeferredObjective,
     ErrorRecord,
@@ -34,6 +32,107 @@ from deeptutor.learning.objective_relations import (
     validate_objective_relations,
 )
 from deeptutor.learning.storage import LearningStore
+
+
+# --- merged from deeptutor.learning.grading ---
+
+
+from difflib import SequenceMatcher
+import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from deeptutor.learning.models import ErrorType
+
+
+def grade_answer(user_answer: str, expected_answer: str, question_type: str = "short") -> bool:
+    """Grade user answer against expected answer.
+
+    Args:
+        user_answer: The user's submitted answer.
+        expected_answer: The stored expected answer.
+        question_type: One of "choice", "short", "open".
+
+    Returns:
+        True if answer is correct.
+    """
+    user = user_answer.strip().lower()
+    expected = expected_answer.strip().lower()
+
+    if not expected:
+        return False
+
+    if question_type == "choice":
+        user_norm = user.replace(" ", "")
+        expected_norm = expected.replace(" ", "")
+        return user_norm == expected_norm
+
+    if question_type == "short":
+        if user == expected:
+            return True
+        if len(expected) <= 30:
+            return SequenceMatcher(None, user, expected).ratio() >= 0.85
+        return False
+
+    if question_type == "open":
+        keywords = [k.strip() for k in re.split(r"[,;，；。\n]+", expected) if k.strip()]
+        if not keywords:
+            return False
+        matched = sum(1 for kw in keywords if kw in user)
+        return matched / len(keywords) >= 0.6
+
+    return False
+
+
+def classify_error(user_answer: str) -> ErrorType:
+    """Coarse error classification for a wrong answer.
+
+    A blank answer signals the student did not know (metacognitive); anything
+    else is treated as a wrong application. The richer four-type taxonomy is
+    assigned later by the LLM in the error-diagnosis stage.
+    """
+    from deeptutor.learning.models import ErrorType
+
+    return ErrorType.METACOGNITIVE if not user_answer.strip() else ErrorType.APPLICATION_ERROR
+
+
+# --- merged from deeptutor.learning.mastery ---
+
+
+# Chance the learner already knows a fresh point before any attempt.
+_PRIOR_KNOWN = 0.3
+# Chance of learning between two attempts, after a decisive attempt.
+_LEARN = 0.2
+# Chance a learner who does not know still answers correctly (a guess).
+_GUESS = 0.2
+# Chance a learner who knows still answers incorrectly (a slip).
+_SLIP = 0.08
+
+# Mastery cannot exceed this until enough attempts accumulate, so one or two
+# correct answers cannot declare a point "mastered".
+_CONFIDENCE_CAP: dict[int, float] = {1: 0.5, 2: 0.8}
+
+
+def compute_mastery(correctness: list[bool | float]) -> float:
+    """Return a 0..1 mastery score from a knowledge point's attempt outcomes.
+
+    Args:
+        correctness: per-attempt correctness or bounded partial credit, chronologically.
+    """
+    if not correctness:
+        return 0.0
+    known = _PRIOR_KNOWN
+    last = len(correctness) - 1
+    for index, outcome in enumerate(correctness):
+        score = max(0.0, min(1.0, float(outcome)))
+        if_guessed = score * _GUESS + (1.0 - score) * (1.0 - _GUESS)
+        if_known = score * (1.0 - _SLIP) + (1.0 - score) * _SLIP
+        known = known * if_known / (known * if_known + (1.0 - known) * if_guessed)
+        if index < last:
+            # A partial answer teaches little, so it earns little transition.
+            weight = abs(score - 0.5) * 2.0
+            known += (1.0 - known) * _LEARN * weight
+    return min(known, _CONFIDENCE_CAP.get(len(correctness), 1.0))
 
 if TYPE_CHECKING:
     from deeptutor.learning.scheduler import SpacedRepetitionScheduler

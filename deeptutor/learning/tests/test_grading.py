@@ -8,7 +8,8 @@ fail-closed: with no stored expected answer the attempt is recorded wrong.
 
 import pytest
 
-from deeptutor.learning.grading import classify_error, grade_answer
+from deeptutor.learning.service import classify_error, grade_answer
+
 from deeptutor.learning.models import (
     ErrorType,
     KnowledgePoint,

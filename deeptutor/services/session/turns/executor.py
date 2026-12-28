@@ -10,10 +10,6 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from deeptutor.core.stream import StreamEvent, StreamEventType
-from deeptutor.services.session.artifact_attachments import (
-    artifact_attachments,
-    fill_preview_text,
-)
 from deeptutor.services.session.model_history import SOURCE_MESSAGE_METADATA_KEY
 from deeptutor.services.session.provider_response_state import (
     normalize_provider_response_state,
@@ -47,6 +43,369 @@ from .._turn_runtime_shared import (
 from ..quote_attachments import is_quote, quote_block, read_quotes, with_quotes
 from .inbox import TurnInbox
 from .lifecycle import TurnPersistence
+
+
+# --- merged from deeptutor.core.source_context ---
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+# --- merged from deeptutor.services.session.turns.context_assembler ---
+
+
+from typing import TYPE_CHECKING, Any
+
+
+# --- merged from deeptutor.services.session.attachment_parsing ---
+
+
+import asyncio
+from collections.abc import Callable, Iterable
+import logging
+import re
+from typing import Any
+
+from deeptutor.services.config.runtime_settings import get_chat_attachment_limits
+from deeptutor.services.storage import AttachmentStore
+from deeptutor.utils.document_images import find_markers
+
+
+# --- merged from deeptutor.services.session.artifact_attachments ---
+
+
+import logging
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+from deeptutor.core.stream import StreamEvent, StreamEventType
+from deeptutor.services.path_service import get_path_service
+
+
+# Artifact URLs are minted as /files/outputs/ + quote(relative_path). The URL is
+# therefore the record's single
+# source of truth for locating the file again — no redundant path field has to
+# be persisted (or leaked to the client).
+_OUTPUTS_URL_PREFIX = "/files/outputs/"
+_WORKSPACE_ITEMS_URL_PREFIX = "/files/workspace-items/"
+
+# Extensions whose preview drawer has no in-browser renderer and therefore
+# falls back to the extractor's plain text (mirrors the frontend's
+# ``OFFICE_BINARY_EXTS`` in ``web/components/chat/preview/previewerFor.ts``).
+# Uploads get their ``extracted_text`` from the upload path; generated files
+# never went through it, so a produced .pptx would otherwise open to an empty
+# preview. Formats the browser *can* render (.docx via docx-preview, .xlsx via
+# exceljs, PDF, images, text) are deliberately excluded — extracting them would
+# only cost IO and database size. Legacy binaries the extractor cannot parse
+# (.ppt/.doc/.xls) stay in the set: it is cheaper to let the extractor reject
+# them than to duplicate its format list here.
+_PREVIEW_TEXT_EXTENSIONS = frozenset({".pptx", ".ppt", ".doc", ".xls"})
+
+# Preview text is read by a human in the drawer, not fed to the model, so it
+# needs far less headroom than an uploaded document's index-facing extraction.
+# It is persisted inside the assistant message's ``attachments`` JSON — keeping
+# it tight keeps chat history small.
+_PREVIEW_TEXT_MAX_CHARS = 20_000
+
+
+def artifact_attachments(event: StreamEvent) -> list[dict[str, Any]]:
+    """Return the attachment records for the artifacts *event* carries."""
+    metadata = event.metadata or {}
+    raw: list[Any] = []
+    if event.type == StreamEventType.SOURCES:
+        raw = [
+            entry
+            for entry in metadata.get("sources") or []
+            if isinstance(entry, dict) and entry.get("type") in {"artifact", "workspace_item"}
+        ]
+    elif event.type == StreamEventType.TOOL_RESULT:
+        tool_meta = metadata.get("tool_metadata")
+        if isinstance(tool_meta, dict):
+            workspace_items = [
+                e for e in tool_meta.get("workspace_items") or [] if isinstance(e, dict)
+            ]
+            raw = workspace_items or [
+                e for e in tool_meta.get("artifacts") or [] if isinstance(e, dict)
+            ]
+    attachments: list[dict[str, Any]] = []
+    for entry in raw:
+        url = str(entry.get("url") or "")
+        if not url:
+            continue
+        mime = str(entry.get("mime_type") or "")
+        attachment = {
+            "type": "image" if mime.startswith("image/") else "document",
+            "filename": str(entry.get("filename") or "file"),
+            "mime_type": mime,
+            "url": url,
+            "size_bytes": entry.get("size_bytes"),
+            "generated": bool(entry.get("generated", True)),
+        }
+        item_id = str(entry.get("workspace_item_id") or "")
+        if item_id:
+            attachment.update(
+                {
+                    "origin": "workspace",
+                    "workspace_id": str(entry.get("workspace_id") or ""),
+                    "workspace_item_id": item_id,
+                    "relative_path": str(entry.get("relative_path") or ""),
+                    "sha256": str(entry.get("sha256") or ""),
+                    "title": str(entry.get("title") or ""),
+                    "caption": str(entry.get("caption") or ""),
+                }
+            )
+        attachments.append(attachment)
+    return attachments
+
+
+async def fill_preview_text(attachments: list[dict[str, Any]]) -> None:
+    """Populate ``extracted_text`` on artifacts the browser cannot render.
+
+    Mutates *attachments* in place. Each supported binary is parsed in a
+    short-lived process so optional Office libraries release their memory as
+    soon as the preview has been produced.
+    """
+    if not any(_needs_preview_text(att) for att in attachments):
+        return
+    from deeptutor.utils.document_extractor import (
+        DocumentExtractionError,
+        extract_text_from_path_isolated,
+    )
+
+    for attachment in attachments:
+        if not _needs_preview_text(attachment):
+            continue
+        path = _resolve_artifact_path(str(attachment.get("url") or ""))
+        if path is None:
+            continue
+        try:
+            text = await extract_text_from_path_isolated(
+                path,
+                filename_hint=str(attachment.get("filename") or path.name),
+                max_chars=_PREVIEW_TEXT_MAX_CHARS,
+            )
+        except DocumentExtractionError as exc:
+            logger.debug("No preview text for artifact %s: %s", path, exc)
+            continue
+        except OSError as exc:
+            logger.debug("Could not read artifact %s for preview: %s", path, exc)
+            continue
+        if text.strip():
+            attachment["extracted_text"] = text
+
+
+def _needs_preview_text(attachment: dict[str, Any]) -> bool:
+    filename = str(attachment.get("filename") or "")
+    return Path(filename).suffix.lower() in _PREVIEW_TEXT_EXTENSIONS
+
+
+def _resolve_artifact_path(url: str) -> Path | None:
+    """Map an artifact's ``/files/outputs`` URL back to its file on disk.
+
+    Returns ``None`` unless the result is a real file the outputs endpoint
+    would itself serve — the same guard ``/files/outputs`` applies, so a crafted
+    URL cannot walk this out of the public workspace.
+    """
+    from urllib.parse import parse_qs, urlsplit
+
+    from deeptutor.services.workspace.context import current_workspace_id
+
+    parsed = urlsplit(url)
+    explicit_scope = parse_qs(parsed.query, keep_blank_values=True).get("dt_workspace")
+    if explicit_scope is not None and explicit_scope[0] != current_workspace_id():
+        return None
+    url = parsed.path
+    if url.startswith(_WORKSPACE_ITEMS_URL_PREFIX):
+        parts = url[len(_WORKSPACE_ITEMS_URL_PREFIX) :].split("/", 1)
+        if len(parts) != 2:
+            return None
+        try:
+            from deeptutor.services.workspace import get_content_workspace_service
+
+            path, _item = get_content_workspace_service().resolve_published_item(parts[0], parts[1])
+            return path
+        except (OSError, ValueError):
+            return None
+    if not url.startswith(_OUTPUTS_URL_PREFIX):
+        return None
+    service = get_path_service()
+    candidate = service.get_public_outputs_root() / unquote(url[len(_OUTPUTS_URL_PREFIX) :])
+    if not service.is_public_output_path(candidate):
+        return None
+    return candidate.resolve()
+
+_PDF_PAGE_HEADER = re.compile(r"--- Page (\d+) ---")
+
+
+async def parse_chat_pdf_attachments(
+    records: Iterable[dict[str, Any]],
+    *,
+    attachment_store: AttachmentStore,
+    session_id: str,
+    document_texts: Iterable[str],
+    on_progress: Callable[[str, str, str], None] | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse every chat PDF with the active engine and update model context."""
+    updated = [dict(record) for record in records]
+    contexts = list(document_texts)
+    if not any(str(record.get("filename") or "").lower().endswith(".pdf") for record in updated):
+        return updated, contexts
+    from deeptutor.modules.catalog import require_module
+
+    require_module("parsing")
+    from deeptutor.services.parsing import get_parse_service
+
+    limits = get_chat_attachment_limits()
+    total_chars = sum(
+        int(record.get("extracted_chars") or 0)
+        for record in updated
+        if not str(record.get("filename") or "").lower().endswith(".pdf")
+    )
+
+    for record in updated:
+        filename = str(record.get("filename") or "")
+        if not filename.lower().endswith(".pdf"):
+            continue
+        attachment_id = str(record.get("id") or "")
+        if on_progress:
+            on_progress(attachment_id, "submitting", "Submitting to the configured document parser")
+        path = attachment_store.resolve_path(
+            session_id=session_id,
+            attachment_id=str(record.get("id") or ""),
+            filename=filename,
+        )
+        error = ""
+        text = ""
+        fallback_text = str(record.get("extracted_text") or "").strip()
+        if path is None:
+            error = "stored attachment could not be found for configured parsing"
+        elif limits.max_chars_total - total_chars <= 0:
+            error = "total extracted-text quota exceeded"
+        else:
+            try:
+                parsed = await asyncio.to_thread(
+                    get_parse_service().parse,
+                    path,
+                    on_output=lambda message: (
+                        on_progress(attachment_id, "parsing", message) if on_progress else None
+                    ),
+                )
+                if on_progress:
+                    on_progress(attachment_id, "retrieving", "Retrieving parsed document result")
+                text = str(parsed.markdown or "").strip()
+                if not text:
+                    error = "configured parser produced no content"
+            except Exception as exc:
+                logger.info("Configured parser failed for chat PDF %s: %s", filename, exc)
+                error = str(exc)
+        if text:
+            cap = min(limits.max_chars_per_doc, limits.max_chars_total - total_chars)
+            image_locations = _pdf_image_locations(fallback_text, text)
+            if image_locations:
+                # Reserve room for the original page-to-image mapping even if
+                # the configured parser's Markdown fills the text quota.
+                note = "\n\n[Embedded image locations in original PDF]"
+                for location in image_locations:
+                    if len(note) + 1 + len(location) > cap:
+                        break
+                    note += "\n" + location
+                if note != "\n\n[Embedded image locations in original PDF]":
+                    text = text[: cap - len(note)] + note
+                else:
+                    text = text[:cap]
+            elif len(text) > cap:
+                text = text[:cap] + f"... (truncated, {len(text)} chars total; chat quota hit)"
+            record["extracted_text"] = text
+            record["extracted_chars"] = len(text)
+            record.pop("extraction_error", None)
+            record.pop("parser_error", None)
+            total_chars += len(text)
+            phase = "completed"
+            detail = "Document parsing completed"
+        elif fallback_text:
+            # A configured cloud/local engine can be temporarily unavailable.
+            # Preserve usable native text rather than turning a readable PDF
+            # into a failed attachment; the parser error remains observable.
+            text = fallback_text
+            record["extracted_text"] = text
+            record["extracted_chars"] = len(text)
+            record.pop("extraction_error", None)
+            record["parser_error"] = error
+            total_chars += len(text)
+            _replace_context(contexts, filename, text, "")
+            phase = "fallback"
+            detail = f"Configured parser failed; using local PDF text: {error}"
+        else:
+            record["extracted_text"] = ""
+            record["extracted_chars"] = 0
+            record["extraction_error"] = error
+            _replace_context(contexts, filename, text, error)
+            phase = "failed"
+            detail = f"Document parsing failed: {error}"
+        if text and phase == "completed":
+            _replace_context(contexts, filename, text, "")
+        if on_progress:
+            on_progress(
+                attachment_id,
+                phase,
+                detail,
+            )
+    return updated, contexts
+
+
+def _pdf_image_locations(native_text: str, parsed_text: str) -> list[str]:
+    """Keep native PDF page markers for images omitted by configured parsers."""
+    page_number: str | None = None
+    locations: list[str] = []
+    for line in native_text.splitlines():
+        stripped = line.strip()
+        page = _PDF_PAGE_HEADER.fullmatch(stripped)
+        if page:
+            page_number = page.group(1)
+        elif page_number:
+            for index, name in find_markers(stripped):
+                location = f"--- Page {page_number} ---\n[Image {index}: {name}]"
+                if location not in parsed_text and location not in locations:
+                    locations.append(location)
+    return locations
+
+
+def _replace_context(contexts: list[str], filename: str, text: str, error: str) -> None:
+    replacement = (
+        f"[File: {filename}]\n{text}"
+        if not error
+        else f"[File: {filename} - could not be read: {error}]"
+    )
+    for index, context in enumerate(contexts):
+        if context.startswith(f"[File: {filename}]"):
+            contexts[index] = replacement
+            return
+    contexts.append(replacement)
+
+if TYPE_CHECKING:
+    from deeptutor.services.session.protocol import SessionStoreProtocol
+
+
+class TurnContextAssembler:
+    """Create the history/context assembler behind an injectable seam."""
+
+    if TYPE_CHECKING:
+        store: SessionStoreProtocol
+
+    def _create_context_builder(self) -> Any:
+        """Mastery is the only workspace, so tutoring memory is the only plan."""
+
+        from deeptutor.capabilities.mastery.memory import MasteryContextBuilder
+
+        return MasteryContextBuilder(self.store, defer_summary=True)
+
+
+@dataclass
+class SourceContext:
+    text: str = ""
+    references: list[dict[str, Any]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 if TYPE_CHECKING:
     from deeptutor.runtime.coordination import RuntimeCoordinator
@@ -272,7 +631,6 @@ class TurnExecutor:
         )
         try:
             from deeptutor.core.context import Attachment, TurnRuntimeContext, UnifiedContext
-            from deeptutor.core.source_context import SourceContext
             from deeptutor.modules.catalog import require_module
             from deeptutor.services.learning_journal import get_learning_journal_store
             from deeptutor.services.model_selection.runtime import (
@@ -408,7 +766,6 @@ class TurnExecutor:
                 str(record.get("id") or ""): str(record.get("filename") or "PDF attachment")
                 for record in pdf_records
             }
-            from deeptutor.services.session.attachment_parsing import parse_chat_pdf_attachments
 
             loop = asyncio.get_running_loop()
 

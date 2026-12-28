@@ -11,6 +11,132 @@ import uuid
 
 from .scheduler import DAY, Rating, day_bounds, schedule
 
+
+# --- merged from deeptutor.services.practice.answers ---
+
+
+import json
+import re
+
+
+# --- merged from deeptutor.services.practice.analytics ---
+
+from datetime import datetime, timedelta
+import sqlite3
+from zoneinfo import ZoneInfo
+
+from deeptutor.services.practice.scheduler import day_bounds
+
+
+def analytics(conn: sqlite3.Connection, timezone: str, days: int, now: float) -> dict:
+    if days not in {7, 30, 90}:
+        raise ValueError("Choose 7, 30 or 90 days")
+    day_bounds(timezone, now)
+    zone = ZoneInfo(timezone)
+    today = datetime.fromtimestamp(now, zone).date()
+    first = today - timedelta(days=days - 1)
+    start = datetime.combine(first, datetime.min.time(), zone).timestamp()
+    daily = {
+        (first + timedelta(days=i)).isoformat(): {"questions": 0, "mistakes": 0, "reviews": 0}
+        for i in range(days)
+    }
+    sources: dict[str, dict] = {}
+    conn.create_function(
+        "practice_day", 1, lambda ts: datetime.fromtimestamp(ts, zone).date().isoformat()
+    )
+    # Membership is historical; resolving a mistake does not erase its first-wrong date.
+    queries = {
+        "questions": ("", "n.created_at", ""),
+        "mistakes": (
+            "JOIN practice_review_state r ON r.entry_id=n.id",
+            "r.first_wrong_at",
+            "AND r.is_mistake=1",
+        ),
+        "reviews": (
+            "JOIN practice_review_events e ON e.entry_id=n.id",
+            "e.reviewed_at",
+            "",
+        ),
+    }
+    for metric, (join, timestamp, extra) in queries.items():
+        rows = conn.execute(
+            f"""SELECT practice_day({timestamp}) AS day,
+                COALESCE(NULLIF(n.source, ''), 'deep_question') AS source, COUNT(*) AS count
+                FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id {join}
+                WHERE (n.session_id IS NULL OR s.deleted_at IS NULL) {extra} AND {timestamp}>=? AND {timestamp}<=?
+                GROUP BY day, source""",  # nosec B608 - identifiers and scope are internal literals
+            [start, now],
+        )
+        for row in rows:
+            daily[row["day"]][metric] += row["count"]
+            source = sources.setdefault(
+                row["source"],
+                {"source": row["source"], "questions": 0, "mistakes": 0, "reviews": 0},
+            )
+            source[metric] += row["count"]
+    return {
+        "timezone": timezone,
+        "days": days,
+        "start_date": first.isoformat(),
+        "end_date": today.isoformat(),
+        "updated_at": now,
+        "daily": [{"date": date, **counts} for date, counts in daily.items()],
+        "sources": sorted(sources.values(), key=lambda row: row["source"]),
+        "totals": {key: sum(row[key] for row in daily.values()) for key in queries},
+    }
+
+
+def _true_false(value: object) -> bool | None:
+    text = str(value).strip().casefold()
+    if text in {"true", "t", "yes", "y", "1"}:
+        return True
+    if text in {"false", "f", "no", "n", "0"}:
+        return False
+    return None
+
+
+def check_answer(entry: dict, answer: str) -> bool | None:
+    kind = entry.get("question_type", "")
+    options = entry.get("options") or json.loads(entry.get("options_json") or "{}")
+    if kind in {"concept", "true_false"} and not options:
+        expected_bool = _true_false(entry.get("correct_answer"))
+        if expected_bool is None:
+            return None
+        return _true_false(answer) is expected_bool
+    expected = str(entry.get("correct_answer") or "").strip()
+    if (
+        not options
+        or not expected
+        or kind in {"qualitative", "short_answer", "essay", "free_response"}
+    ):
+        return None
+
+    def folded(text: str) -> str:
+        return " ".join(text.strip().upper().split())
+
+    def keys(value: str) -> set[str]:
+        for key, text in options.items():
+            if folded(value) in {
+                folded(key),
+                folded(text),
+                folded(f"{key}. {text}"),
+                folded(f"{key}) {text}"),
+            }:
+                return {key}
+        parts = {part.strip().upper() for part in re.split(r"[,;，；\s]+", value) if part.strip()}
+        if (
+            kind in {"multi_choice", "multiple_select"}
+            and len(parts) == 1
+            and not parts <= options.keys()
+        ):
+            parts = set(value.strip().upper())
+        return parts
+
+    expected_keys, actual_keys = keys(expected), keys(answer)
+    if not expected_keys or not expected_keys <= options.keys():
+        return None  # A malformed legacy answer key must never invent a grade.
+    return bool(actual_keys) and actual_keys == expected_keys
+
 # Legacy correct or manually mastered questions start with a three-day interval.
 # Once reviewed, the saved adaptive schedule is authoritative.
 _DUE_AT_SQL = """(CASE WHEN (n.resolved=1 OR n.is_correct=1)
@@ -144,7 +270,6 @@ class PracticeStore:
         days: int = 30,
         now: float | None = None,
     ) -> dict:
-        from .analytics import analytics
 
         with self.connect() as conn:
             return analytics(conn, timezone, days, time.time() if now is None else now)
@@ -248,7 +373,6 @@ class PracticeStore:
                     "This question changed in another tab. Reload it before reviewing again."
                 )
             # Objective answers are checked again at the transaction boundary.
-            from .answers import check_answer
 
             correct = None if self_report else check_answer(dict(entry), answer)
             if correct is False and rating != "again":

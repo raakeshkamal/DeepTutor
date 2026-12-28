@@ -1,6 +1,6 @@
 """Composable services behind :class:`TurnRuntimeManager`."""
 
-from .context_assembler import TurnContextAssembler
+from deeptutor.services.session.turns.executor import TurnContextAssembler
 from .executor import TurnExecutor
 from .learning_adapter import LearningTurnAdapter
 from .lifecycle import TurnLifecycle

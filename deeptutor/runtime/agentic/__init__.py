@@ -16,8 +16,8 @@ _EXPORT_MODULES = {
     "DispatchOutcome": "tool_dispatch",
     "dispatch_tool_calls": "tool_dispatch",
     "execute_tool_call": "tool_dispatch",
-    "missing_args_message": "tool_arg_guard",
-    "unsatisfied_required_args": "tool_arg_guard",
+    "missing_args_message": "tool_dispatch",
+    "unsatisfied_required_args": "tool_dispatch",
 }
 
 

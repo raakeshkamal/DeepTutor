@@ -6,7 +6,6 @@ from typing import Any, Dict
 
 import httpx
 
-from deeptutor.services.embedding.request_options import should_send_embedding_dimensions
 from deeptutor.services.llm.error_mapping import parse_retry_after_seconds
 from deeptutor.services.llm.openai_http_client import disable_ssl_verify_enabled
 
@@ -17,6 +16,40 @@ from .base import (
     EmbeddingResponse,
     looks_like_multimodal_embedding_model,
 )
+
+
+# --- merged from deeptutor.services.embedding.request_options ---
+
+
+from deeptutor.services.config.embedding_endpoint import canonical_embedding_provider_name
+
+
+def should_send_embedding_dimensions(
+    *,
+    binding: str | None,
+    model: str | None,
+    dimension: int | None,
+    send_dimensions: bool | None,
+) -> bool:
+    """Apply DeepTutor's tri-state `dimensions` request policy.
+
+    Explicit user choices always win. In automatic mode, OpenAI-compatible
+    transports send dimensions for the model families DeepTutor knows about.
+    """
+    del binding
+    if not dimension:
+        return False
+    if send_dimensions is True:
+        return True
+    if send_dimensions is False:
+        return False
+
+    lowered = str(model or "").strip().lower()
+    return (
+        lowered.startswith("text-embedding-3")
+        or "qwen3-embedding" in lowered
+        or "qwen3-vl-embedding" in lowered
+    )
 
 logger = logging.getLogger(__name__)
 

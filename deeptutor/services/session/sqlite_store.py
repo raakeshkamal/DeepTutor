@@ -34,13 +34,334 @@ from deeptutor.services.session.protocol import (
 from deeptutor.utils.secret_files import ensure_private_directory, ensure_private_file
 
 from .ask_user_trace import select_ask_user_events
-from .event_preview import MAX_TRACE_PREVIEW_EVENTS, compact_trace_preview
-from .migration_lock import exclusive_lock
 from .provider_response_state import redact_private_message_metadata
-from .reading_quiz_help import update_help
 from .search import bounded_search_excerpt, normalize_search_query
 from .thread_attribution import BACKFILL_ATTEMPTED_KEY, TUTOR_SOURCE_KEY
 from .workspace_preferences import upgrade_workspace_preferences
+
+
+# --- merged from deeptutor.services.session.migration_lock ---
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+import errno
+from pathlib import Path
+
+
+# --- merged from deeptutor.services.session.event_preview ---
+
+
+import copy
+import json
+from typing import Any
+
+
+# --- merged from deeptutor.services.session.reading_quiz_help ---
+
+
+import json
+import sqlite3
+import time
+from typing import Any, Literal
+
+
+class QuizHelpConflict(ValueError):
+    """The question or idempotent help request is no longer usable."""
+
+
+def update_help(
+    conn: sqlite3.Connection,
+    material_id: str,
+    locator: int,
+    question_id: str,
+    request_id: str,
+    fingerprint: str,
+    token: str,
+    operation: Literal["claim", "complete", "abort"],
+    result: dict[str, Any] | None,
+    lease_seconds: float,
+    help_kind: str,
+) -> dict[str, Any] | None:
+    """Serialize across processes; never replace sibling questions or old attempts.
+
+    Receipts live only as long as the pending quiz. A crashed request can be
+    retried after its lease; the old worker cannot finish a replacement claim.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    row = conn.execute(
+        "SELECT question_json FROM reading_quiz_pending "
+        "WHERE material_id = ? AND locator = ? AND question_id = ?",
+        (material_id, locator, question_id),
+    ).fetchone()
+    if row is None:
+        if operation == "abort":
+            return None
+        raise QuizHelpConflict("This reading quiz has expired.")
+    question = json.loads(row["question_json"])
+    receipts = question.setdefault("_help_requests", {})
+    receipt = receipts.get(request_id)
+    now = time.time()
+    if operation == "claim":
+        if receipt is not None:
+            if receipt["fingerprint"] != fingerprint:
+                raise QuizHelpConflict("This help request was already used for different content.")
+            if receipt["state"] == "complete":
+                return receipt["result"]
+            if receipt["state"] == "pending" and receipt["expires_at"] > now:
+                raise QuizHelpConflict("This help request is still running. Retry shortly.")
+        elif len(receipts) >= 50:
+            raise QuizHelpConflict("This question has reached its help request limit.")
+        receipts[request_id] = {
+            "fingerprint": fingerprint,
+            "help_kind": help_kind,
+            "token": token,
+            "state": "pending",
+            "expires_at": now + lease_seconds,
+        }
+    elif operation == "complete":
+        if (
+            receipt is None
+            or receipt["token"] != token
+            or receipt["state"] != "pending"
+            or receipt["expires_at"] <= now
+        ):
+            raise QuizHelpConflict("This help request has expired. Retry the request.")
+        if result is None:
+            raise ValueError("A completed help request requires a result.")
+        # Bound durable per-question receipts, including unusually large plugins.
+        if len(json.dumps(result).encode("utf-8")) > 262_144:
+            raise ValueError("The help result is too large to record.")
+        question["_help_count"] = int(question.get("_help_count", 0)) + 1
+        result = {
+            **result,
+            "quiz_help": {
+                "question_id": question_id,
+                "hints_used": question["_help_count"],
+            },
+        }
+        receipt.update(state="complete", result=result)
+        # Keep evidence even if the learner regenerates before answering. The
+        # compact event excludes answer keys, selections and model responses.
+        conn.execute(
+            "INSERT INTO reading_quiz_help_events "
+            "(material_id, locator, question_id, request_id, help_kind, question, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                material_id,
+                locator,
+                question_id,
+                request_id,
+                receipt["help_kind"],
+                str(question.get("prompt") or "")[:10000],
+                now,
+            ),
+        )
+    elif operation == "abort":
+        if receipt is None or receipt["token"] != token or receipt["state"] != "pending":
+            return None
+        receipt["state"] = "failed"
+    else:
+        raise ValueError("Unknown help operation.")
+    conn.execute(
+        "UPDATE reading_quiz_pending SET question_json = ? "
+        "WHERE material_id = ? AND locator = ? AND question_id = ?",
+        (json.dumps(question, ensure_ascii=False), material_id, locator, question_id),
+    )
+    conn.commit()
+    return result if operation == "complete" else None
+
+MAX_TRACE_PREVIEW_EVENTS = 200
+MAX_TRACE_PREVIEW_BYTES = 128 * 1024
+MAX_LEGACY_EVENT_PAYLOAD_CHARS = 16 * 1024
+_TRUNCATION_NOTICE = "...[truncated]"
+_TERMINAL_EVENT_TYPES = frozenset({"done", "error", "cancelled"})
+_SEMANTIC_EVENT_TYPES = _TERMINAL_EVENT_TYPES | {
+    "result",
+    "tool_call",
+    "tool_result",
+}
+
+
+def _metadata(event: dict[str, Any]) -> dict[str, Any]:
+    metadata = event.get("metadata")
+    return metadata if isinstance(metadata, dict) else {}
+
+
+#: Tool-metadata keys an interactive card travels under: the generic
+#: ``ask_user`` one and the mastery course's own question card. A card is the
+#: one trace row a settled message cannot be rendered without, so both have to
+#: be named here — a preview that drops one leaves the learner looking at a
+#: question they can no longer answer.
+_CARD_METADATA_KEYS = ("ask_user", "mastery_question")
+
+
+def _carries_card(event: dict[str, Any]) -> bool:
+    metadata = _metadata(event)
+    if metadata.get("ask_user_resolved"):
+        return True
+    tool_metadata = metadata.get("tool_metadata")
+    return any(
+        metadata.get(key)
+        or (isinstance(tool_metadata, dict) and isinstance(tool_metadata.get(key), dict))
+        for key in _CARD_METADATA_KEYS
+    )
+
+
+def _carries_learner_words(event: dict[str, Any]) -> bool:
+    """A message the learner sent mid-turn, which the turn then read.
+
+    It is part of the conversation, not of the working-out: dropping it leaves
+    a reloaded answer responding to something nobody can see was said.
+    """
+    return _metadata(event).get("trace_kind") == "user_input"
+
+
+def _is_semantic(event: dict[str, Any]) -> bool:
+    event_type = str(event.get("type") or "")
+    if event_type in _SEMANTIC_EVENT_TYPES:
+        return True
+    return _carries_card(event) or _carries_learner_words(event)
+
+
+def _is_critical(event: dict[str, Any]) -> bool:
+    if str(event.get("type") or "") in _TERMINAL_EVENT_TYPES | {"result"}:
+        return True
+    return _carries_card(event) or _carries_learner_words(event)
+
+
+def _truncate_legacy_payloads(event: dict[str, Any]) -> dict[str, Any]:
+    """Bound old embedded payloads without mutating the source event."""
+    truncated = False
+    bounded = copy.deepcopy(event)
+
+    def cap(container: dict[str, Any], field: str) -> None:
+        nonlocal truncated
+        value = container.get(field)
+        if isinstance(value, str) and len(value) > MAX_LEGACY_EVENT_PAYLOAD_CHARS:
+            container[field] = value[:MAX_LEGACY_EVENT_PAYLOAD_CHARS] + _TRUNCATION_NOTICE
+            truncated = True
+
+    cap(bounded, "content")
+    metadata = bounded.get("metadata")
+    if isinstance(metadata, dict):
+        tool_metadata = metadata.get("tool_metadata")
+        if isinstance(tool_metadata, dict):
+            cap(tool_metadata, "content")
+            cap(tool_metadata, "answer")
+    return bounded if truncated else event
+
+
+def compact_trace_preview(
+    events: list[dict[str, Any]],
+    *,
+    max_events: int = MAX_TRACE_PREVIEW_EVENTS,
+    max_bytes: int = MAX_TRACE_PREVIEW_BYTES,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Return a bounded semantic preview and whether any event was omitted."""
+    semantic = [
+        (index, event)
+        for index, event in enumerate(events)
+        if isinstance(event, dict) and _is_semantic(event)
+    ]
+    # Cards, results, errors, and terminal state outrank ordinary trace rows.
+    # Keep the most recent critical rows, then fill toward the turn's tail.
+    critical = {index for index, event in semantic if _is_critical(event)}
+    if len(critical) > max_events:
+        ordered_critical = sorted(critical)
+        critical = set(ordered_critical[-max_events:])
+    selected_indices = set(critical)
+    for index, _event in reversed(semantic):
+        if len(selected_indices) >= max_events:
+            break
+        selected_indices.add(index)
+    selected = [(index, event) for index, event in semantic if index in selected_indices]
+    # The byte budget is spent in rank order, not in time order: the rows a
+    # settled message cannot render without first, then the others from the
+    # tail back. Spending it in time order let a turn's early tool results —
+    # a quiz that fetched two web pages — use it all up, and the result that
+    # carries the quiz itself was the row left out.
+    ranked = sorted(
+        selected,
+        key=lambda row: (row[0] not in critical, -row[0]),
+    )
+    kept: dict[int, dict[str, Any]] = {}
+    used_bytes = 0
+    for index, event in ranked:
+        bounded = _truncate_legacy_payloads(event)
+        size = len(json.dumps(bounded, ensure_ascii=False, default=str).encode("utf-8"))
+        if kept and used_bytes + size > max_bytes:
+            continue
+        if not kept and size > max_bytes:
+            bounded = {
+                "type": bounded.get("type", ""),
+                "turn_id": bounded.get("turn_id"),
+                "session_id": bounded.get("session_id"),
+                "seq": bounded.get("seq"),
+                "content": _TRUNCATION_NOTICE,
+                "_truncated": True,
+            }
+            size = len(json.dumps(bounded, ensure_ascii=False, default=str).encode("utf-8"))
+        kept[index] = bounded
+        used_bytes += size
+    result = [kept[index] for index in sorted(kept)]
+
+    omitted = len(events) != len(result) or len(selected) != len(result)
+    terminal = next(
+        (
+            event
+            for event in reversed(result)
+            if str(event.get("type") or "") in _TERMINAL_EVENT_TYPES
+        ),
+        None,
+    )
+    if terminal is None:
+        for event in reversed(events):
+            if isinstance(event, dict) and str(event.get("type") or "") in _TERMINAL_EVENT_TYPES:
+                result.append(copy.deepcopy(event))
+                break
+    return result, omitted
+
+try:  # POSIX
+    import fcntl
+except ImportError:  # pragma: no cover - exercised only on Windows
+    fcntl = None  # type: ignore[assignment]
+try:  # Windows
+    import msvcrt
+except ImportError:  # pragma: no cover - exercised only off Windows
+    msvcrt = None  # type: ignore[assignment]
+
+
+@contextmanager
+def exclusive_lock(lock_path: Path) -> Iterator[None]:
+    with lock_path.open("a+b") as lock_file:
+        if fcntl is not None:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        elif msvcrt is not None:
+            # Without a lock, workers starting together race the WAL switch
+            # ("database is locked") and CREATE TRIGGER ("already exists").
+            lock_file.seek(0, 2)
+            if lock_file.tell() == 0:
+                lock_file.write(b"\0")
+                lock_file.flush()
+            lock_file.seek(0)
+            # LK_LOCK gives up with EDEADLK after about ten seconds, and a
+            # one-time upgrade of a large database can take longer than that.
+            # Keep waiting, as flock does on POSIX.
+            while True:
+                try:
+                    msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)  # type: ignore[attr-defined]  # Windows-only API
+                    break
+                except OSError as exc:
+                    if exc.errno != errno.EDEADLK:
+                        raise
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            elif msvcrt is not None:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]  # Windows-only API
 
 
 def _json_dumps(value: Any) -> str:
