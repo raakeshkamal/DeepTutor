@@ -1,0 +1,32 @@
+# Config, data, docs and tooling live by convention or by path, not by
+# imports. Excluding them keeps the code graph to modules that actually link
+# to each other (no floating orphan nodes).
+
+**/__init__.py
+__init__.py
+
+*.json
+*.jsonc
+*.yaml
+*.yml
+*.toml
+*.md
+*.d.ts
+*.cjs
+*.mjs
+*.js
+
+pyproject.toml
+setup.py
+.github/
+assets/
+docs-for-dev/
+mockups/
+scripts/hooks/
+web/scripts/
+web/types/
+web/app/(workspace)/**/layout.tsx
+**/conftest.py
+web/app/api/
+web/lib/streaming-upload-proxy.ts
+web/tests/setup/

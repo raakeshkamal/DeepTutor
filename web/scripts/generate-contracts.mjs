@@ -14,18 +14,6 @@ const temporaryRoot = mkdtempSync(path.join(tmpdir(), "deeptutor-contracts-"));
 
 const outputs = [
   {
-    name: "api.ts",
-    command: path.join(webRoot, "node_modules", "openapi-typescript", "bin", "cli.js"),
-    args: [
-      path.join(schemaRoot, "openapi.json"),
-      "--output",
-      path.join(temporaryRoot, "api.ts"),
-      "--alphabetize",
-      "--immutable",
-      "--root-types",
-    ],
-  },
-  {
     name: "turn-protocol.ts",
     command: path.join(
       webRoot,

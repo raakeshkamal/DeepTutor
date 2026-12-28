@@ -28,7 +28,6 @@ SHIPPED = ROOT / "deeptutor" / "inference.yaml"
 
 
 class _Stub(BaseHTTPRequestHandler):
-    """One provider stand-in: records what arrived, answers what it is told."""
 
     protocol_version = "HTTP/1.0"
 
