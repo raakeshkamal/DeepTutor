@@ -62,7 +62,6 @@ interface ComposerInputProps {
   /** Hide the My Agents entry (e.g. the quiz follow-up surface). */
   agentsAvailable?: boolean;
   onSelectQuestionBankPicker: () => void;
-  onSelectMemoryPicker: () => void;
   /** Current conversation's reply-language choice. Null follows the account default. */
   replyLanguageOverride?: string | null;
   replyLanguageOptions?: readonly { value: string; label: string }[];
@@ -163,7 +162,6 @@ export const ComposerInput = memo(
       onSelectAgentsPicker,
       agentsAvailable = true,
       onSelectQuestionBankPicker,
-      onSelectMemoryPicker,
       replyLanguageOverride = null,
       replyLanguageOptions = [],
       replyLanguageDefaultLabel = "English",
@@ -466,7 +464,6 @@ export const ComposerInput = memo(
           | "books"
           | "reading"
           | "question_bank"
-          | "memory",
       ) => {
         clearTrailingMention();
         setShowAtPopup(false);
@@ -477,7 +474,6 @@ export const ComposerInput = memo(
         else if (key === "books") onSelectBookPicker();
         else if (key === "reading") onSelectReadingPicker?.();
         else if (key === "question_bank") onSelectQuestionBankPicker();
-        else if (key === "memory") onSelectMemoryPicker();
       },
       [
         clearTrailingMention,
@@ -488,7 +484,6 @@ export const ComposerInput = memo(
         onSelectBookPicker,
         onSelectReadingPicker,
         onSelectQuestionBankPicker,
-        onSelectMemoryPicker,
       ],
     );
 

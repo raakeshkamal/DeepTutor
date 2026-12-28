@@ -3063,7 +3063,7 @@ class MasteryProfileTool(BaseTool):
                 "to correct it, remove obsolete entries, preserve unrelated keys. "
                 "To forget an intake field explicitly requested by the learner, use clear_fields "
                 "and quote that current request in clear_request. Global preferences across "
-                "unrelated paths belong in write_memory, only when explicitly requested."
+                "unrelated paths are saved only when explicitly requested."
             ),
             parameters=[
                 ToolParameter(

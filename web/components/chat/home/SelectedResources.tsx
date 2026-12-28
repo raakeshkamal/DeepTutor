@@ -16,7 +16,6 @@ const kinds: Record<string, ResourceKind> = {
   hist: "chat_history",
   agent: "my_agents",
   q: "question_bank",
-  mem: "memory",
   kb: "knowledge",
 };
 export default function SelectedResources({

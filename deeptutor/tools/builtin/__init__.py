@@ -856,143 +856,6 @@ class ReadSourceTool(_PromptHintsMixin, BaseTool):
         )
 
 
-class ReadMemoryTool(_PromptHintsMixin, BaseTool):
-    """Read the current user's L3 cross-surface Memory.
-
-    Returns the concatenation of the four L3 markdown documents
-    (recent / profile / scope / preferences). Multi-user-safe: paths
-    resolve to the active user via the runtime's ContextVars.
-    """
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="read_memory",
-            description=(
-                "Read the user's persistent memory: recent learning summary, "
-                "user profile, knowledge scope, and explicit preferences. "
-                "Use to personalise tone, depth, and examples — not on "
-                "every turn, not for purely factual questions."
-            ),
-            parameters=[],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.services.memory import get_memory_store
-
-        text = get_memory_store().read_l3_concat()
-        return ToolResult(
-            content=text,
-            metadata={"char_count": len(text)},
-        )
-
-
-class WriteMemoryTool(_PromptHintsMixin, BaseTool):
-    """Persist an explicit user preference into the L3 ``preferences.md``.
-
-    The only chat-mode write into memory. Other memory docs are updated
-    through the Memory workbench by the user manually. This tool is for
-    moments when the user *explicitly* states a preference — speak it
-    back to them only if natural, then call this with the substance.
-    """
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="write_memory",
-            description=(
-                "Save an explicit user preference (writing style, language "
-                "choice, depth, format) to long-term memory. Call ONLY when "
-                "the user clearly states a preference — never speculate."
-            ),
-            parameters=[
-                ToolParameter(
-                    name="op",
-                    type="string",
-                    description="`add` for a new preference, `edit` to revise an existing one.",
-                    enum=["add", "edit"],
-                    required=True,
-                ),
-                ToolParameter(
-                    name="text",
-                    type="string",
-                    description="The preference, in the user's own words where possible. ≤ 240 chars.",
-                    required=True,
-                ),
-                ToolParameter(
-                    name="target_id",
-                    type="string",
-                    description="Existing entry id (form `m_xxx`). Required for `edit`.",
-                    required=False,
-                ),
-                ToolParameter(
-                    name="reason",
-                    type="string",
-                    description="Optional one-line note shown in the Memory workbench.",
-                    required=False,
-                ),
-            ],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.services.memory import get_memory_store
-        from deeptutor.services.memory.trace import TraceEvent
-
-        op = str(kwargs.get("op") or "").strip().lower()
-        text = str(kwargs.get("text") or "").strip()
-        target_id = kwargs.get("target_id")
-        reason = kwargs.get("reason")
-
-        if op not in {"add", "edit"}:
-            return ToolResult(
-                content=f"Error: op must be 'add' or 'edit', got {op!r}.", success=False
-            )
-        if not text:
-            return ToolResult(
-                content="Error: text is required and must be non-empty.", success=False
-            )
-
-        store = get_memory_store()
-        # Emit an L1 trace so the preference's footnote points at a real event.
-        event = TraceEvent.new(
-            "chat",
-            "preference_stated",
-            {"op": op, "text": text, "target_id": target_id, "reason": reason},
-        )
-        await store.emit(event)
-
-        report = await store.write_preference(
-            op=op,  # type: ignore[arg-type]
-            text=text,
-            target_id=str(target_id).strip() if target_id else None,
-            reason=str(reason).strip() if reason else None,
-            trace_id=event.id,
-        )
-        if not report.accepted:
-            return ToolResult(
-                content=f"write_memory rejected: {report.reason}",
-                success=False,
-                metadata={"op": op},
-            )
-        result0 = report.results[0] if report.results else None
-        entry_id = result0.entry_id if result0 else None
-        deduplicated = bool(result0 and result0.detail == "duplicate")
-        if deduplicated:
-            # Give the model an explicit "already saved" signal so it stops
-            # re-issuing the same write_memory in later turns (issue #647).
-            content = f"preference already saved (entry={entry_id}); skipped duplicate."
-        else:
-            content = f"preference {op}ed (entry={entry_id or target_id})."
-        return ToolResult(
-            content=content,
-            metadata={
-                "op": op,
-                "entry_id": entry_id or target_id,
-                "deduplicated": deduplicated,
-            },
-        )
-
-
-
-
 class QuestionBankTool(_PromptHintsMixin, BaseTool):
     """Read and organise the learner's question bank.
 
@@ -1389,7 +1252,7 @@ COMING_SOON_TOOL_NAMES: tuple[str, ...] = tuple(
 USER_TOGGLEABLE_TOOL_NAMES: tuple[str, ...] = ()
 
 # Built-in tools the chat agent loop auto-mounts under context gates (a KB
-# attached, the sandbox enabled, the user having memory, …) rather
+# attached, the sandbox enabled, the user having sources, …) rather
 # than user toggles — "locked-on" in the product chat composer.
 # tool_composition.AUTO_MOUNTED_TOOLS is derived from this tuple, so the
 # two stay in lockstep; this ordering is the canonical display order for
@@ -1409,8 +1272,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
     "knowledge_frontier",
     "read_source",
     "propose_book_edit",
-    "read_memory",
-    "write_memory",
     "learning_status",
     "learning_update",
     "question_bank",
@@ -1453,7 +1314,5 @@ __all__ = [
     "KbFilesTool",
     "QuestionBankTool",
     "RAGTool",
-    "ReadMemoryTool",
     "ReadSourceTool",
-    "WriteMemoryTool",
 ]

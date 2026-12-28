@@ -82,7 +82,6 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
     question_notebook_references: input.questionNotebookReferences ?? [],
     book_references: input.bookReferences ?? [],
     reading_references: input.readingReferences ?? [],
-    memory_references: input.memoryReferences ?? [],
     llm_selection: input.llmSelection ?? null,
     workspace_mode: input.workspaceMode ?? null,
     mastery_path_id: input.masteryPathId ?? null,
@@ -126,6 +125,5 @@ export function legacySendMessageInput(
     capabilityConfig: legacy.config,
     historyReferences: legacy.historyReferences,
     questionNotebookReferences: legacy.questionNotebookReferences,
-    memoryReferences: legacy.memoryReferences,
   };
 }

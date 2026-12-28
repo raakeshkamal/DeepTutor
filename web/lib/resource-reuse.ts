@@ -5,7 +5,6 @@ export const RESOURCE_KINDS = [
   "chat_history",
   "my_agents",
   "question_bank",
-  "memory",
   "knowledge",
   "agent",
 ] as const;
@@ -18,7 +17,6 @@ export const DEFAULT_RESOURCE_REUSE: ResourceReuse = {
   chat_history: false,
   my_agents: false,
   question_bank: false,
-  memory: false,
   knowledge: true,
   agent: true,
 };

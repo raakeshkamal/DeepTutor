@@ -53,7 +53,6 @@ class ToolMountFlags:
     has_kb: bool = False
     has_sources: bool = False
     has_book_authoring: bool = False
-    has_memory: bool = False
     has_question_bank: bool = False
     has_scientific_research: bool = False
     has_exec: bool = False
@@ -110,21 +109,6 @@ def _ordered_unique(names: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def user_has_memory() -> bool:
-    try:
-        if not module_enabled("memory"):
-            return False
-        from deeptutor.services.memory import get_memory_store
-
-        store = get_memory_store()
-        return any(
-            store.read_raw("L3", slot).strip()
-            for slot in ("recent", "profile", "scope", "preferences")
-        )
-    except Exception:
-        return False
-
-
 def user_has_mastery_topics() -> bool:
     try:
         if not module_enabled("mastery"):
@@ -153,6 +137,5 @@ __all__ = [
     "compose_enabled_tools",
     "default_optional_tools",
     "user_has_mastery_topics",
-    "user_has_memory",
     "user_has_question_bank",
 ]

@@ -16,7 +16,6 @@ import {
   BookMarked,
   BookOpen,
   Bot,
-  Brain,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -81,7 +80,6 @@ import { turnAnchorKey } from "@/lib/chat-outline";
 import { readingPassageHref } from "@/lib/reading-citations";
 import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
 import { useImeComposing } from "@/lib/use-ime-composing";
-import type { SpaceMemoryFile } from "@/lib/space-items";
 import {
   AskUserOptions,
   extractAskUserPayload,
@@ -1675,12 +1673,6 @@ export const UserMessage = memo(function UserMessage({
           } satisfies ContextTreeItem,
         ]
       : []),
-    ...(snap?.memoryReferences ?? []).map((file): ContextTreeItem => ({
-      key: `mem-${file}`,
-      icon: Brain,
-      kind: t("Memory"),
-      label: file === "summary" ? t("Summary") : t("Profile"),
-    })),
   ];
 
   return (

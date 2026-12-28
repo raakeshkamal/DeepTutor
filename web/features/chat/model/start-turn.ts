@@ -3,7 +3,6 @@ import type {
   LLMSelection,
   MasteryCardAnswer,
   MasteryCardSkip,
-  MemoryReferences,
   OutgoingAttachment,
   ReadingReference,
   ReadingViewport,
@@ -28,7 +27,6 @@ export interface StartTurnInput {
   questionNotebookReferences?: number[];
   bookReferences?: BookReference[];
   readingReferences?: ReadingReference[];
-  memoryReferences?: MemoryReferences;
   llmSelection?: LLMSelection | null;
   workspaceMode?: string | null;
   masteryPathId?: string | null;
@@ -61,5 +59,4 @@ export interface LegacySendMessageArguments {
   config?: Record<string, unknown>;
   historyReferences?: string[];
   questionNotebookReferences?: number[];
-  memoryReferences?: MemoryReferences;
 }

@@ -51,7 +51,6 @@ export interface SpaceReferenceSummary {
   bookIds: string[];
   bookPages: Map<string, string[]>;
   questionEntryIds: number[];
-  memoryKinds: Array<"summary" | "profile">;
 }
 
 export interface SessionActivity {
@@ -79,7 +78,6 @@ export function buildSessionActivity(
   const bookPages = new Map<string, string[]>();
   let bookPageCount = 0;
   const questionEntryIds = new Set<number>();
-  const memoryKinds = new Set<"summary" | "profile">();
   const attachments: AttachmentWithOrigin[] = [];
   const artifacts: AttachmentWithOrigin[] = [];
 
@@ -115,7 +113,6 @@ export function buildSessionActivity(
         bookPages.set(b.book_id, [...existing, ...(b.page_ids ?? [])]);
       });
       snap.questionNotebookReferences?.forEach((q) => questionEntryIds.add(q));
-      snap.memoryReferences?.forEach((k) => memoryKinds.add(k));
     }
   });
 
@@ -129,7 +126,6 @@ export function buildSessionActivity(
     bookIds: Array.from(bookIds),
     bookPages,
     questionEntryIds: Array.from(questionEntryIds),
-    memoryKinds: Array.from(memoryKinds),
   };
 
   const isEmpty =
@@ -139,8 +135,7 @@ export function buildSessionActivity(
     artifacts.length === 0 &&
     space.historySessionIds.length === 0 &&
     space.bookIds.length === 0 &&
-    space.questionEntryIds.length === 0 &&
-    space.memoryKinds.length === 0;
+    space.questionEntryIds.length === 0;
 
   return {
     tools,

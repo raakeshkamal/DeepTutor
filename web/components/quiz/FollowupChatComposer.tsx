@@ -139,12 +139,7 @@ function FollowupChatComposerImpl({
             },
           );
 
-      // Memory references ride on ``config`` — same convention as the
-      // main chat sendMessage path.
       const config: Record<string, unknown> = { ...baseConfig };
-      if (submission.memoryReferences.length > 0) {
-        config.memory_references = submission.memoryReferences;
-      }
 
       controller.sendMessage({
         questionKey: context.questionKey,

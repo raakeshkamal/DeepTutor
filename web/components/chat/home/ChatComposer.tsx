@@ -23,7 +23,6 @@ import {
   BookMarked,
   BookOpen,
   Bot,
-  Brain,
   Check,
   ChevronDown,
   ChevronRight,
@@ -49,7 +48,6 @@ import type { LLMSelection } from "@/features/chat/model/protocol";
 import { sameLLMSelection, type LLMOption } from "@/lib/llm-options";
 import { effectiveReasoningEffort } from "@/lib/reasoning-effort";
 import ChatSpaceMenu from "@/components/chat/space/ChatSpaceMenu";
-import type { SpaceMemoryFile } from "@/lib/space-items";
 import type { SelectedBookReference } from "@/lib/book-references";
 import type { SelectedReadingReference } from "@/lib/reading-references";
 import ContextBudgetChip, { type ContextBudget } from "./ContextBudgetChip";
@@ -76,7 +74,6 @@ type SpaceSelectionCounts = {
   books: number;
   reading: number;
   questionBank: number;
-  memory: number;
 };
 import type { ContextTreeItem } from "./ContextReferenceTree";
 import SelectedResources from "./SelectedResources";
@@ -225,7 +222,6 @@ export default memo(function ChatComposer({
   selectedHistorySessions,
   selectedAgentSessions,
   selectedQuestionEntries,
-  selectedMemoryFiles,
   selectedKnowledgeBases,
   isStreaming,
   awaitingUserReply = false,
@@ -244,14 +240,12 @@ export default memo(function ChatComposer({
   onSelectHistoryPicker,
   onSelectAgentsPicker,
   onSelectQuestionBankPicker,
-  onSelectMemoryPicker,
   replyLanguageOverride,
   replyLanguageOptions,
   replyLanguageDefaultLabel,
   replyLanguageDisabled,
   onReplyLanguageChange,
   agentsAvailable = true,
-  onToggleMemoryFile,
   onSend,
   onRemoveAttachment,
   onPreviewAttachment,
@@ -325,7 +319,6 @@ export default memo(function ChatComposer({
   selectedHistorySessions: SelectedHistorySession[];
   selectedAgentSessions: SelectedHistorySession[];
   selectedQuestionEntries: SelectedQuestionEntry[];
-  selectedMemoryFiles: SpaceMemoryFile[];
   selectedKnowledgeBases: string[];
   isStreaming: boolean;
   /** The live turn is paused on an ask_user card and needs an answer. */
@@ -355,7 +348,6 @@ export default memo(function ChatComposer({
   onSelectHistoryPicker: () => void;
   onSelectAgentsPicker: () => void;
   onSelectQuestionBankPicker: () => void;
-  onSelectMemoryPicker: () => void;
   /** Main chat's session-level reply language, selected via /language. */
   replyLanguageOverride?: string | null;
   replyLanguageOptions?: readonly { value: string; label: string }[];
@@ -364,7 +356,6 @@ export default memo(function ChatComposer({
   onReplyLanguageChange?: (value: string) => void;
   /** Hide the My Agents reference entry (e.g. the quiz follow-up surface). */
   agentsAvailable?: boolean;
-  onToggleMemoryFile: (file: SpaceMemoryFile) => void;
   onSend: (content: string) => void;
   onRemoveAttachment: (index: number) => void;
   onPreviewAttachment?: (index: number) => void;
@@ -879,8 +870,7 @@ export default memo(function ChatComposer({
     !!selectedReadingReferences.length ||
     !!selectedHistorySessions.length ||
     !!selectedAgentSessions.length ||
-    !!selectedQuestionEntries.length ||
-    !!selectedMemoryFiles.length;
+    !!selectedQuestionEntries.length;
 
   // `capabilityNeedsConfig && !capabilityConfigConfirmed` blocks send so the
   // user has to click *Confirm* in the right-side Activity panel first.
@@ -924,7 +914,6 @@ export default memo(function ChatComposer({
       0,
     ),
     questionBank: selectedQuestionEntries.length,
-    memory: selectedMemoryFiles.length,
   };
   // One selection summary for files, references, and conversation resources.
   const contextTreeItems: ContextTreeItem[] = [
@@ -967,13 +956,6 @@ export default memo(function ChatComposer({
       kind: t("Question Bank"),
       label: entry.question,
       onRemove: () => onRemoveQuestion(entry.id),
-    })),
-    ...selectedMemoryFiles.map((file): ContextTreeItem => ({
-      key: `mem-${file}`,
-      icon: Brain,
-      kind: t("Memory"),
-      label: file === "summary" ? t("Summary") : t("Profile"),
-      onRemove: () => onToggleMemoryFile(file),
     })),
   ];
 
@@ -1171,7 +1153,6 @@ export default memo(function ChatComposer({
             onSelectHistoryPicker={onSelectHistoryPicker}
             onSelectAgentsPicker={onSelectAgentsPicker}
             onSelectQuestionBankPicker={onSelectQuestionBankPicker}
-            onSelectMemoryPicker={onSelectMemoryPicker}
             replyLanguageOverride={replyLanguageOverride}
             replyLanguageOptions={replyLanguageOptions}
             replyLanguageDefaultLabel={replyLanguageDefaultLabel}
@@ -1223,7 +1204,6 @@ export default memo(function ChatComposer({
                           else if (key === "reading") onSelectReadingPicker?.();
                           else if (key === "question_bank")
                             onSelectQuestionBankPicker();
-                          else if (key === "memory") onSelectMemoryPicker();
                         }}
                       />
                     )}

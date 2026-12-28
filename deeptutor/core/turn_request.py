@@ -147,9 +147,6 @@ class MasteryCardSkip(BaseModel):
     question_id: str = Field(min_length=1)
 
 
-MemoryReference = Literal["recent", "profile", "scope", "preferences", "summary"]
-
-
 class TurnRequest(BaseModel):
     """Validated turn input; ``config`` contains capability options only.
 
@@ -179,7 +176,6 @@ class TurnRequest(BaseModel):
     question_notebook_references: list[int] = Field(default_factory=list)
     book_references: list[BookReference] = Field(default_factory=list)
     reading_references: list[ReadingReference] = Field(default_factory=list)
-    memory_references: list[MemoryReference] = Field(default_factory=list)
     attachments: list[OutgoingAttachment] = Field(default_factory=list)
     llm_selection: LLMSelection | None = None
     workspace_mode: str | None = None
@@ -266,7 +262,6 @@ __all__ = [
     "LLMSelection",
     "MasteryCardAnswer",
     "MasteryCardSkip",
-    "MemoryReference",
     "OutgoingAttachment",
     "ReadingReference",
     "ReadingViewport",

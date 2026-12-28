@@ -53,7 +53,6 @@ import {
   type KnowledgeBaseSummary,
 } from "@/features/knowledge/api/catalog";
 import { listLLMOptions, type LLMOption } from "@/lib/llm-options";
-import type { SpaceMemoryFile } from "@/lib/space-items";
 import { getSubagentSettings } from "@/lib/subagents-api";
 import type { LLMSelection } from "@/features/chat/model/protocol";
 import {
@@ -82,9 +81,6 @@ const QuestionBankPicker = dynamic(
   () => import("@/components/chat/QuestionBankPicker"),
   { ssr: false },
 );
-const MemoryPicker = dynamic(() => import("@/components/chat/MemoryPicker"), {
-  ssr: false,
-});
 const BookReferencePicker = dynamic(
   () => import("@/components/chat/BookReferencePicker"),
   { ssr: false },
@@ -121,7 +117,6 @@ export interface StandaloneComposerSubmission {
   historyReferences: string[];
   bookReferences: BookReferencePayload[];
   questionNotebookReferences: number[];
-  memoryReferences: SpaceMemoryFile[];
   llmSelection: LLMSelection | null;
   /**
    * How many times DeepTutor may consult the selected agent this turn, or
@@ -271,15 +266,11 @@ function StandaloneComposerImpl({
   const [selectedQuestionEntries, setSelectedQuestionEntries] = useState<
     SelectedQuestionEntry[]
   >([]);
-  const [selectedMemoryFiles, setSelectedMemoryFiles] = useState<
-    SpaceMemoryFile[]
-  >([]);
 
   // ── Picker dialog visibility ──────────────────────────────────
   const [showBookPicker, setShowBookPicker] = useState(false);
   const [showHistoryPicker, setShowHistoryPicker] = useState(false);
   const [showQuestionBankPicker, setShowQuestionBankPicker] = useState(false);
-  const [showMemoryPicker, setShowMemoryPicker] = useState(false);
 
   // ── Shared data (KBs + LLMs) ──────────────────────────────────
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBaseSummary[]>(
@@ -583,11 +574,6 @@ function StandaloneComposerImpl({
     };
   }, []);
 
-  const handleToggleMemoryFile = useCallback((file: SpaceMemoryFile) => {
-    setSelectedMemoryFiles((prev) =>
-      prev.includes(file) ? prev.filter((f) => f !== file) : [...prev, file],
-    );
-  }, []);
   const handleRemoveHistory = useCallback((sessionId: string) => {
     setSelectedHistorySessions((prev) =>
       prev.filter((s) => s.sessionId !== sessionId),
@@ -647,8 +633,7 @@ function StandaloneComposerImpl({
         attachments.length > 0 ||
         selectedBookReferences.length > 0 ||
         selectedHistorySessions.length > 0 ||
-        selectedQuestionEntries.length > 0 ||
-        selectedMemoryFiles.length > 0;
+        selectedQuestionEntries.length > 0;
       if (!content.trim() && !hasReferences) return;
 
       let config: Record<string, unknown> | undefined;
@@ -684,7 +669,6 @@ function StandaloneComposerImpl({
         historyReferences: selectedHistorySessions.map((s) => s.sessionId),
         bookReferences: selectedBooksToPayload(selectedBookReferences),
         questionNotebookReferences: selectedQuestionEntries.map((e) => e.id),
-        memoryReferences: [...selectedMemoryFiles],
         llmSelection,
         subagentBudget: selectedAgent ? subagentBudget : null,
       });
@@ -699,7 +683,6 @@ function StandaloneComposerImpl({
       if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
       if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
       applyKnowledgeBases(retainedKnowledgeBases(selectedKnowledgeBases, agentNameSet, resourceReuse.policy));
-      if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
     },
     [
       resourceReuse, applyKnowledgeBases, agentNameSet,
@@ -719,7 +702,6 @@ function StandaloneComposerImpl({
       selectedBookReferences,
       selectedHistorySessions,
       selectedKnowledgeBases,
-      selectedMemoryFiles,
       selectedQuestionEntries,
       subagentBudget,
       visualizeConfig,
@@ -818,7 +800,6 @@ function StandaloneComposerImpl({
         selectedHistorySessions={selectedHistorySessions}
         selectedAgentSessions={[]}
         selectedQuestionEntries={selectedQuestionEntries}
-        selectedMemoryFiles={selectedMemoryFiles}
         selectedKnowledgeBases={selectedKbOnly}
         isStreaming={isStreaming}
         awaitingUserReply={awaitingUserReply}
@@ -836,8 +817,6 @@ function StandaloneComposerImpl({
         agentsAvailable={agentsAvailable}
         onSelectAgentsPicker={() => {}}
         onSelectQuestionBankPicker={() => setShowQuestionBankPicker(true)}
-        onSelectMemoryPicker={() => setShowMemoryPicker(true)}
-        onToggleMemoryFile={handleToggleMemoryFile}
         onSend={handleSend}
         onRemoveAttachment={removeAttachment}
         onRemoveHistory={handleRemoveHistory}
@@ -895,18 +874,6 @@ function StandaloneComposerImpl({
         onApply={(entries: SelectedQuestionEntry[]) => {
           setSelectedQuestionEntries(entries);
           setShowQuestionBankPicker(false);
-        }}
-      />
-      <MemoryPicker
-        open={showMemoryPicker}
-        initialFiles={selectedMemoryFiles}
-        onClose={() => {
-          setShowMemoryPicker(false);
-          setSpaceMenuOpen(true);
-        }}
-        onApply={(files: SpaceMemoryFile[]) => {
-          setSelectedMemoryFiles(files);
-          setShowMemoryPicker(false);
         }}
       />
     </ResourceReuseContext.Provider>

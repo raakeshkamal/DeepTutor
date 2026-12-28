@@ -139,8 +139,6 @@ type HistoryReferencePayload = string[];
 type QuestionNotebookReferencePayload = number[];
 
 
-type MemoryReferencePayload = Array<"summary" | "profile">;
-
 export interface SendMessageOptions {
   displayUserMessage?: boolean;
   persistUserMessage?: boolean;
@@ -332,7 +330,6 @@ export interface MessageRequestSnapshot {
   masteryAnswer?: { question_id: string; text: string; answers?: Record<string, string> | null };
   masterySkip?: { question_id: string };
   timedMediaId?: string;
-  memoryReferences?: MemoryReferencePayload;
   llmSelection?: LLMSelection | null;
   /** Stable identity of the material open for this turn. */
   readingMaterialId?: string;
@@ -1827,7 +1824,6 @@ interface ChatContextValue {
     historyReferences?: HistoryReferencePayload,
     options?: SendMessageOptions,
     questionNotebookReferences?: QuestionNotebookReferencePayload,
-    memoryReferences?: MemoryReferencePayload,
   ) => void;
   /** Hold a message sent while a turn runs; ``send`` is the turn it becomes
    *  if the running turn never reads it (see ``QueuedMessage``). */
@@ -2000,13 +1996,6 @@ function normalizeSelectedBranches(value: unknown): Record<string, number> {
   return result;
 }
 
-function asMemoryReferences(value: unknown): MemoryReferencePayload {
-  return asStringArray(value).filter(
-    (item): item is "summary" | "profile" =>
-      item === "summary" || item === "profile",
-  );
-}
-
 function asQuestionReferences(
   value: unknown,
 ): QuestionNotebookReferencePayload {
@@ -2051,7 +2040,6 @@ function hydrateRequestSnapshot(
   const questionNotebookReferences = asQuestionReferences(
     stored.questionNotebookReferences,
   );
-  const memoryReferences = asMemoryReferences(stored.memoryReferences);
   const bookReferences = normalizeBookReferences(stored.bookReferences);
   const readingReferences = normalizeReadingReferences(
     stored.readingReferences,
@@ -2082,7 +2070,6 @@ function hydrateRequestSnapshot(
   if (readingReferences.length) {
     snapshot.readingReferences = readingReferences;
   }
-  if (memoryReferences.length) snapshot.memoryReferences = memoryReferences;
   if (llmSelection) snapshot.llmSelection = llmSelection;
   if (masteryPathId) snapshot.masteryPathId = masteryPathId;
   const noteGeneration = asRecord(stored.noteGeneration ?? stored.note_generation);
@@ -3246,8 +3233,7 @@ export function ChatStateAdapterProvider({
       historyReferences?: HistoryReferencePayload,
       options?: SendMessageOptions,
       questionNotebookReferences?: QuestionNotebookReferencePayload,
-      memoryReferences?: MemoryReferencePayload,
-    ) => {
+      ) => {
       const generation = runtimeGeneration.current;
       const msgAttachments = attachments?.map((a) => ({
         type: a.type,
@@ -3300,9 +3286,6 @@ export function ChatStateAdapterProvider({
         replaySnapshot?.language ??
         session.replyLanguageOverride ??
         readStoredResponseLanguage();
-      const effectiveMemoryReferences =
-        exactReplay ? replaySnapshot?.memoryReferences :
-        replaySnapshot?.memoryReferences ?? memoryReferences;
       const effectiveBookReferences =
         exactReplay ? replaySnapshot?.bookReferences :
         replaySnapshot?.bookReferences ?? options?.bookReferences;
@@ -3420,9 +3403,6 @@ export function ChatStateAdapterProvider({
         ...(options?.masteryAnswer ? { masteryAnswer: options.masteryAnswer } : {}),
         ...(options?.noteGeneration ? { noteGeneration: options.noteGeneration } : {}),
         ...(options?.masterySkip ? { masterySkip: options.masterySkip } : {}),
-        ...(effectiveMemoryReferences?.length
-          ? { memoryReferences: [...effectiveMemoryReferences] }
-          : {}),
         ...(effectiveLLMSelection
           ? { llmSelection: effectiveLLMSelection }
           : {}),
@@ -3591,7 +3571,6 @@ export function ChatStateAdapterProvider({
         readingViewport: effectiveReadingTurnFields.reading_viewport ?? null,
         timedMediaId: effectiveTimedMediaId ?? null,
         timedMediaViewport: null,
-        memoryReferences: effectiveMemoryReferences,
         llmSelection: effectiveLLMSelection,
         capabilityConfig: finalTurnConfig,
         // Send ``parent_message_id`` only when we have a real (positive)
@@ -4216,8 +4195,6 @@ export function ChatStateAdapterProvider({
         undefined,
         undefined,
         { parentMessageId: parentId, requestSnapshotOverride: requestSnapshot },
-        undefined,
-        undefined,
       );
     },
     [loadSession, sendMessage],

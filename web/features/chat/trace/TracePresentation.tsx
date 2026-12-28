@@ -267,18 +267,6 @@ function describeToolCall(
         chip: clip(str(a.title), 40) || null,
         mono: false,
       };
-    case "read_memory":
-      return {
-        verb: t("Recalling memory"),
-        chip: null,
-        mono: false,
-      };
-    case "write_memory":
-      return {
-        verb: t("Saving memory"),
-        chip: null,
-        mono: false,
-      };
     case "reason":
       return {
         verb: t("Reasoning"),

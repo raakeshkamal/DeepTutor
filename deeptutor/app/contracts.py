@@ -3,7 +3,6 @@
 from deeptutor.core.turn_request import (
     BookReference,
     LLMSelection,
-    MemoryReference,
     OutgoingAttachment,
     ReadingReference,
     ReadingViewport,
@@ -14,7 +13,6 @@ from deeptutor.core.turn_request import (
 __all__ = [
     "BookReference",
     "LLMSelection",
-    "MemoryReference",
     "OutgoingAttachment",
     "ReadingReference",
     "ReadingViewport",

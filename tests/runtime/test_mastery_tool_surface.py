@@ -42,7 +42,7 @@ def test_no_other_tool_can_be_mounted_on_a_mastery_turn() -> None:
         requested_tools=["web_search", "web_fetch", "brainstorm"],
         optional_whitelist=["web_search", "brainstorm"],
         mount_flags=None,
-        capability_owned=["workspace_present", "exec", "read_memory"],
+        capability_owned=["workspace_present", "exec", "legacy_extra"],
         exclusive=False,
         forced=["web_fetch"],
         suppressed=[],

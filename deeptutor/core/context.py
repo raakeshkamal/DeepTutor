@@ -106,7 +106,7 @@ class UnifiedContext:
             ``None`` means "not specified", while ``[]`` means
             "explicitly disable all optional tools".
         allowed_builtin_tools: Whitelist gating the built-in auto-mounted tools
-            (rag / read_memory / web_fetch / …). ``None`` (the product-chat
+            (rag / read_source / …). ``None`` (the product-chat
             default) means "no gating" — every built-in mounts under its usual
             context condition. A list restricts which built-ins may mount.
         active_capability: Capability name selected by the user, or None for plain chat.
@@ -114,7 +114,6 @@ class UnifiedContext:
         attachments: Images / files sent with the message.
         config_overrides: Per-request config tweaks (e.g. temperature).
         language: UI / response language ("en" | "zh").
-        memory_context: Memory text in the latest runtime-context snapshot.
         learning_journal_context: Mission and handoff snapshot taken at turn start.
         sidebar_context: High-priority grounding for an isolated sidebar tutor
             (for example, the exact passage selected in another chat).
@@ -140,7 +139,6 @@ class UnifiedContext:
     attachments: list[Attachment] = field(default_factory=list)
     config_overrides: dict[str, Any] = field(default_factory=dict)
     language: str = "en"
-    memory_context: str = ""
     learning_journal_context: str = ""
     sidebar_context: str = ""
     source_manifest: str = ""

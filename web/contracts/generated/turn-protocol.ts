@@ -49,9 +49,6 @@ export type MasteryPathId = string | null;
 export type MasteryPathLeaseManaged = boolean;
 export type MasterySessionMode = string | null;
 export type QuestionId1 = string;
-export type MemoryReferences = (
-  "recent" | "profile" | "scope" | "preferences" | "summary"
-)[];
 export type NoteDocumentId = string | null;
 export type BlockId = string;
 export type Kind = string;
@@ -284,7 +281,6 @@ export interface StartTurnCommand {
   mastery_path_lease_managed?: MasteryPathLeaseManaged;
   mastery_session_mode?: MasterySessionMode;
   mastery_skip?: MasteryCardSkip | null;
-  memory_references?: MemoryReferences;
   note_document_id?: NoteDocumentId;
   note_generation?: NoteGeneration | null;
   parent_message_id?: ParentMessageId;

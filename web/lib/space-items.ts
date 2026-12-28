@@ -14,8 +14,6 @@ export type SpaceItemKey =
   | "question_bank"
   | "skills";
 
-export type SpaceMemoryFile = "summary" | "profile";
-
 export interface SpaceItem {
   key: SpaceItemKey;
   href: string;

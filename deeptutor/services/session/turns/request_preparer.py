@@ -59,7 +59,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "question_notebook_references": "questionNotebookReferences",
     "book_references": "bookReferences",
     "reading_references": "readingReferences",
-    "memory_references": "memoryReferences",
     "llm_selection": "llmSelection",
     "workspace_mode": "workspaceMode",
     "workspace_id": "workspaceId",

@@ -26,9 +26,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-MemoryReference = Literal["recent", "profile", "scope", "preferences", "summary"]
-
-
 # Content call_kinds that make up the persisted answer. The chat agent loop
 # streams every round's text as ``content`` with ``agent_loop_round``, and all
 # of it is the answer — the commentary a round wrote before calling a tool
@@ -444,25 +441,6 @@ def _sanitize_session_title(raw: str) -> str:
     return text[:80]
 
 
-def _extract_memory_references(payload: dict[str, Any]) -> list[MemoryReference]:
-    """Return the L3 slot names the client opted in for this turn.
-
-    Any non-empty list triggers ``read_l3_concat`` injection in v2 — the
-    individual names are kept for forward-compat with workbench UI hints
-    (e.g. "I want preferences in this turn") even though the read tool
-    returns the full concat.
-    """
-    refs = payload.get("memory_references", []) or []
-    if not isinstance(refs, list):
-        return []
-    allowed = {"recent", "profile", "scope", "preferences", "summary"}
-    out: list[MemoryReference] = []
-    for item in refs:
-        if item in allowed and item not in out:
-            out.append(item)
-    return out
-
-
 def _string_list(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
@@ -611,7 +589,6 @@ def _request_snapshot_metadata(
     history_references: list[Any],
     question_notebook_references: list[Any],
     book_references: list[Any],
-    memory_references: Sequence[str],
     llm_selection: dict[str, str] | None,
 ) -> dict[str, Any]:
     """Persist the front-end context chips with the user message."""
@@ -628,7 +605,6 @@ def _request_snapshot_metadata(
         "historyReferences": list(history_references),
         "questionNotebookReferences": list(question_notebook_references),
         "bookReferences": list(book_references),
-        "memoryReferences": list(memory_references),
     }
     for payload_key, snapshot_key in (
         ("workspace_id", "workspaceId"),

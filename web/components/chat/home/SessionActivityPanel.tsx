@@ -13,7 +13,6 @@ import Link from "next/link";
 import {
   AtSign,
   BookOpen,
-  Brain,
   ChevronRight,
   ClipboardList,
   Database,
@@ -140,12 +139,6 @@ const SPACE_CATEGORIES: Record<string, SpaceCategoryDef> = {
     label: "Question bank",
     icon: ClipboardList,
   },
-  memory: {
-    key: "memory",
-    href: "/memory",
-    label: "Memory",
-    icon: Brain,
-  },
 };
 
 /* Activity home surface, shared with SessionViewerPanel's Open section.
@@ -226,20 +219,6 @@ export function ActivityBody({
       </SpaceSubsection>,
     );
   }
-  if (space.memoryKinds.length > 0) {
-    spaceSubsections.push(
-      <SpaceSubsection
-        key="memory"
-        category={SPACE_CATEGORIES.memory}
-        count={space.memoryKinds.length}
-      >
-        {space.memoryKinds.map((kind) => (
-          <SpaceItemRow key={kind} title={kind} />
-        ))}
-      </SpaceSubsection>,
-    );
-  }
-
   if (activity.isEmpty && !configSection) {
     return (
       <section>

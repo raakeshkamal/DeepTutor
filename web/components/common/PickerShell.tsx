@@ -36,7 +36,7 @@ function releaseBodyFlag() {
 
 /**
  * Behavioral wrapper for fullscreen pickers (NotebookRecordPicker,
- * HistorySessionPicker, MemoryPicker, QuestionBankPicker,
+ * HistorySessionPicker, QuestionBankPicker,
  * BookReferencePicker, SaveToNotebookModal, …). Each of those was rolled
  * by hand and skipped the basic dialog-behavior contract — Escape, backdrop
  * click, body scroll lock, focus trap, ARIA roles. This component lifts

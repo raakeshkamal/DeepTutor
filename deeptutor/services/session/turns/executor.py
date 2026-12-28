@@ -27,7 +27,6 @@ from .._turn_runtime_shared import (
     _clip_text,
     _count_branch_user_turns,
     _extract_followup_question_context,
-    _extract_memory_references,
     _extract_side_chat_context,
     _format_followup_question_context,
     _format_side_chat_context,
@@ -324,7 +323,6 @@ class TurnExecutor:
             # mastery-only: dead deeptutor.book.context branch removed
             pass
             book_references = book_context_result.references
-            memory_references = _extract_memory_references(payload)
             history_context = ""
             question_bank_context = ""
             book_context = book_context_result.text
@@ -585,13 +583,6 @@ class TurnExecutor:
                 on_event=_emit_context_event,
                 leaf_message_id=branch_parent_id,
             )
-            memory_context = ""
-            if memory_references:
-                require_module("memory")
-                from deeptutor.services.memory import get_memory_store
-
-                memory_context = get_memory_store().read_l3_concat()
-
             # One snapshot per turn; selected-text tutoring stays independent
             # of an unrelated mission from earlier conversations (#1407).
             learning_journal_context = ""
@@ -858,7 +849,6 @@ class TurnExecutor:
                             history_references=history_references,
                             question_notebook_references=question_notebook_references,
                             book_references=book_references,
-                            memory_references=memory_references,
                             llm_selection=payload.get("llm_selection"),
                         ),
                         # A recovered worker_lost turn may never have an
@@ -868,36 +858,6 @@ class TurnExecutor:
                     **parent_kwargs,
                 )
 
-            # The main chat surface is the learner's primary source of
-            # questions. Record it as an L1 trace so the memory backlog and
-            # ``recall.recent_queries`` see ordinary conversation, not only KB
-            # searches. Side chats stay isolated from global memory, regenerate
-            # turns do not persist a user row, and trace capture must never
-            # break the turn.
-            if new_user_message_id is not None and not side_chat_context:
-                trace_text = raw_user_content.strip()
-                if trace_text:
-                    try:
-                        from deeptutor.modules.catalog import module_enabled
-
-                        if module_enabled("memory"):
-                            from deeptutor.services.memory import get_memory_store
-                            from deeptutor.services.memory.trace import TraceEvent
-
-                            await get_memory_store().emit(
-                                TraceEvent.new(
-                                    "chat",
-                                    "query",
-                                    {
-                                        "query": trace_text[:2000],
-                                        "capability": capability_name,
-                                    },
-                                    session_id=session_id,
-                                    turn_id=turn_id,
-                                )
-                            )
-                    except Exception:
-                        logger.warning("chat trace emit failed for turn %s", turn_id, exc_info=True)
 
             if not side_chat_context:
                 from deeptutor.services.task_board import get_task_board_store
@@ -923,7 +883,6 @@ class TurnExecutor:
                 attachments=attachments,
                 config_overrides=request_config,
                 language=payload.get("language", "en"),
-                memory_context=memory_context,
                 learning_journal_context=learning_journal_context,
                 sidebar_context=sidebar_system_context,
                 source_manifest=source_manifest_text,
@@ -982,9 +941,7 @@ class TurnExecutor:
                     "note_generation": payload.get("note_generation") or {},
                     "book_context": book_context,
                     "book_context_warnings": book_context_result.warnings,
-                    "memory_references": memory_references,
                     "question_bank_context": question_bank_context,
-                    "memory_context": memory_context,
                     "llm_selection": payload.get("llm_selection") or {},
                     "llm_model": str(getattr(llm_config, "model", "") or ""),
                     "llm_provider": str(getattr(llm_config, "provider_name", "") or ""),

@@ -192,19 +192,6 @@ async def lifespan(app: FastAPI):
     app.state.background_supervisor = background_supervisor
     await background_supervisor.start()
 
-    # Migrate any v1 memory files (PROFILE.md / SOUL.md / SUMMARY.md) into a
-    # backup folder so the v2 three-layer subsystem starts clean.
-    try:
-        if module_enabled("memory"):
-            from deeptutor.services.memory import migrate_v1_if_needed
-            from deeptutor.services.path_service import get_path_service
-
-            get_path_service().migrate_legacy_memory_markdown()
-            backup = migrate_v1_if_needed()
-            if backup is not None:
-                logger.info("v1 memory archived to %s", backup)
-    except Exception as e:
-        logger.warning(f"v1 memory migration failed: {e}")
 
     app.state.ready = True
     yield

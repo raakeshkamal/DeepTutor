@@ -994,20 +994,6 @@
           ],
           "default": null
         },
-        "memory_references": {
-          "items": {
-            "enum": [
-              "recent",
-              "profile",
-              "scope",
-              "preferences",
-              "summary"
-            ],
-            "type": "string"
-          },
-          "title": "Memory References",
-          "type": "array"
-        },
         "note_document_id": {
           "anyOf": [
             {
