@@ -62,9 +62,6 @@ import { ComposerTray, type TrayMode } from "./ComposerTray";
 import type { LeadToken } from "./ComposerLead";
 import { modeIcon } from "./ComposerIcons";
 
-import TaskLinkSelector from "@/components/tasks/TaskLinkSelector";
-import { useTaskBoard } from "@/lib/task-board-store";
-import { sessionTaskLinks } from "@/lib/task-board-api";
 
 type SpaceSelectionCounts = {
   attachments: number;
@@ -185,10 +182,6 @@ const SEND_STATE_CLASS: Record<SendState, string> = {
 };
 
 export default memo(function ChatComposer({
-  taskSessionId,
-  draftTaskIds = [],
-  onDraftTaskIdsChange,
-  onTasksLinked,
   composerRef,
   capMenuRef,
   capBtnRef,
@@ -273,10 +266,6 @@ export default memo(function ChatComposer({
   docked = false,
   trayEnd,
 }: {
-  taskSessionId?: string | null;
-  draftTaskIds?: string[];
-  onDraftTaskIdsChange?: (ids: string[]) => void;
-  onTasksLinked?: () => void;
   composerRef: RefObject<HTMLDivElement | null>;
   capMenuRef: RefObject<HTMLDivElement | null>;
   capBtnRef: RefObject<HTMLButtonElement | null>;
@@ -850,21 +839,7 @@ export default memo(function ChatComposer({
       cancelDraftSave, enqueueDraftWrite, focusTextarea, isStreaming, onRequestConfigConfirm, onSend],
   );
 
-  const { board: taskBoard } = useTaskBoard();
-  const linkedTaskIds = taskSessionId
-    ? sessionTaskLinks(taskBoard, taskSessionId, workspaceId ?? "")?.task_ids ?? []
-    : draftTaskIds;
-  const taskPanelPending = useRef(false);
-  useEffect(() => {
-    // Let users finish selecting tasks before the viewer changes the layout.
-    if (taskPanelPending.current && !spaceMenuOpen) {
-      taskPanelPending.current = false;
-      onTasksLinked?.();
-    }
-  }, [spaceMenuOpen, onTasksLinked]);
-
   const hasReferences =
-    !!linkedTaskIds.length ||
     !!attachments.length ||
     !!selectedBookReferences.length ||
     !!selectedReadingReferences.length ||
@@ -1018,27 +993,6 @@ export default memo(function ChatComposer({
   // The panel holds materials only; skills, connectors and how to answer live
   // in the tray under the box. Omitted catalogs stay hidden.
   const resourceItems: ComposerResourceItem[] = [];
-  if (taskSessionId || onDraftTaskIdsChange) {
-    resourceItems.push({
-      key: "tasks",
-      group: "Reference materials",
-      label: t("tasks.linked"),
-      icon: ClipboardList,
-      count: linkedTaskIds.length,
-      summary: linkedTaskIds.length ? `${linkedTaskIds.length} ${t("selected")}` : undefined,
-      node: (
-        <TaskLinkSelector
-          sessionId={taskSessionId}
-          workspaceId={workspaceId ?? ""}
-          draftTaskIds={draftTaskIds}
-          onDraftChange={onDraftTaskIdsChange}
-          onLinked={() => {
-            taskPanelPending.current = true;
-          }}
-        />
-      ),
-    });
-  }
   if (onToggleKB) {
     resourceItems.push({
       key: "knowledge",

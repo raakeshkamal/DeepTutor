@@ -8,7 +8,6 @@ import {
   ChevronRight,
   MessagesSquare,
   MoreHorizontal,
-  Unlink,
   Pin,
   RotateCcw,
 } from "lucide-react";
@@ -18,9 +17,6 @@ import {
   sessionKindOf,
   SessionAvatar,
 } from "@/components/sidebar/SessionAvatar";
-import { useTaskBoard } from "@/lib/task-board-store";
-import { sessionTaskLinks, setTaskStatusLink } from "@/lib/task-board-api";
-import { notify } from "@/lib/notifications";
 import { useUnreadSessions } from "@/lib/session-unread";
 import type { ChatWorkspaceRegistration } from "@/lib/workspaces-api";
 import type { MasteryTopicLabel } from "@/lib/learning-api";
@@ -29,7 +25,6 @@ import type {
   SessionOrganizationPatch,
   SessionSummary,
 } from "@/lib/session-api";
-import { sessionWorkspaceId } from "@/lib/session-api";
 import { organizeSessionTree } from "@/lib/session-organization";
 import { matches } from "@/components/sidebar/NavigationPrimitives";
 import {
@@ -138,7 +133,6 @@ export default function OrganizedSessionList({
   // Reads the set; `SessionList` owns keeping it current.
   const unread = useUnreadSessions();
   const { t } = useTranslation();
-  const { board: taskBoard } = useTaskBoard();
   // Backend writes the English sentinel "New conversation" until the LLM
   // title lands; mirror SessionList by showing a localized, breathing label.
   const placeholderLabel = t("New chat");
@@ -308,9 +302,6 @@ export default function OrganizedSessionList({
       children.length > 0 && !collapsedParents.has(session.session_id);
     const menuOpen = openMenuId === session.session_id;
     const pinned = Boolean(session.preferences?.pinned);
-    const taskLinks = sessionTaskLinks(
-      taskBoard, session.session_id, sessionWorkspaceId(session),
-    );
 
     return (
       <div key={session.session_id} className="relative">
@@ -355,8 +346,6 @@ export default function OrganizedSessionList({
             <span className="w-3" />
           ) : null}
           <SessionAvatar
-            sessionId={session.session_id}
-            workspaceId={sessionWorkspaceId(session)}
             mark={deriveSessionMark(session, liveSessionIds, unread)}
             kind={sessionKindOf(session)}
             size={child ? 11 : 12}
@@ -511,23 +500,6 @@ export default function OrganizedSessionList({
                     setOpenMenuId(null);
                     setMenuPosition(null);
                   }}
-                  extra={
-                    taskLinks?.task_ids.length ? (
-                      <SessionMenuItem
-                        icon={Unlink}
-                        label={t(taskLinks.status_link_enabled ? "tasks.unlinkStatus" : "tasks.linkStatus")}
-                        onClick={() => {
-                          void setTaskStatusLink(
-                            session.session_id,
-                            sessionWorkspaceId(session),
-                            !taskLinks.status_link_enabled,
-                          ).catch(() => notify(t("tasks.saveError"), { tone: "error" }));
-                          setOpenMenuId(null);
-                          setMenuPosition(null);
-                        }}
-                      />
-                    ) : null
-                  }
                   footer={
                     onResetOrder && (manualOrder?.length ?? 0) > 0 ? (
                       <>

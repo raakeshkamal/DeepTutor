@@ -2,8 +2,6 @@
 
 import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from "@/lib/recovery-principal";
 
-import TaskPanelSection from "@/components/tasks/TaskPanelSection";
-
 import { browserStorage } from "@/shared/storage";
 
 /**
@@ -279,8 +277,6 @@ export interface SessionViewerPanelProps {
   activity: SessionActivity;
   /** Optional capability-config card appended below the activity sections. */
   configSection?: ReactNode;
-  taskDraftIds?: string[];
-  onTaskDraftChange?: (ids: string[]) => void;
   /** Connected agents a side chat can be handed to. */
   agents?: { name: string; kind?: string }[];
 }
@@ -510,8 +506,6 @@ function SessionViewerPanelInner(
     onAutoOpen,
     activity,
     configSection,
-    taskDraftIds,
-    onTaskDraftChange,
     agents = NO_AGENTS,
   }: SessionViewerPanelProps,
   ref: React.Ref<SessionViewerPanelHandle>,
@@ -1441,8 +1435,6 @@ function SessionViewerPanelInner(
         ) : (
           <ActivityHome
             sessionId={sessionId}
-            taskDraftIds={taskDraftIds}
-            onTaskDraftChange={onTaskDraftChange}
             activity={activity}
             open={visible}
             configSection={configSection}
@@ -1607,8 +1599,6 @@ function TabBar({
  */
 function ActivityHome({
   sessionId,
-  taskDraftIds,
-  onTaskDraftChange,
   activity,
   open,
   configSection,
@@ -1616,8 +1606,6 @@ function ActivityHome({
   onClose,
 }: {
   sessionId: string | null;
-  taskDraftIds?: string[];
-  onTaskDraftChange?: (ids: string[]) => void;
   activity: SessionActivity;
   open: boolean;
   configSection?: ReactNode;
@@ -1638,11 +1626,6 @@ function ActivityHome({
           <span>{t("Back to conversation")}</span>
         </button>
       </div>
-      <TaskPanelSection
-        sessionId={sessionId}
-        draftTaskIds={taskDraftIds}
-        onDraftChange={onTaskDraftChange}
-      />
       <ActivityBody
         activity={activity}
         open={open}

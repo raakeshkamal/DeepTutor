@@ -180,7 +180,6 @@ class TurnRequestPreparer:
 
             payload = {**payload, "language": get_response_language(default="en")}
         raw_config = dict(payload.get("config", {}) or {})
-        linked_task_ids = raw_config.pop("linked_task_ids", None)
         resource_reuse = raw_config.pop("_resource_reuse", None)
         persistent_kbs = raw_config.pop("_persistent_knowledge_bases", None)
         per_turn_auto_route = payload.get("auto_route")
@@ -431,12 +430,6 @@ class TurnRequestPreparer:
                     ],
                 }
         payload = {**payload, "llm_selection": llm_selection}
-        if linked_task_ids is not None:
-            from deeptutor.services.task_board import LinkTasks, get_task_board_store
-            from deeptutor.services.workspace.context import current_workspace_id
-
-            task_links = LinkTasks(workspace_id=current_workspace_id(), task_ids=linked_task_ids)
-            await asyncio.to_thread(get_task_board_store().link_tasks, session["id"], task_links)
         preference_update: dict[str, Any] = {
             # Auto-routing is a one-turn execution choice; keep the durable
             # preference on what the caller explicitly selected.

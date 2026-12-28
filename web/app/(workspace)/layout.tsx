@@ -25,7 +25,6 @@ export default function WorkspaceLayout({
       <PageCustomizationProvider>
         <Suspense>
           <WorkspaceRuntimeBoundary>
-            {/* Mastery-only: no task-board runtime (it polls a deleted API). */}
             <ChatRuntimeProvider>
               <ReadingProvider>
                 {/* dvh, not vh: iOS Safari's 100vh includes the retracted
