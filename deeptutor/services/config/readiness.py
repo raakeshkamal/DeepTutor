@@ -140,14 +140,12 @@ _SERVICE_LABELS = {
     "task": "Task model",
     "embedding": "Embedding model",
     "search": "Web search",
-    "imagegen": "Image generation",
 }
 
 _TOOL_LABELS = {
     "brainstorm": "Brainstorm tool",
     "web_search": "Web search tool",
     "reason": "Reason tool",
-    "imagegen": "Image generation tool",
 }
 
 #: Row labels this module writes itself, as opposed to names that come from
@@ -179,7 +177,6 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
 _TOOL_DEPENDENCIES = {
     "web_search": "catalog.search",
     "reason": "catalog.task",
-    "imagegen": "catalog.imagegen",
 }
 
 

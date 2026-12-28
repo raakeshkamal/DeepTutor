@@ -48,9 +48,6 @@ _TOOL_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "web_search": {
         "en": "Search the web and return sourced results.",
     },
-    "imagegen": {
-        "en": "Generate images from a text prompt with the configured model.",
-    },
 }
 
 

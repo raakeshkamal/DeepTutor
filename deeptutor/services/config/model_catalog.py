@@ -152,7 +152,6 @@ SERVICE_NAMES: tuple[str, ...] = (
     "task",
     "embedding",
     "search",
-    "imagegen",
 )
 
 # Services whose profiles a connection can supply credentials to. ``search``
@@ -162,7 +161,6 @@ CONNECTABLE_SERVICES: tuple[str, ...] = (
     "llm",
     "task",
     "embedding",
-    "imagegen",
 )
 
 # Where a connection's API base has to grow a path before a service's adapter
@@ -516,12 +514,6 @@ class ModelCatalogService:
                             # dropdown. Empty when the model is not in any
                             # adapter's MODELS_INFO map.
                             model.setdefault("supported_dimensions", "")
-                        elif service_name == "imagegen":
-                            # Generation knobs; empty → provider default.
-                            model.setdefault("size", "")
-                            model.setdefault("quality", "")
-                            model.setdefault("style", "")
-                            model.setdefault("response_format", "")
             selectable = [
                 p
                 for p in profiles

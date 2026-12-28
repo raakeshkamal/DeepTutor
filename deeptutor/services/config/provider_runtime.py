@@ -8,7 +8,6 @@ import json
 from typing import Any
 from urllib.parse import urlparse
 
-from deeptutor.services.imagegen.config import ImagegenConfig
 from deeptutor.services.keypool import primary_api_key
 from deeptutor.services.model_selection import LLMSelection, apply_llm_selection_to_catalog
 from deeptutor.services.provider_registry import (
@@ -24,7 +23,6 @@ from deeptutor.services.provider_registry import (
     wire_api_for_provider,
     wire_api_from_api_format,
 )
-from deeptutor.services.generation_http import AUTH_API_KEY_HEADER, AUTH_BEARER
 
 from .embedding_endpoint import (
     EMBEDDING_PROVIDER_ALIASES,
@@ -292,104 +290,6 @@ EMBEDDING_PROVIDERS: dict[str, EmbeddingProviderSpec] = {
         default_dim=3072,
     ),
 }
-
-
-@dataclass(frozen=True)
-class GenerationProviderSpec:
-    """Metadata for one image-generation provider entry.
-
-    ``default_api_base`` is the provider's **API base** (e.g.
-    ``https://api.openai.com/v1``); the adapter appends the relative path
-    (``images/generations``). ``adapter`` selects the HTTP adapter.
-    """
-
-    label: str
-    default_api_base: str
-    adapter: str = "openai_compat"
-    auth_style: str = AUTH_BEARER
-    default_model: str = ""
-    is_local: bool = False
-
-
-# Image-generation providers in the OpenAI-compatible cluster. A single adapter
-# covers all of these; ``default_model`` is only a Settings prefill hint.
-IMAGEGEN_PROVIDERS: dict[str, GenerationProviderSpec] = {
-    "dashscope": GenerationProviderSpec(
-        label="Aliyun DashScope",
-        default_api_base="https://dashscope.aliyuncs.com/api/v1",
-        adapter="dashscope",
-        default_model="wanx2.1-t2i-turbo",
-    ),
-    "openai": GenerationProviderSpec(
-        label="OpenAI",
-        default_api_base="https://api.openai.com/v1",
-        default_model="gpt-image-1",
-    ),
-    "xai": GenerationProviderSpec(
-        label="xAI (Grok Imagine)",
-        default_api_base="https://api.x.ai/v1",
-        default_model="grok-imagine-image-2.0",
-    ),
-    "volcengine": GenerationProviderSpec(
-        label="Volcengine Ark (Seedream)",
-        default_api_base="https://ark.cn-beijing.volces.com/api/v3",
-        default_model="doubao-seedream-3-0-t2i-250415",
-    ),
-    "siliconflow": GenerationProviderSpec(
-        label="SiliconFlow",
-        default_api_base="https://api.siliconflow.cn/v1",
-        default_model="Kwai-Kolors/Kolors",
-    ),
-    # OpenRouter generates images through /chat/completions (modalities), not the
-    # OpenAI Images API — so it uses the chat_completions adapter, not openai_compat.
-    "openrouter": GenerationProviderSpec(
-        label="OpenRouter",
-        default_api_base="https://openrouter.ai/api/v1",
-        adapter="chat_completions",
-        default_model="google/gemini-2.5-flash-image-preview",
-    ),
-    "azure_openai": GenerationProviderSpec(
-        label="Azure OpenAI",
-        default_api_base="",
-        auth_style=AUTH_API_KEY_HEADER,
-        default_model="dall-e-3",
-    ),
-    "custom": GenerationProviderSpec(
-        label="OpenAI Compatible",
-        default_api_base="",
-        default_model="",
-    ),
-    # Generic chat-completions image output (any OpenRouter-style gateway).
-    "custom_chat": GenerationProviderSpec(
-        label="Chat Completions (Custom)",
-        default_api_base="",
-        adapter="chat_completions",
-        default_model="",
-    ),
-}
-
-# Provider-name aliases accepted from older/loose catalog values.
-GENERATION_PROVIDER_ALIASES = {
-    "aliyun": "dashscope",
-    "bailian": "dashscope",
-    "ark": "volcengine",
-    "volces": "volcengine",
-    "doubao": "volcengine",
-    "seedream": "volcengine",
-    "azure": "azure_openai",
-    "aoai": "azure_openai",
-    "openai_compatible": "custom",
-    "x_ai": "xai",
-    "grok": "xai",
-}
-
-
-def _canonical_generation_provider(
-    name: str | None, table: dict[str, GenerationProviderSpec]
-) -> str:
-    key = (name or "").strip().lower().replace("-", "_")
-    key = GENERATION_PROVIDER_ALIASES.get(key, key)
-    return key if key in table else "custom"
 
 
 @dataclass(slots=True)
@@ -1009,47 +909,6 @@ def resolve_embedding_runtime_config(
     )
 
 
-def resolve_imagegen_runtime_config(
-    catalog: dict[str, Any] | None = None,
-    *,
-    service: ModelCatalogService | None = None,
-) -> ImagegenConfig:
-    """Resolve the active text-to-image config from the model catalog."""
-    catalog_service = service or get_model_catalog_service()
-    loaded = _load_catalog(catalog)
-    profile, model = _active_profile_and_model(loaded, catalog_service, "imagegen")
-    resolved_model = _as_str((model or {}).get("model"))
-    if not resolved_model:
-        raise ValueError(
-            "No active image-generation model is configured. "
-            "Set it in Settings > Media Generation > Image Generation."
-        )
-
-    provider = _canonical_generation_provider(
-        _as_str((profile or {}).get("binding")), IMAGEGEN_PROVIDERS
-    )
-    spec = IMAGEGEN_PROVIDERS[provider]
-    api_base = _as_str((profile or {}).get("base_url")) or spec.default_api_base
-    api_key = _as_str((profile or {}).get("api_key"))
-    if not api_key and spec.is_local:
-        api_key = "sk-no-key-required"
-
-    return ImagegenConfig(
-        model=resolved_model,
-        provider_name=provider,
-        adapter=spec.adapter,
-        auth_style=spec.auth_style,
-        api_key=api_key,
-        base_url=api_base,
-        api_version=_as_str((profile or {}).get("api_version")) or None,
-        extra_headers=_to_headers((profile or {}).get("extra_headers")),
-        size=_as_str((model or {}).get("size")),
-        quality=_as_str((model or {}).get("quality")),
-        style=_as_str((model or {}).get("style")),
-        response_format=_as_str((model or {}).get("response_format")),
-    )
-
-
 def _resolve_search_max_results(catalog: dict[str, Any], default: int = 5) -> int:
     profile = get_model_catalog_service().get_active_profile(catalog, "search") or {}
     raw = profile.get("max_results")
@@ -1284,9 +1143,6 @@ __all__ = [
     "NANOBOT_LLM_PROVIDERS",
     "EmbeddingProviderSpec",
     "EMBEDDING_PROVIDERS",
-    "GenerationProviderSpec",
-    "IMAGEGEN_PROVIDERS",
-    "resolve_imagegen_runtime_config",
     "EMBEDDING_PROVIDER_ALIASES",
     "embedding_endpoint_validation_error",
     "normalize_embedding_endpoint_for_display",

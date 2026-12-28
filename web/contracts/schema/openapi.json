@@ -217,8 +217,7 @@
               "llm",
               "task",
               "embedding",
-              "search",
-              "imagegen"
+              "search"
             ],
             "title": "Service",
             "type": "string"
@@ -1734,8 +1733,7 @@
               "llm",
               "task",
               "embedding",
-              "search",
-              "imagegen"
+              "search"
             ],
             "title": "Service",
             "type": "string"
@@ -2139,8 +2137,7 @@
                   "llm",
                   "task",
                   "embedding",
-                  "search",
-                  "imagegen"
+                  "search"
                 ],
                 "type": "string"
               },

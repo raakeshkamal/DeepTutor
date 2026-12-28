@@ -128,8 +128,6 @@ class ConfigTestRunner:
                 asyncio.run(self._test_embedding(run, model or {}, catalog))
             elif service == "search":
                 self._test_search(run, catalog)
-            elif service == "imagegen":
-                asyncio.run(self._test_imagegen(run, catalog))
             else:
                 raise ValueError(f"Unsupported service: {service}")
             if not run.cancelled and run.status == "running":
@@ -353,36 +351,6 @@ class ConfigTestRunner:
     def _test_search(self, run: TestRun, catalog: dict[str, Any]) -> None:
         run.emit("error", "Search is not part of this build.")
 
-    async def _test_imagegen(self, run: TestRun, catalog: dict[str, Any]) -> None:
-        import base64
-
-        from deeptutor.services.config.provider_runtime import resolve_imagegen_runtime_config
-        from deeptutor.services.imagegen import generate_image
-
-        run.emit("info", "Loading image-generation config from the active catalog selection.")
-        resolved = resolve_imagegen_runtime_config(catalog=catalog)
-        run.emit(
-            "info",
-            f"Resolved model `{resolved.model}` (provider `{resolved.provider_name}`, "
-            f"size `{resolved.size or '(default)'}`).",
-        )
-        run.emit("info", f"Request target: {resolved.base_url}")
-        run.emit("info", "Generating a single test image (this is a billable call).")
-        images = await generate_image(
-            "A small minimalist test icon of a blue book on a white background.",
-            catalog=catalog,
-            n=1,
-        )
-        if not images:
-            raise ValueError("Image provider returned no images.")
-        image_bytes, content_type = images[0]
-        run.emit(
-            "response",
-            f"Received {len(image_bytes)} bytes of {content_type}.",
-            image_base64=base64.b64encode(image_bytes).decode("ascii"),
-            content_type=content_type,
-            bytes=len(image_bytes),
-        )
 
 def get_config_test_runner() -> ConfigTestRunner:
     return ConfigTestRunner.get_instance()

@@ -26,7 +26,7 @@ export type ToolName =
   | "exec"
   | "reason"
   | "paper_search"
-  | "imagegen";
+;
 
 export interface CapabilityDef {
   value: string;
@@ -59,7 +59,6 @@ export const CHAT_CAPABILITIES: ChatCapabilityDef[] = [
       "exec",
       "reason",
       "paper_search",
-      "imagegen",
     ],
     defaultTools: [],
   },
@@ -84,7 +83,6 @@ export const CHAT_CAPABILITIES: ChatCapabilityDef[] = [
       "exec",
       "reason",
       "paper_search",
-      "imagegen",
     ],
     defaultTools: [],
   },
@@ -137,7 +135,6 @@ export const CHAT_CAPABILITIES: ChatCapabilityDef[] = [
       "exec",
       "reason",
       "paper_search",
-      "imagegen",
     ],
     defaultTools: [],
     // Not offered in Home's action menu: it is the Mastery workspace's own

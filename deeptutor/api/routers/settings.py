@@ -252,7 +252,7 @@ class CatalogPayload(BaseModel):
 
 
 class ProviderEditPayload(BaseModel):
-    service: Literal["llm", "task", "embedding", "search", "imagegen"]
+    service: Literal["llm", "task", "embedding", "search"]
     profile: dict[str, Any]
     connection: dict[str, Any] | None = None
     active_model_id: str | None = None
@@ -265,7 +265,7 @@ class RegistryEditPayload(BaseModel):
     ref: dict[str, Any] | None = None
     fields: dict[str, Any] | None = None
     service: (
-        Literal["llm", "task", "embedding", "search", "imagegen"] | None
+        Literal["llm", "task", "embedding", "search"] | None
     ) = None
     profile_id: str | None = None
     model_id: str | None = None
@@ -282,7 +282,6 @@ class CatalogServicePayload(BaseModel):
         "task",
         "embedding",
         "search",
-        "imagegen",
     ]
     config: dict[str, Any]
 
@@ -467,7 +466,6 @@ def _provider_choices() -> dict[str, list[dict[str, Any]]]:
     from deeptutor.services.config.provider_runtime import (
         DEPRECATED_SEARCH_PROVIDERS,
         EMBEDDING_PROVIDERS,
-        IMAGEGEN_PROVIDERS,
         SEARCH_PROVIDERS,
     )
     from deeptutor.services.provider_registry import PROVIDERS
@@ -547,25 +545,12 @@ def _provider_choices() -> dict[str, list[dict[str, Any]]]:
         }
         for name in sorted(DEPRECATED_SEARCH_PROVIDERS)
     ]
-    imagegen = sorted(
-        [
-            {
-                "value": name,
-                "label": spec.label,
-                "base_url": spec.default_api_base,
-                "default_model": spec.default_model,
-            }
-            for name, spec in IMAGEGEN_PROVIDERS.items()
-        ],
-        key=lambda p: p["label"].lower(),
-    )
     return {
         "llm": llm,
         # Same shape, same vendors: the task service stands in for the LLM.
         "task": llm,
         "embedding": embedding,
         "search": search,
-        "imagegen": imagegen,
     }
 
 
@@ -600,13 +585,11 @@ def _connection_targets() -> list[dict[str, Any]]:
     """
     from deeptutor.services.config.provider_runtime import (
         EMBEDDING_PROVIDERS,
-        IMAGEGEN_PROVIDERS,
     )
     from deeptutor.services.provider_registry import PROVIDERS
 
     service_tables: dict[str, dict[str, Any]] = {
         "embedding": EMBEDDING_PROVIDERS,
-        "imagegen": IMAGEGEN_PROVIDERS,
     }
 
     targets: list[dict[str, Any]] = []
