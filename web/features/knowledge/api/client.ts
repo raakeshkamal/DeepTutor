@@ -908,41 +908,6 @@ export async function deleteKnowledgeBase(name: string): Promise<void> {
   invalidateKnowledgeCaches();
 }
 
-// ── GitHub sources ───────────────────────────────────────────────────
-
-export interface GitHubSource {
-  id: string;
-  repo: string;
-  branch: string;
-  path: string;
-  glob: string;
-  enabled: boolean;
-  last_synced_sha: string;
-  last_synced_at: string;
-  last_sync_status: string;
-  last_sync_error: string | null;
-  files_synced: number;
-  added_at: string;
-}
-
-export interface AddGitHubSourcePayload {
-  repo: string;
-  branch?: string;
-  path?: string;
-  glob?: string;
-}
-
-export interface GitHubSyncResult {
-  source_id: string;
-  repo: string;
-  ok: boolean;
-  skipped: boolean;
-  files_added: number;
-  files_updated: number;
-  files_removed: number;
-  error: string | null;
-}
-
 // ── Web sources ──────────────────────────────────────────────────────
 
 export interface BilingualPairing {

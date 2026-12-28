@@ -1,12 +1,9 @@
 export type {
   EmbeddingModelSelection,
   EmbeddingUsage,
-  AddGitHubSourcePayload,
   AddWebSourcePayload,
   BilingualPairing,
   EnginePreflight,
-  GitHubSource,
-  GitHubSyncResult,
   GraphRagConfig,
   GraphRagModelCompatibility,
   ImaAccountConfig,

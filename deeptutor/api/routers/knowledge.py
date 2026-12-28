@@ -3776,28 +3776,6 @@ async def websocket_progress(websocket: WebSocket, kb_name: str):
             logger.debug("Failed to close progress WS: %s", close_error)
 
 
-class AddGitHubSourceRequest(BaseModel):
-    repo: str
-    branch: str = "main"
-    path: str = ""
-    glob: str = "*.md"
-
-
-class GitHubSourceInfo(BaseModel):
-    id: str
-    repo: str
-    branch: str
-    path: str
-    glob: str
-    enabled: bool = True
-    last_synced_sha: str = ""
-    last_synced_at: str = ""
-    last_sync_status: str = "pending"
-    last_sync_error: str | None = None
-    files_synced: int = 0
-    added_at: str = ""
-
-
 class AddWebSourceRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
     max_depth: int = Field(default=3, ge=1, le=5)
@@ -3868,58 +3846,3 @@ def _knowledge_source_errors(kb_name: str, *, validation_status: int = 404):
     except Exception as exc:
         logger.exception("Knowledge source operation failed for %s", kb_name)
         raise HTTPException(status_code=500, detail="Knowledge source operation failed") from exc
-
-
-@router.post("/knowledge-bases/{kb_name}/github-source", response_model=GitHubSourceInfo)
-async def add_github_source(kb_name: str, request: AddGitHubSourceRequest):
-    with _knowledge_source_errors(kb_name, validation_status=400):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        info = manager.add_github_source(
-            resolved_name, request.repo, request.branch, request.path, request.glob
-        )
-        return GitHubSourceInfo(**info)
-
-
-@router.get("/knowledge-bases/{kb_name}/github-sources", response_model=list[GitHubSourceInfo])
-async def get_github_sources(kb_name: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        return [GitHubSourceInfo(**s) for s in manager.get_github_sources(resolved_name)]
-
-
-@router.delete("/knowledge-bases/{kb_name}/github-source/{source_id}")
-async def remove_github_source(kb_name: str, source_id: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, _ = _writable_kb(kb_name)
-        if not manager.remove_github_source(resolved_name, source_id):
-            raise HTTPException(status_code=404, detail=f"Source '{source_id}' not found")
-        return {"message": "Removed", "source_id": source_id}
-
-
-@router.post("/knowledge-bases/{kb_name}/sync-github")
-async def sync_github_sources(kb_name: str):
-    with _knowledge_source_errors(kb_name):
-        manager, resolved_name, kb_base_dir = _writable_kb(kb_name)
-        sources = manager.get_github_sources(resolved_name)
-        if not sources:
-            return {"message": "No GitHub sources", "results": []}
-        from deeptutor.services.github_source.sync import sync_source
-
-        results = []
-        for src in sources:
-            if not src.get("enabled", True):
-                continue
-            r = await sync_source(kb_name=resolved_name, source=src, base_dir=str(kb_base_dir))
-            results.append(
-                {
-                    "source_id": src.get("id"),
-                    "repo": src.get("repo"),
-                    "ok": r.ok,
-                    "skipped": r.skipped,
-                    "files_added": r.files_added,
-                    "files_updated": r.files_updated,
-                    "files_removed": r.files_removed,
-                    "error": r.error or None,
-                }
-            )
-        return {"message": f"Synced {len(results)} source(s)", "results": results}
