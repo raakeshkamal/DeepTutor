@@ -19,7 +19,6 @@ import {
   Database,
   ExternalLink,
   History,
-  NotebookPen,
   Paperclip,
   Sparkles,
   UserRound,
@@ -30,7 +29,6 @@ import { useTranslation } from "react-i18next";
 import { docIconFor, formatBytes, isSvgFilename } from "@/lib/doc-attachments";
 import type { MessageAttachment } from "@/features/chat/ChatStateAdapter";
 import { listSessions, type SessionSummary } from "@/lib/session-api";
-import { listNotebooks, type NotebookSummary } from "@/lib/notebook-api";
 import { bookApi } from "@/lib/book-api";
 import type { Book } from "@/lib/book-types";
 import Tooltip from "@/shared/ui/Tooltip";
@@ -58,7 +56,6 @@ export { buildSessionActivity } from "@/lib/session-activity";
 
 interface ResolvedTitles {
   sessions: Map<string, string>;
-  notebooks: Map<string, string>;
   books: Map<string, string>;
 }
 
@@ -67,11 +64,9 @@ function useResolvedTitles(
   open: boolean,
 ): ResolvedTitles {
   const [sessions, setSessions] = useState<Map<string, string>>(new Map());
-  const [notebooks, setNotebooks] = useState<Map<string, string>>(new Map());
   const [books, setBooks] = useState<Map<string, string>>(new Map());
 
   const needsSessions = activity.space.historySessionIds.length > 0;
-  const needsNotebooks = activity.space.notebookIds.length > 0;
   const needsBooks = activity.space.bookIds.length > 0;
 
   useEffect(() => {
@@ -90,21 +85,6 @@ function useResolvedTitles(
     };
   }, [open, needsSessions, sessions.size]);
 
-  useEffect(() => {
-    if (!open || !needsNotebooks || notebooks.size > 0) return;
-    let cancelled = false;
-    listNotebooks()
-      .then((rows: NotebookSummary[]) => {
-        if (cancelled) return;
-        const map = new Map<string, string>();
-        rows.forEach((r) => map.set(r.id, r.name || r.id));
-        setNotebooks(map);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [open, needsNotebooks, notebooks.size]);
 
   useEffect(() => {
     if (!open || !needsBooks || books.size > 0) return;
@@ -123,7 +103,7 @@ function useResolvedTitles(
     };
   }, [open, needsBooks, books.size]);
 
-  return { sessions, notebooks, books };
+  return { sessions, books };
 }
 
 /* ------------------------------------------------------------------ */
@@ -154,12 +134,6 @@ const SPACE_CATEGORIES: Record<string, SpaceCategoryDef> = {
     href: BOOKS_HOME,
     label: "Books",
     icon: BookOpen,
-  },
-  notebooks: {
-    key: "notebooks",
-    href: "/notebooks",
-    label: "Notebooks",
-    icon: NotebookPen,
   },
   question_bank: {
     key: "question_bank",
@@ -206,7 +180,7 @@ export function ActivityBody({
 }) {
   const { t } = useTranslation();
   const { tools, knowledgeBases, space, attachments, artifacts } = activity;
-  const { sessions, notebooks, books } = useResolvedTitles(activity, open);
+  const { sessions, books } = useResolvedTitles(activity, open);
 
   const spaceSubsections: ReactNode[] = [];
   if (space.historySessionIds.length > 0) {
@@ -243,19 +217,6 @@ export function ActivityBody({
             />
           );
         })}
-      </SpaceSubsection>,
-    );
-  }
-  if (space.notebookIds.length > 0) {
-    spaceSubsections.push(
-      <SpaceSubsection
-        key="notebooks"
-        category={SPACE_CATEGORIES.notebooks}
-        count={space.notebookIds.length}
-      >
-        {space.notebookIds.map((id) => (
-          <SpaceItemRow key={id} title={notebooks.get(id) ?? id} />
-        ))}
       </SpaceSubsection>,
     );
   }

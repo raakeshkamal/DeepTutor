@@ -58,13 +58,6 @@ class OutgoingAttachment(BaseModel):
     id: str | None = None
 
 
-class NotebookReference(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    notebook_id: str
-    record_ids: list[str] = Field(default_factory=list)
-
-
 class BookReference(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -182,7 +175,6 @@ class TurnRequest(BaseModel):
     reply_language_override: str | None = None
     config: dict[str, Any] = Field(default_factory=dict)
 
-    notebook_references: list[NotebookReference] = Field(default_factory=list)
     history_references: list[str] = Field(default_factory=list)
     question_notebook_references: list[int] = Field(default_factory=list)
     book_references: list[BookReference] = Field(default_factory=list)
@@ -288,7 +280,6 @@ __all__ = [
     "MasteryCardAnswer",
     "MasteryCardSkip",
     "MemoryReference",
-    "NotebookReference",
     "OutgoingAttachment",
     "ReadingReference",
     "ReadingViewport",

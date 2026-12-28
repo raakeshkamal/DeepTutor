@@ -2,7 +2,7 @@
 
 L1 keeps two kinds of record, and answering "what happened lately" needs both:
 
-* the **snapshot** knows what *exists* — every chat session, notebook record,
+* the **snapshot** knows what *exists* — every chat session,
   quiz attempt, document, book and knowledge base, each with a label and a
   timestamp. :func:`recent` reads that.
 * the **trace** knows what was *done* — the events surfaces emit as they run.

@@ -895,7 +895,7 @@ async def execute_tool_call(
             # event, not a stream ERROR. The frontend keys terminality off
             # ``call_state`` alone, while an ERROR event means "the turn is in
             # trouble" to other consumers — a retried turn would re-execute
-            # side-effecting tools (exec, file and notebook writes) that one
+            # side-effecting tools (exec, file writes) that one
             # failed call never used to trigger. Retrieval keeps its ERROR event:
             # that path predates this and has no side effects to repeat.
             emit = stream.error if retrieve_meta is not None else stream.progress

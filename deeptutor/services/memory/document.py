@@ -13,7 +13,7 @@ Each L2/L3 file is a markdown document of the form::
 
     ---
 
-    [^1]: notebook:abc
+    [^1]: chat:abc
     [^2]: chat:def
     [^3]: chat:ghi
 
@@ -59,7 +59,7 @@ _OLD_BULLET_RE = re.compile(rf"^\s*-\s+(?P<text>.*?)\[\^(?P<id>{_ENTRY_ID_RE})\]
 
 # Legacy footnote def: "[^m_xxx]: ref1, ref2"
 _OLD_FOOTNOTE_RE = re.compile(rf"^\[\^(?P<id>{_ENTRY_ID_RE})\]:\s*(?P<refs>.*?)\s*$")
-# New footnote def: "[^1]: notebook:abc"   (label is non-m_xxx)
+# New footnote def: "[^1]: chat:abc"   (label is non-m_xxx)
 _NEW_FOOTNOTE_RE = re.compile(r"^\[\^(?P<label>[^\]]+)\]:\s*(?P<ref>.*?)\s*$")
 
 _MARKER_RE = re.compile(r"\[\^([^\]]+)\]")
@@ -111,7 +111,7 @@ def parse(md: str) -> Document:
     raw_lines = md.splitlines()
 
     # Pass 1 — collect every footnote definition. We accept BOTH:
-    # * new ref-keyed: ``[^1]: notebook:abc``  → ref by label
+    # * new ref-keyed: ``[^1]: chat:abc``  → ref by label
     # * old entry-keyed: ``[^m_xxx]: r1, r2``  → refs by entry id
     refs_by_entry: dict[str, list[str]] = {}
     ref_by_label: dict[str, str] = {}

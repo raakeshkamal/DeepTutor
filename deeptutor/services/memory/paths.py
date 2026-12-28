@@ -44,7 +44,6 @@ def memory_path_service_override(service: PathService) -> Iterator[None]:
 
 Surface = Literal[
     "chat",
-    "notebook",
     "quiz",
     "kb",
     "book",

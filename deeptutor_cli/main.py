@@ -88,7 +88,6 @@ def run_capability(
     ),
     tool: list[str] = typer.Option([], "--tool", "-t", help="Enabled tool(s)."),
     kb: list[str] = typer.Option([], "--kb", help="Knowledge base name."),
-    notebook_ref: list[str] = typer.Option([], "--notebook-ref", help="Notebook references."),
     history_ref: list[str] = typer.Option([], "--history-ref", help="Referenced session ids."),
     language: str = typer.Option("en", "--language", "-l", help="Response language."),
     config: list[str] = typer.Option([], "--config", help="Capability config key=value."),
@@ -111,7 +110,6 @@ def run_capability(
         language=language,
         config_items=config,
         config_json=config_json,
-        notebook_refs=notebook_ref,
         history_refs=history_ref,
     )
     client = DeepTutorApp(workspace_id=workspace) if workspace is not None else DeepTutorApp()

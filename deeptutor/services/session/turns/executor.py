@@ -332,16 +332,13 @@ class TurnExecutor:
                     branch_parent_explicit = False
             else:
                 branch_parent_id = None
-            notebook_references = payload.get("notebook_references", []) or []
             history_references = payload.get("history_references", []) or []
             question_notebook_references = payload.get("question_notebook_references", []) or []
             book_context_result = SourceContext()
             # mastery-only: dead deeptutor.book.context branch removed
             pass
-            # Mastery-only: notebooks were removed; legacy references are ignored.
             book_references = book_context_result.references
             memory_references = _extract_memory_references(payload)
-            notebook_context = ""
             history_context = ""
             question_bank_context = ""
             book_context = book_context_result.text
@@ -686,7 +683,6 @@ class TurnExecutor:
                     leaf_message_id=branch_parent_id,
                     current_turn_ordinal=current_turn_ordinal,
                     fresh_attachment_records=attachment_records,
-                    fresh_notebook_records=[],
                     fresh_book_context_text=book_context,
                     fresh_book_references=book_references,
                     fresh_history_session_ids=history_references,
@@ -791,8 +787,6 @@ class TurnExecutor:
                     context_parts.append("[Attached Documents]\n" + "\n\n".join(document_texts))
                 if book_context:
                     context_parts.append(f"[Book Context]\n{book_context}")
-                if notebook_context:
-                    context_parts.append(f"[Notebook Context]\n{notebook_context}")
                 if history_context:
                     context_parts.append(f"[History Context]\n{history_context}")
                 if question_bank_context:
@@ -910,7 +904,6 @@ class TurnExecutor:
                             capability=capability_name,
                             config=request_config,
                             attachments=persisted_attachment_records,
-                            notebook_references=notebook_references,
                             history_references=history_references,
                             question_notebook_references=question_notebook_references,
                             book_references=book_references,
@@ -1010,7 +1003,6 @@ class TurnExecutor:
                     "turn_id": turn_id,
                     "question_followup_context": followup_question_context or {},
                     "side_chat_context": side_chat_context or {},
-                    "notebook_references": notebook_references,
                     "history_references": history_references,
                     "question_notebook_references": question_notebook_references,
                     "book_references": book_references,

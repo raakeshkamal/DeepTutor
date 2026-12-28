@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 # branch produces readable chapter-sized materials any more.
 MAX_CHAPTER_CHARS = 24_000
 MAX_BOOK_CHARS = 240_000
-MAX_NOTEBOOK_CHARS = 120_000
 MAX_TOTAL_CHARS = 600_000
 MAX_CHAPTERS_PER_BOOK = 40
 MAX_OUTLINE_CHARS = 220

@@ -778,7 +778,6 @@ _TURN_PREFERENCE_FIELDS = (
     "mcp",
     "persona",
     "create_target",
-    "notebook_references",
     "history_references",
     "book_references",
 )

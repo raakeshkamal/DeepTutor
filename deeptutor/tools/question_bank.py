@@ -3,11 +3,11 @@
 The question bank is the ``notebook_entries`` table behind
 ``/space/questions``: every quiz question the learner has answered, in
 chat, in a quiz, or on a mastery path. It is a *different* store from
-the notebooks that :mod:`deeptutor.tools.write_note` writes to — notes
+the old note tools wrote to — notes
 are prose the learner keeps, bank entries are graded questions with a
 correct answer. Before this tool existed the agent had no way to touch
 the bank, so "file my wrong answers into my new question set" landed in
-a notebook instead: the only writable surface it could see.
+a note instead: the only writable surface it could see.
 
 One tool, six actions, because the useful sequence is short and always
 the same — look, then file:

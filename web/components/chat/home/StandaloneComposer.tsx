@@ -55,7 +55,6 @@ import {
   type KnowledgeBaseSummary,
 } from "@/features/knowledge/api/catalog";
 import { listLLMOptions, type LLMOption } from "@/lib/llm-options";
-import type { SelectedRecord } from "@/lib/notebook-selection-types";
 import type { SpaceMemoryFile } from "@/lib/space-items";
 import { getSubagentSettings } from "@/lib/subagents-api";
 import type { LLMSelection } from "@/features/chat/model/protocol";
@@ -77,10 +76,6 @@ import {
 } from "@/lib/research-types";
 import { workspaceActionNeedsConfiguration } from "@/lib/workspace-mode";
 
-const NotebookRecordPicker = dynamic(
-  () => import("@/components/notebook/NotebookRecordPicker"),
-  { ssr: false },
-);
 const HistorySessionPicker = dynamic(
   () => import("@/components/chat/HistorySessionPicker"),
   { ssr: false },
@@ -128,7 +123,6 @@ export interface StandaloneComposerSubmission {
     mime_type?: string;
   }>;
   knowledgeBases: string[];
-  notebookReferences: Array<{ notebook_id: string; record_ids: string[] }>;
   historyReferences: string[];
   bookReferences: BookReferencePayload[];
   questionNotebookReferences: number[];
@@ -302,9 +296,6 @@ function StandaloneComposerImpl({
   const [selectedBookReferences, setSelectedBookReferences] = useState<
     SelectedBookReference[]
   >([]);
-  const [selectedNotebookRecords, setSelectedNotebookRecords] = useState<
-    SelectedRecord[]
-  >([]);
   const [selectedHistorySessions, setSelectedHistorySessions] = useState<
     SelectedHistorySession[]
   >([]);
@@ -317,7 +308,6 @@ function StandaloneComposerImpl({
   >([]);
 
   // ── Picker dialog visibility ──────────────────────────────────
-  const [showNotebookPicker, setShowNotebookPicker] = useState(false);
   const [showBookPicker, setShowBookPicker] = useState(false);
   const [showHistoryPicker, setShowHistoryPicker] = useState(false);
   const [showQuestionBankPicker, setShowQuestionBankPicker] = useState(false);
@@ -645,43 +635,10 @@ function StandaloneComposerImpl({
       prev.filter((b) => b.bookId !== bookId),
     );
   }, []);
-  const handleRemoveNotebook = useCallback((notebookId: string) => {
-    setSelectedNotebookRecords((prev) =>
-      prev.filter((r) => r.notebookId !== notebookId),
-    );
-  }, []);
   const handleRemoveQuestion = useCallback((entryId: number) => {
     setSelectedQuestionEntries((prev) => prev.filter((e) => e.id !== entryId));
   }, []);
 
-  // ── References payloads ───────────────────────────────────────
-  const notebookReferencesPayload = useMemo(() => {
-    const grouped = new Map<string, string[]>();
-    selectedNotebookRecords.forEach((record) => {
-      const current = grouped.get(record.notebookId) || [];
-      current.push(record.id);
-      grouped.set(record.notebookId, current);
-    });
-    return Array.from(grouped.entries()).map(([notebook_id, record_ids]) => ({
-      notebook_id,
-      record_ids,
-    }));
-  }, [selectedNotebookRecords]);
-
-  const notebookReferenceGroups = useMemo(
-    () =>
-      notebookReferencesPayload.map((ref) => {
-        const sample = selectedNotebookRecords.find(
-          (r) => r.notebookId === ref.notebook_id,
-        );
-        return {
-          notebookId: ref.notebook_id,
-          notebookName: sample?.notebookName ?? ref.notebook_id,
-          count: ref.record_ids.length,
-        };
-      }),
-    [notebookReferencesPayload, selectedNotebookRecords],
-  );
 
   const capabilityLabel = useCapabilityLabel();
   const resolvedCapabilities = useMemo(() => {
@@ -726,7 +683,6 @@ function StandaloneComposerImpl({
       const hasReferences =
         attachments.length > 0 ||
         selectedBookReferences.length > 0 ||
-        selectedNotebookRecords.length > 0 ||
         selectedHistorySessions.length > 0 ||
         selectedQuestionEntries.length > 0 ||
         !!selectedPersona ||
@@ -763,7 +719,6 @@ function StandaloneComposerImpl({
         config,
         attachments: outgoingAttachments,
         knowledgeBases: selectedKnowledgeBases,
-        notebookReferences: notebookReferencesPayload,
         historyReferences: selectedHistorySessions.map((s) => s.sessionId),
         bookReferences: selectedBooksToPayload(selectedBookReferences),
         questionNotebookReferences: selectedQuestionEntries.map((e) => e.id),
@@ -780,7 +735,6 @@ function StandaloneComposerImpl({
         resourceReuse.policy.attachments ? prev.filter((a) => !isQuoteAttachment(a)) : [],
       );
       if (!resourceReuse.policy.books) setSelectedBookReferences([]);
-      if (!resourceReuse.policy.notebooks) setSelectedNotebookRecords([]);
       if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
       if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
       if (!resourceReuse.policy.persona) setSelectedPersona(null);
@@ -803,7 +757,6 @@ function StandaloneComposerImpl({
       isResearchMode,
       isVisualizeMode,
       llmSelection,
-      notebookReferencesPayload,
       onSubmit,
       quizConfig,
       quizPdf,
@@ -814,7 +767,6 @@ function StandaloneComposerImpl({
       selectedHistorySessions,
       selectedKnowledgeBases,
       selectedMemoryFiles,
-      selectedNotebookRecords,
       selectedPersona,
       selectedQuestionEntries,
       subagentBudget,
@@ -918,11 +870,9 @@ function StandaloneComposerImpl({
         llmOptionsLoading={llmOptionsLoading}
         llmOptionsError={llmOptionsError}
         selectedBookReferences={selectedBookReferences}
-        selectedNotebookRecords={selectedNotebookRecords}
         selectedHistorySessions={selectedHistorySessions}
         selectedAgentSessions={[]}
         selectedQuestionEntries={selectedQuestionEntries}
-        notebookReferenceGroups={notebookReferenceGroups}
         selectedPersona={selectedPersona}
         selectedMemoryFiles={selectedMemoryFiles}
         selectedKnowledgeBases={selectedKbOnly}
@@ -937,7 +887,6 @@ function StandaloneComposerImpl({
         onSetSpaceMenuOpen={setSpaceMenuOpen}
         onToggleKB={handleToggleKB}
         onSelectLLM={applyLLMSelection}
-        onSelectNotebookPicker={() => setShowNotebookPicker(true)}
         onSelectBookPicker={() => setShowBookPicker(true)}
         onSelectHistoryPicker={() => setShowHistoryPicker(true)}
         agentsAvailable={agentsAvailable}
@@ -952,7 +901,6 @@ function StandaloneComposerImpl({
         onRemoveHistory={handleRemoveHistory}
         onRemoveAgent={() => {}}
         onRemoveBookReference={handleRemoveBookReference}
-        onRemoveNotebook={handleRemoveNotebook}
         onRemoveQuestion={handleRemoveQuestion}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
@@ -972,17 +920,6 @@ function StandaloneComposerImpl({
         inputHeader={inputHeader}
       />
 
-      <NotebookRecordPicker
-        open={showNotebookPicker}
-        onClose={() => {
-          setShowNotebookPicker(false);
-          setSpaceMenuOpen(true);
-        }}
-        onApply={(records: SelectedRecord[]) => {
-          setSelectedNotebookRecords(records);
-          setShowNotebookPicker(false);
-        }}
-      />
       <BookReferencePicker
         open={showBookPicker}
         initialReferences={selectedBookReferences}

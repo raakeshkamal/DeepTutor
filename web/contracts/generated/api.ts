@@ -4651,13 +4651,6 @@ export interface components {
        */
       readonly public_api_base: string;
     };
-    /** NotebookReference */
-    readonly NotebookReference: {
-      /** Notebook Id */
-      readonly notebook_id: string;
-      /** Record Ids */
-      readonly record_ids?: readonly string[];
-    };
     /**
      * NoteGeneration
      * @description The learning block on the open note page this turn fills in.
@@ -5509,8 +5502,6 @@ export interface components {
       readonly note_document_id: string | null;
       /** @default null */
       readonly note_generation: components["schemas"]["NoteGeneration"] | null;
-      /** Notebook References */
-      readonly notebook_references?: readonly components["schemas"]["NotebookReference"][];
       /**
        * Parent Message Id
        * @default null
@@ -6000,8 +5991,6 @@ export type SchemaModuleInput = components["schemas"]["ModuleInput"];
 export type SchemaMoveFilePayload = components["schemas"]["MoveFilePayload"];
 export type SchemaNetworkSettingsUpdate =
   components["schemas"]["NetworkSettingsUpdate"];
-export type SchemaNotebookReference =
-  components["schemas"]["NotebookReference"];
 export type SchemaNoteGeneration = components["schemas"]["NoteGeneration"];
 export type SchemaOutgoingAttachment =
   components["schemas"]["OutgoingAttachment"];

@@ -157,7 +157,6 @@ function FollowupChatComposerImpl({
         config,
         language: context.language,
         knowledgeBases: submission.knowledgeBases,
-        notebookReferences: submission.notebookReferences,
         historyReferences: submission.historyReferences,
         bookReferences: submission.bookReferences,
         questionNotebookReferences: submission.questionNotebookReferences,

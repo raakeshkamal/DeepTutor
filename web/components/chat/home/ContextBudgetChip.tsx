@@ -37,7 +37,6 @@ const SEGMENT_COLORS: Record<string, string> = {
   knowledge_base_note: "#8b5cf6",
   skills: "#06b6d4",
   sources: "#0891b2",
-  notebooks: "#e879a3",
   workspace: "#65a30d",
   workspace_instructions: "#0d9488",
   capability: "#64748b",

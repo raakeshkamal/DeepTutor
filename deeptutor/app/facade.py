@@ -20,7 +20,6 @@ def _in_app_workspace(method):
         if scope.archived and method.__name__ in {
             "rename_session",
             "delete_session",
-            "create_notebook",
             "add_record",
             "update_record",
             "remove_record",
@@ -55,7 +54,7 @@ class CapabilityAvailability:
 
 
 class DeepTutorApp:
-    """Facade around runtime, session, notebook, and capability contracts."""
+    """Facade around runtime, session, and capability contracts."""
 
     def __init__(self, *, workspace_id: str | None = None) -> None:
         self.workspace_id = workspace_id
@@ -70,16 +69,6 @@ class DeepTutorApp:
         return workspace_context(
             self.workspace_id if self.workspace_id is not None else current_workspace_id()
         )
-
-    @property
-    def notebooks(self):
-        from deeptutor.modules.catalog import require_module
-
-        require_module("notebook")
-        from deeptutor.services.notebook import get_notebook_manager
-
-        with self._workspace_context():
-            return get_notebook_manager()
 
     def resolve_capability(self, value: str | None) -> str:
         requested = str(value or "chat").strip() or "chat"
@@ -220,51 +209,6 @@ class DeepTutorApp:
     async def get_active_turn(self, session_id: str) -> dict[str, Any] | None:
         await self.container.start()
         return await self.turns.check_active_turn(session_id)
-
-    @_in_app_workspace
-    def list_notebooks(self) -> list[dict[str, Any]]:
-        return self.notebooks.list_notebooks()
-
-    @_in_app_workspace
-    def create_notebook(
-        self,
-        name: str,
-        description: str = "",
-        *,
-        color: str = "#3B82F6",
-        icon: str = "book",
-    ) -> dict[str, Any]:
-        return self.notebooks.create_notebook(
-            name=name,
-            description=description,
-            color=color,
-            icon=icon,
-        )
-
-    @_in_app_workspace
-    def get_notebook(self, notebook_id: str) -> dict[str, Any] | None:
-        return self.notebooks.get_notebook(notebook_id)
-
-    @_in_app_workspace
-    def add_record(self, **kwargs: Any) -> dict[str, Any]:
-        return self.notebooks.add_record(**kwargs)
-
-    @_in_app_workspace
-    def update_record(
-        self, notebook_id: str, record_id: str, **kwargs: Any
-    ) -> dict[str, Any] | None:
-        return self.notebooks.update_record(notebook_id, record_id, **kwargs)
-
-    @_in_app_workspace
-    def remove_record(self, notebook_id: str, record_id: str) -> bool:
-        return self.notebooks.remove_record(notebook_id, record_id)
-
-    @_in_app_workspace
-    def get_records_by_references(
-        self, notebook_references: list[dict[str, Any]]
-    ) -> list[dict[str, Any]]:
-        return self.notebooks.get_records_by_references(notebook_references)
-
 
 def dumps_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, default=str)

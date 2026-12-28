@@ -133,14 +133,11 @@ interface OutgoingAttachment {
   mime_type?: string;
 }
 
-interface NotebookReferencePayload {
-  notebook_id: string;
-  record_ids: string[];
-}
 
 type HistoryReferencePayload = string[];
 
 type QuestionNotebookReferencePayload = number[];
+
 
 type MemoryReferencePayload = Array<"summary" | "profile">;
 
@@ -352,7 +349,6 @@ export interface MessageRequestSnapshot {
   language: string;
   attachments?: MessageAttachment[];
   config?: Record<string, unknown>;
-  notebookReferences?: NotebookReferencePayload[];
   historyReferences?: HistoryReferencePayload;
   questionNotebookReferences?: QuestionNotebookReferencePayload;
   bookReferences?: BookReferencePayload[];
@@ -1897,7 +1893,6 @@ interface ChatContextValue {
     content: string,
     attachments?: OutgoingAttachment[],
     config?: Record<string, unknown>,
-    notebookReferences?: NotebookReferencePayload[],
     historyReferences?: HistoryReferencePayload,
     options?: SendMessageOptions,
     questionNotebookReferences?: QuestionNotebookReferencePayload,
@@ -2082,19 +2077,6 @@ function asMemoryReferences(value: unknown): MemoryReferencePayload {
   );
 }
 
-function asNotebookReferences(value: unknown): NotebookReferencePayload[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    const ref = asRecord(item);
-    const notebookId =
-      typeof ref?.notebook_id === "string" ? ref.notebook_id : "";
-    const recordIds = asStringArray(ref?.record_ids);
-    return notebookId && recordIds.length
-      ? [{ notebook_id: notebookId, record_ids: recordIds }]
-      : [];
-  });
-}
-
 function asQuestionReferences(
   value: unknown,
 ): QuestionNotebookReferencePayload {
@@ -2135,7 +2117,6 @@ function hydrateRequestSnapshot(
   const config = {
     ...(asRecord(stored.config) ?? {}),
   };
-  const notebookReferences = asNotebookReferences(stored.notebookReferences);
   const historyReferences = asStringArray(stored.historyReferences);
   const questionNotebookReferences = asQuestionReferences(
     stored.questionNotebookReferences,
@@ -2167,8 +2148,6 @@ function hydrateRequestSnapshot(
   const readingSelection = asReadingSelection(stored.readingSelection);
 
   if (config && Object.keys(config).length) snapshot.config = config;
-  if (notebookReferences.length)
-    snapshot.notebookReferences = notebookReferences;
   if (historyReferences.length) snapshot.historyReferences = historyReferences;
   if (questionNotebookReferences.length) {
     snapshot.questionNotebookReferences = questionNotebookReferences;
@@ -3351,7 +3330,6 @@ export function ChatStateAdapterProvider({
       content: string,
       attachments?: OutgoingAttachment[],
       config?: Record<string, unknown>,
-      notebookReferences?: NotebookReferencePayload[],
       historyReferences?: HistoryReferencePayload,
       options?: SendMessageOptions,
       questionNotebookReferences?: QuestionNotebookReferencePayload,
@@ -3444,9 +3422,6 @@ export function ChatStateAdapterProvider({
           mime_type: a.mime_type,
         })) ?? (exactReplay ? undefined : msgAttachments);
       const effectiveConfig = exactReplay ? replaySnapshot?.config : config ?? replaySnapshot?.config;
-      const effectiveNotebookReferences =
-        exactReplay ? replaySnapshot?.notebookReferences :
-        replaySnapshot?.notebookReferences ?? notebookReferences;
       const effectiveHistoryReferences =
         exactReplay ? replaySnapshot?.historyReferences :
         replaySnapshot?.historyReferences ?? historyReferences;
@@ -3524,9 +3499,6 @@ export function ChatStateAdapterProvider({
           : {}),
         ...(snapshotConfig && Object.keys(snapshotConfig).length > 0
           ? { config: snapshotConfig }
-          : {}),
-        ...(effectiveNotebookReferences?.length
-          ? { notebookReferences: effectiveNotebookReferences }
           : {}),
         ...(effectiveHistoryReferences?.length
           ? { historyReferences: [...effectiveHistoryReferences] }
@@ -3701,7 +3673,6 @@ export function ChatStateAdapterProvider({
               ? replaySnapshot?.replyLanguageOverride
               : session.replyLanguageOverride }
           : {}),
-        notebookReferences: effectiveNotebookReferences,
         historyReferences: effectiveHistoryReferences,
         questionNotebookReferences: effectiveQuestionNotebookReferences,
         bookReferences: effectiveBookReferences,
@@ -3955,7 +3926,6 @@ export function ChatStateAdapterProvider({
       const snapshot = liveLastUser.requestSnapshot;
       void sendMessage(
         snapshot.content,
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -4317,7 +4287,7 @@ export function ChatStateAdapterProvider({
             )
           : null;
         if (revisedAnswer) snapshot.masteryAnswer = revisedAnswer;
-        return sendMessage(trimmed, undefined, undefined, undefined, undefined, {
+        return sendMessage(trimmed, undefined, undefined, undefined, {
           requestSnapshotOverride: snapshot,
           retrySubmissionId: sameEdit ? pending.submissionId : undefined,
           replacesSubmissionId: sameEdit ? (pending.requestSnapshot as MessageRequestSnapshot).replacesSubmissionId : pending?.submissionId ?? local.failedSubmissionId,
@@ -4374,7 +4344,6 @@ export function ChatStateAdapterProvider({
         original.attachments,
         undefined,
         undefined,
-        undefined,
         { parentMessageId: parentId, requestSnapshotOverride: requestSnapshot },
         undefined,
         undefined,
@@ -4402,7 +4371,7 @@ export function ChatStateAdapterProvider({
     // their ID can conflict with an already-reserved digest after a reload.
     // Fence that ID before starting anew, including attachment-only drafts.
     if (!message.requestSnapshot.submissionRequest && !message.requestSnapshot.replacementRequest) {
-      return sendMessage(message.content, undefined, undefined, undefined, undefined, {
+      return sendMessage(message.content, undefined, undefined, undefined, {
         requestSnapshotOverride: message.requestSnapshot,
         replacesSubmissionId: message.failedSubmissionId,
         replacementRootSubmissionId: rootId,
@@ -4413,7 +4382,7 @@ export function ChatStateAdapterProvider({
     // Move this exact local row to the active tail while retaining its causal
     // ID; retrying an older draft must never resend the newest row instead.
     dispatch({ type: "DISCARD_FAILED_SUBMISSION", key, messageId, submissionId: message.failedSubmissionId });
-    return sendMessage(message.content, undefined, undefined, undefined, undefined, {
+    return sendMessage(message.content, undefined, undefined, undefined, {
       requestSnapshotOverride: message.requestSnapshot, retrySubmissionId: message.failedSubmissionId,
       parentMessageId: message.parentMessageId != null && message.parentMessageId > 0 ? message.parentMessageId : null,
     });

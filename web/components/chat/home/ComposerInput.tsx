@@ -57,7 +57,6 @@ interface ComposerInputProps {
   onSelectAgent?: (name: string | null) => void;
   onSelectAttach: () => void;
   onSelectKnowledge?: () => void;
-  onSelectNotebookPicker: () => void;
   onSelectBookPicker: () => void;
   onSelectReadingPicker?: () => void;
   onSelectHistoryPicker: () => void;
@@ -167,7 +166,6 @@ export const ComposerInput = memo(
       onSelectAgent,
       onSelectAttach,
       onSelectKnowledge,
-      onSelectNotebookPicker,
       onSelectBookPicker,
       onSelectReadingPicker,
       onSelectHistoryPicker,
@@ -483,7 +481,6 @@ export const ComposerInput = memo(
           | "my_agents"
           | "books"
           | "reading"
-          | "notebooks"
           | "question_bank"
           | "persona"
           | "memory",
@@ -496,7 +493,6 @@ export const ComposerInput = memo(
         else if (key === "my_agents") onSelectAgentsPicker?.();
         else if (key === "books") onSelectBookPicker();
         else if (key === "reading") onSelectReadingPicker?.();
-        else if (key === "notebooks") onSelectNotebookPicker();
         else if (key === "question_bank") onSelectQuestionBankPicker();
         else if (key === "persona") onSelectPersonaPicker();
         else if (key === "memory") onSelectMemoryPicker();
@@ -509,7 +505,6 @@ export const ComposerInput = memo(
         onSelectAgentsPicker,
         onSelectBookPicker,
         onSelectReadingPicker,
-        onSelectNotebookPicker,
         onSelectQuestionBankPicker,
         onSelectPersonaPicker,
         onSelectMemoryPicker,

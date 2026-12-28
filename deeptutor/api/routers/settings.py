@@ -137,7 +137,7 @@ def _tour_cache_file():
 
 
 DEFAULT_SIDEBAR_NAV_ORDER = {
-    "start": ["/", "/history", "/knowledge-bases", "/notebooks"],
+    "start": ["/", "/history", "/knowledge-bases"],
     "learnResearch": ["/question", "/solver", "/research", "/co_writer"],
 }
 

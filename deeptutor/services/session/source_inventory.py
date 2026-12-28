@@ -52,7 +52,7 @@ class SourceEntry:
     """One row in the per-turn Attached Sources manifest."""
 
     sid: str
-    kind: str  # notebook | book | reading | history | question | attachment
+    kind: str  # book | reading | history | question | attachment
     name: str
     full_text: str
     fresh: bool
@@ -119,7 +119,6 @@ async def build_inventory(
     leaf_message_id: int | str | None,
     current_turn_ordinal: int,
     fresh_attachment_records: Sequence[dict[str, Any]],
-    fresh_notebook_records: Sequence[dict[str, Any]],
     fresh_book_context_text: str,
     fresh_book_references: Sequence[dict[str, Any]],
     fresh_history_session_ids: Sequence[Any],
@@ -130,8 +129,8 @@ async def build_inventory(
 
     Fresh refs are added first (so they shadow historical entries on the
     same sid); historical refs are then collected from the active branch's
-    ancestor messages. The caller passes already-resolved notebook records
-    and the already-rendered book context — keeping side-effects (LLM
+    ancestor messages. The caller passes the already-rendered book context —
+    keeping side-effects (LLM
     summarisation, file I/O) under the caller's control rather than buried
     inside this module.
     """
@@ -140,7 +139,6 @@ async def build_inventory(
         inv,
         current_turn_ordinal=current_turn_ordinal,
         attachment_records=fresh_attachment_records,
-        notebook_records=fresh_notebook_records,
         book_context_text=fresh_book_context_text,
         book_references=fresh_book_references,
     )
@@ -254,32 +252,11 @@ def _add_fresh(
     *,
     current_turn_ordinal: int,
     attachment_records: Sequence[dict[str, Any]],
-    notebook_records: Sequence[dict[str, Any]],
     book_context_text: str,
     book_references: Sequence[dict[str, Any]],
 ) -> None:
-    """Add the synchronously-available fresh sources (notebook records,
-    book pages, attachments)."""
-    for rec in notebook_records:
-        rid = str(rec.get("id", "") or "").strip()
-        full = str(rec.get("output", "") or "")
-        if not rid or not full.strip():
-            continue
-        inv.add(
-            SourceEntry(
-                sid=f"nb-{rid}",
-                kind="notebook",
-                name=str(rec.get("title") or rec.get("name") or "Untitled record"),
-                full_text=full,
-                fresh=True,
-                first_seen_turn=current_turn_ordinal,
-            )
-        )
+    """Add the synchronously-available fresh sources (book pages, attachments)."""
 
-    # Books: split the cumulative ``build_book_context`` output by the
-    # ``---`` section separator so each book gets its own ``bk-{book_id}``
-    # sid. The order in ``book_references`` matches the order
-    # ``build_book_context`` produces sections in, so we can zip them.
     book_sections = _split_book_sections(book_context_text)
     for ref, section in zip(book_references, book_sections, strict=False):
         book_id = str(ref.get("book_id") or "").strip()
@@ -481,36 +458,6 @@ async def _collect_from_user_message(
     snap = (msg.get("metadata") or {}).get("request_snapshot") or {}
     if not isinstance(snap, dict):
         return
-
-    # Notebook records — re-resolve through the notebook service.
-    notebook_refs = snap.get("notebookReferences") or []
-    if notebook_refs:
-        from deeptutor.services.notebook import get_notebook_manager
-
-        try:
-            records = get_notebook_manager().get_records_by_references(list(notebook_refs))
-        except Exception:
-            records = []
-        for rec in records:
-            rid = str(rec.get("id", "") or "").strip()
-            if not rid:
-                continue
-            sid = f"nb-{rid}"
-            if sid in inv:
-                continue
-            full = str(rec.get("output", "") or "")
-            if not full.strip():
-                continue
-            inv.add(
-                SourceEntry(
-                    sid=sid,
-                    kind="notebook",
-                    name=str(rec.get("title") or rec.get("name") or "Untitled record"),
-                    full_text=full,
-                    fresh=False,
-                    first_seen_turn=turn_ordinal,
-                )
-            )
 
     # Books — one source per book_id (union of page ranges across all
     # turns is implicit because we always pull the *current* book reference

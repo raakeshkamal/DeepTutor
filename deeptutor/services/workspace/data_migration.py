@@ -35,7 +35,6 @@ FEATURES = {
     "learning": "Mastery Path",
     "reading": "Immersive Reading",
     "timed_media": "Immersive Watching",
-    "notebook": "Notebooks",
     "co-writer": "Writing",
     "courses": "Courses",
     "learning_journal": "Learning journal",

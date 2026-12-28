@@ -4,7 +4,6 @@ import type {
   MasteryCardAnswer,
   MasteryCardSkip,
   MemoryReferences,
-  NotebookReference,
   OutgoingAttachment,
   ReadingReference,
   ReadingViewport,
@@ -25,7 +24,6 @@ export interface StartTurnInput {
   capabilityConfig?: Record<string, unknown>;
   allowedCapabilityConfigKeys?: readonly string[];
   attachments?: OutgoingAttachment[];
-  notebookReferences?: NotebookReference[];
   historyReferences?: string[];
   questionNotebookReferences?: number[];
   bookReferences?: BookReference[];
@@ -68,7 +66,6 @@ export interface LegacySendMessageArguments {
   content: string;
   attachments?: OutgoingAttachment[];
   config?: Record<string, unknown>;
-  notebookReferences?: NotebookReference[];
   historyReferences?: string[];
   questionNotebookReferences?: number[];
   persona?: string;

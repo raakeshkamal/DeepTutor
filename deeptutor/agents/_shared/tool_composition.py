@@ -54,7 +54,6 @@ class ToolMountFlags:
     has_sources: bool = False
     has_book_authoring: bool = False
     has_memory: bool = False
-    has_notebooks: bool = False
     has_question_bank: bool = False
     has_skills: bool = False
     has_deferred_tools: bool = False
@@ -128,20 +127,6 @@ def user_has_memory() -> bool:
         return False
 
 
-def user_has_notebooks() -> bool:
-    try:
-        if not module_enabled("notebook"):
-            return False
-        from deeptutor.services.notebook import get_notebook_manager
-
-        notebooks = get_notebook_manager().list_notebooks()
-        return isinstance(notebooks, list) and any(
-            nb for nb in notebooks if str(nb.get("id") or "").strip()
-        )
-    except Exception:
-        return False
-
-
 def user_has_mastery_topics() -> bool:
     try:
         if not module_enabled("mastery"):
@@ -171,6 +156,5 @@ __all__ = [
     "default_optional_tools",
     "user_has_mastery_topics",
     "user_has_memory",
-    "user_has_notebooks",
     "user_has_question_bank",
 ]

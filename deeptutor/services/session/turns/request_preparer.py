@@ -55,7 +55,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "knowledge_bases": "knowledgeBases",
     "language": "language",
     "config": "config",
-    "notebook_references": "notebookReferences",
     "history_references": "historyReferences",
     "question_notebook_references": "questionNotebookReferences",
     "book_references": "bookReferences",

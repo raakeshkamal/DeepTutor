@@ -967,7 +967,7 @@ class ReadSourceTool(_PromptHintsMixin, BaseTool):
     """Load the full text of an attached Space source by its manifest id.
 
     The chat pipeline auto-enables this tool whenever a turn has any non-image
-    attached source (notebook record, book reference, reading unit, history
+    attached source (book reference, reading unit, history
     session, question-bank entry, or document attachment). The per-turn full-text
     payload is carried in ``context.metadata["source_index"]`` as
     ``{source_id: str}`` and injected into the tool call by
@@ -993,7 +993,7 @@ class ReadSourceTool(_PromptHintsMixin, BaseTool):
                     type="string",
                     description=(
                         "The source identifier from the Attached Sources "
-                        "manifest. Begins with one of: nb- (notebook record), "
+                        "manifest. Begins with one of: "
                         "bk- (book reference), rd- (reading unit), hs- (history "
                         "session), qb- (question-bank entry), at- (document attachment)."
                     ),
@@ -1204,115 +1204,12 @@ class WriteMemoryTool(_PromptHintsMixin, BaseTool):
 
 
 
-class ListNotebookTool(_PromptHintsMixin, BaseTool):
-    """List the user's notebooks, or list the records inside one notebook.
-
-    Two-mode discovery tool. Auto-mounted by the chat pipeline iff the
-    user has at least one notebook. The tool itself is stateless; the
-    chat pipeline supplies no extra context — list calls go straight
-    against the per-user notebook manager.
-    """
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="list_notebook",
-            description=(
-                "Discover the user's favorites collections and the records inside "
-                "them. Call with no arguments to list every notebook "
-                "the user owns (id + name + record count). Call with a "
-                "specific `notebook_id` to drill in and list its "
-                "records (record_id + title + summary + timestamp). "
-                "Use this BEFORE `save_favorite` in edit mode so you have "
-                "valid record ids."
-            ),
-            parameters=[
-                ToolParameter(
-                    name="notebook_id",
-                    type="string",
-                    description=(
-                        "Optional. When omitted, returns the notebook "
-                        "index. When supplied, returns the records in "
-                        "that notebook. Must be a valid id from the "
-                        "notebook index — do not invent ids."
-                    ),
-                    required=False,
-                ),
-            ],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.tools.list_notebook import list_notebooks_or_records
-
-        outcome = list_notebooks_or_records(
-            notebook_id=str(kwargs.get("notebook_id") or ""),
-        )
-        if not outcome.ok:
-            return ToolResult(content=outcome.error, success=False)
-        return ToolResult(
-            content=outcome.text,
-            metadata=outcome.summary or {},
-        )
-
-
-class ListFavoritesTool(ListNotebookTool):
-    def get_definition(self) -> ToolDefinition:
-        definition = super().get_definition()
-        definition.name = "list_favorites"
-        definition.description = (
-            "List favorites collections and archived original records. Use notebook_id "
-            "to open a collection; specify record_id with notebook_id to read one "
-            "saved source body in 8,000-character pages, continuing with offset. "
-            "Calls without record_id list metadata only. Authored pages are found "
-            "with search_notes."
-        )
-        definition.parameters.extend(
-            [
-                ToolParameter(
-                    name="record_id",
-                    type="string",
-                    description=(
-                        "Optional saved record ID from the collection listing. "
-                        "Requires notebook_id; when omitted, no body is read."
-                    ),
-                    required=False,
-                ),
-                ToolParameter(
-                    name="offset",
-                    type="integer",
-                    description=(
-                        "Optional zero-based character offset for record_id reads. "
-                        "Defaults to 0; use next_offset from the prior result to continue."
-                    ),
-                    required=False,
-                    default=0,
-                    minimum=0,
-                ),
-            ]
-        )
-        return definition
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        if not kwargs.get("record_id"):
-            return await super().execute(**kwargs)
-
-        from deeptutor.tools.list_notebook import read_favorite_record
-
-        outcome = read_favorite_record(
-            notebook_id=str(kwargs.get("notebook_id") or ""),
-            record_id=str(kwargs["record_id"]),
-            offset=kwargs.get("offset", 0),
-        )
-        if not outcome.ok:
-            return ToolResult(content=outcome.error, success=False)
-        return ToolResult(content=outcome.text, metadata=outcome.summary or {})
-
-
 class QuestionBankTool(_PromptHintsMixin, BaseTool):
     """Read and organise the learner's question bank.
 
     The bank (Learning Space → Question Bank) holds every graded quiz
     question the learner has answered. It is a different store from the
-    notebooks ``write_note`` writes to; without this tool the agent had
+    the old note tools wrote to; without this tool the agent had
     no writable handle on it, so "file my wrong answers into my mistakes
     set" silently became a note. Auto-mounted iff the bank has entries.
 
@@ -1328,7 +1225,7 @@ class QuestionBankTool(_PromptHintsMixin, BaseTool):
                 "Read, organise, and record the learner's question bank — the "
                 "graded quiz questions saved under Learning Space → Question "
                 "Bank. This is where wrong answers and quiz history live; it is "
-                "NOT the notebook (`write_note`). Use it whenever the learner "
+                "Use it whenever the learner "
                 "asks to review, group, file, or tidy their questions or "
                 "mistakes, or when they own up to a mistake worth keeping. "
                 "action='overview' for counts + existing categories; "
@@ -1471,138 +1368,6 @@ class QuestionBankTool(_PromptHintsMixin, BaseTool):
         return ToolResult(
             content=outcome.text,
             metadata={"question_bank": outcome.summary or {}},
-        )
-
-
-class SaveFavoriteTool(_PromptHintsMixin, BaseTool):
-    """Create OR edit a favorite record from the chat agent.
-
-    Two modes mirror what a human sees in the notebook UI:
-
-    * ``append`` — create a new record in a notebook (the model picks
-      a title; the body defaults to the actual chat transcript built
-      from injected conversation history, or to an agent-authored
-      markdown body if ``content`` is explicitly provided).
-    * ``edit`` — update an existing record's title or note, preserving its body.
-      Requires a known ``record_id`` (obtained via ``list_favorites``).
-
-    Auto-mounted only when the user has at least one notebook. The
-    pipeline injects ``conversation_history`` + ``current_user_message``
-    so the model never has to fabricate the saved chat.
-    """
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="save_favorite",
-            description=(
-                "Save or edit a favorite record. mode='append' creates "
-                "a NEW record (default body = the actual recent chat "
-                "transcript built by the tool; pass `content` instead "
-                "to save an agent-authored markdown body). "
-                "mode='edit' updates an existing record's title or note "
-                "/ summary — `record_id` is required (call `list_favorites` "
-                "first to discover valid ids)."
-            ),
-            parameters=[
-                ToolParameter(
-                    name="mode",
-                    type="string",
-                    description="'append' (new record) or 'edit' (patch existing).",
-                    enum=["append", "edit"],
-                ),
-                ToolParameter(
-                    name="notebook_id",
-                    type="string",
-                    description=(
-                        "Id of the target favorites collection from the schema enum (do not invent ids)."
-                    ),
-                ),
-                ToolParameter(
-                    name="record_id",
-                    type="string",
-                    description=("Required for mode='edit'. Discover with `list_favorites` first."),
-                    required=False,
-                ),
-                ToolParameter(
-                    name="title",
-                    type="string",
-                    description=(
-                        "For append: required, short descriptive title. "
-                        "For edit: optional new title (leave empty to "
-                        "keep the existing one)."
-                    ),
-                    required=False,
-                ),
-                ToolParameter(
-                    name="content",
-                    type="string",
-                    description=(
-                        "For append: optional agent-authored markdown body "
-                        "(when omitted the tool inserts the real Q&A "
-                        "transcript itself, the recommended default). "
-                        "For edit: must be omitted; favorites preserve "
-                        "the existing body)."
-                    ),
-                    required=False,
-                ),
-                ToolParameter(
-                    name="turns_to_include",
-                    type="string",
-                    description=(
-                        "Append mode only. Number of recent user+assistant "
-                        "turns to render into the transcript body. Pass an "
-                        "integer as a string (e.g. '3') or 'all' to include "
-                        "every turn currently in scope. Ignored when "
-                        "`content` is provided. Default '3'."
-                    ),
-                    required=False,
-                ),
-                ToolParameter(
-                    name="note",
-                    type="string",
-                    description=(
-                        "Optional one-paragraph commentary. In append "
-                        "mode it's prepended above the transcript; in "
-                        "edit mode it replaces the record's summary."
-                    ),
-                    required=False,
-                ),
-            ],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.tools.write_note import write_note
-
-        if kwargs.get("mode") == "edit" and kwargs.get("content"):
-            return ToolResult(
-                content="Favorites preserve original content; add to a notebook page to edit.",
-                success=False,
-            )
-
-        outcome = write_note(
-            mode=str(kwargs.get("mode") or ""),
-            notebook_id=str(kwargs.get("notebook_id") or ""),
-            record_id=str(kwargs.get("record_id") or ""),
-            title=str(kwargs.get("title") or ""),
-            content=str(kwargs.get("content") or ""),
-            turns_to_include=kwargs.get("turns_to_include") or 3,
-            note=str(kwargs.get("note") or ""),
-            conversation_history=kwargs.get("conversation_history") or [],
-            current_user_message=str(kwargs.get("current_user_message") or ""),
-        )
-        if not outcome.ok:
-            return ToolResult(content=outcome.error, success=False)
-        action = "Saved new record" if outcome.mode == "append" else "Updated record"
-        return ToolResult(
-            content=(
-                f"{action} in favorites collection {outcome.notebook_name!r} (record id: {outcome.record_id})."
-            ),
-            metadata={
-                "mode": outcome.mode,
-                "record_id": outcome.record_id,
-                "notebook_id": outcome.notebook_id,
-                "notebook_name": outcome.notebook_name,
-            },
         )
 
 
@@ -1987,7 +1752,7 @@ COMING_SOON_TOOL_NAMES: tuple[str, ...] = tuple(
 USER_TOGGLEABLE_TOOL_NAMES: tuple[str, ...] = ()
 
 # Built-in tools the chat agent loop auto-mounts under context gates (a KB
-# attached, the sandbox enabled, the user having memory/notebooks, …) rather
+# attached, the sandbox enabled, the user having memory, …) rather
 # than user toggles — "locked-on" in the product chat composer.
 # tool_composition.AUTO_MOUNTED_TOOLS is derived from this tuple, so the
 # two stay in lockstep; this ordering is the canonical display order for
@@ -2012,11 +1777,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
     "learning_status",
     "learning_update",
     "read_skill",
-    "list_notebook",
-    "list_favorites",
-    "write_note",
-    "save_favorite",
-    "search_notes",
     "question_bank",
     "web_fetch",
     "github",
@@ -2064,7 +1824,6 @@ __all__ = [
     "KbFilesTool",
     "ImagegenTool",
     "KnowledgeFrontierTool",
-    "ListNotebookTool",
     "PaperSearchToolWrapper",
     "QuestionBankTool",
     "ZoteroSearchToolWrapper",
@@ -2077,5 +1836,4 @@ __all__ = [
     "WebFetchTool",
     "WebSearchTool",
     "WriteMemoryTool",
-    "WriteNoteTool",
 ]

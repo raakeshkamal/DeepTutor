@@ -47,7 +47,6 @@ import { useTranslation } from "react-i18next";
 
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
-import type { SelectedRecord } from "@/lib/notebook-selection-types";
 import type { LLMSelection } from "@/features/chat/model/protocol";
 import { sameLLMSelection, type LLMOption } from "@/lib/llm-options";
 import { effectiveReasoningEffort } from "@/lib/reasoning-effort";
@@ -82,7 +81,6 @@ type SpaceSelectionCounts = {
   myAgents: number;
   books: number;
   reading: number;
-  notebooks: number;
   questionBank: number;
   persona: number;
   memory: number;
@@ -229,13 +227,11 @@ export default memo(function ChatComposer({
   llmOptionsError,
   onRefreshLLMOptions,
   contextBudget = null,
-  selectedNotebookRecords,
   selectedBookReferences,
   selectedReadingReferences = [],
   selectedHistorySessions,
   selectedAgentSessions,
   selectedQuestionEntries,
-  notebookReferenceGroups,
   selectedPersona,
   selectedMemoryFiles,
   selectedKnowledgeBases,
@@ -251,7 +247,6 @@ export default memo(function ChatComposer({
   onSetSpaceMenuOpen,
   onToggleKB,
   onSelectLLM,
-  onSelectNotebookPicker,
   onSelectBookPicker,
   onSelectReadingPicker,
   onSelectHistoryPicker,
@@ -283,7 +278,6 @@ export default memo(function ChatComposer({
   onRemoveAgent,
   onRemoveBookReference,
   onRemoveReadingReference,
-  onRemoveNotebook,
   onRemoveQuestion,
   onDragEnter,
   onDragLeave,
@@ -345,17 +339,11 @@ export default memo(function ChatComposer({
    * the first turn completes — the chip is skipped entirely in both cases.
    */
   contextBudget?: ContextBudget | null;
-  selectedNotebookRecords: SelectedRecord[];
   selectedBookReferences: SelectedBookReference[];
   selectedReadingReferences?: SelectedReadingReference[];
   selectedHistorySessions: SelectedHistorySession[];
   selectedAgentSessions: SelectedHistorySession[];
   selectedQuestionEntries: SelectedQuestionEntry[];
-  notebookReferenceGroups: Array<{
-    notebookId: string;
-    notebookName: string;
-    count: number;
-  }>;
   selectedPersona: string | null;
   selectedMemoryFiles: SpaceMemoryFile[];
   selectedKnowledgeBases: string[];
@@ -382,7 +370,6 @@ export default memo(function ChatComposer({
   onSetSpaceMenuOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   onToggleKB: (name: string) => void;
   onSelectLLM: (selection: LLMSelection | null) => void;
-  onSelectNotebookPicker: () => void;
   onSelectBookPicker: () => void;
   onSelectReadingPicker?: () => void;
   onSelectHistoryPicker: () => void;
@@ -431,7 +418,6 @@ export default memo(function ChatComposer({
   onRemoveAgent: (sessionId: string) => void;
   onRemoveBookReference: (bookId: string) => void;
   onRemoveReadingReference?: (materialId: string) => void;
-  onRemoveNotebook: (notebookId: string) => void;
   onRemoveQuestion: (entryId: number) => void;
   onDragEnter: (event: React.DragEvent) => void;
   onDragLeave: (event: React.DragEvent) => void;
@@ -938,7 +924,6 @@ export default memo(function ChatComposer({
     !!attachments.length ||
     !!selectedBookReferences.length ||
     !!selectedReadingReferences.length ||
-    !!selectedNotebookRecords.length ||
     !!selectedHistorySessions.length ||
     !!selectedAgentSessions.length ||
     !!selectedQuestionEntries.length ||
@@ -986,7 +971,6 @@ export default memo(function ChatComposer({
       (total, reference) => total + reference.units.length,
       0,
     ),
-    notebooks: selectedNotebookRecords.length,
     questionBank: selectedQuestionEntries.length,
     persona: selectedPersona ? 1 : 0,
     memory: selectedMemoryFiles.length,
@@ -1011,13 +995,6 @@ export default memo(function ChatComposer({
       onRemove: onRemoveReadingReference
         ? () => onRemoveReadingReference(material.materialId)
         : undefined,
-    })),
-    ...notebookReferenceGroups.map((group): ContextTreeItem => ({
-      key: `nb-${group.notebookId}`,
-      icon: BookOpen,
-      kind: t("Notebook"),
-      label: `${group.notebookName} (${group.count})`,
-      onRemove: () => onRemoveNotebook(group.notebookId),
     })),
     ...selectedHistorySessions.map((session): ContextTreeItem => ({
       key: `hist-${session.sessionId}`,
@@ -1315,7 +1292,6 @@ export default memo(function ChatComposer({
             personaAvailable={!onPersonaSelectionChange}
             onSelectAttach={handlePickFiles}
             agentsAvailable={agentsAvailable}
-            onSelectNotebookPicker={onSelectNotebookPicker}
             onSelectBookPicker={onSelectBookPicker}
             onSelectReadingPicker={onSelectReadingPicker}
             onSelectHistoryPicker={onSelectHistoryPicker}
@@ -1378,7 +1354,6 @@ export default memo(function ChatComposer({
                           else if (key === "my_agents") onSelectAgentsPicker();
                           else if (key === "books") onSelectBookPicker();
                           else if (key === "reading") onSelectReadingPicker?.();
-                          else if (key === "notebooks") onSelectNotebookPicker();
                           else if (key === "question_bank")
                             onSelectQuestionBankPicker();
                           else if (key === "persona") onSelectPersonaPicker();

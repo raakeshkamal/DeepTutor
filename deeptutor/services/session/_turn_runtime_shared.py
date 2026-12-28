@@ -608,7 +608,6 @@ def _request_snapshot_metadata(
     capability: str,
     config: dict[str, Any],
     attachments: list[dict[str, Any]],
-    notebook_references: list[Any],
     history_references: list[Any],
     question_notebook_references: list[Any],
     book_references: list[Any],
@@ -627,7 +626,6 @@ def _request_snapshot_metadata(
         # conversation preferences have changed; absence would otherwise
         # cause the retry to pick up the newer tools, sources, or persona.
         "config": dict(config),
-        "notebookReferences": list(notebook_references),
         "historyReferences": list(history_references),
         "questionNotebookReferences": list(question_notebook_references),
         "bookReferences": list(book_references),

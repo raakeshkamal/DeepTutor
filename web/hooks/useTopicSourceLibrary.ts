@@ -53,7 +53,6 @@ export interface SourceCandidate extends LearningOrigin {
 
 export interface SourceLibrary {
   books: SourceCandidate[]
-  notebooks: SourceCandidate[]
   knowledgeBases: SourceCandidate[]
   /** Past conversations — what the learner has already worked through. */
   chats: SourceCandidate[]
@@ -80,7 +79,6 @@ export interface SourceChildren {
 
 const EMPTY_LIBRARY: SourceLibrary = {
   books: [],
-  notebooks: [],
   knowledgeBases: [],
   chats: [],
   questionSets: [],
@@ -94,18 +92,16 @@ const MAX_CATEGORY_ENTRIES = 50
 /** A library field, also used as the picker's tab key. */
 type SourceField =
   | 'books'
-  | 'notebooks'
   | 'knowledgeBases'
   | 'chats'
   | 'questionSets'
   | 'drafts'
 
 /** The dashboard source-library endpoint kinds, in fetch order. */
-type SourceRequestKind = 'books' | 'notebooks' | 'knowledge' | 'chats' | 'practice' | 'drafts'
+type SourceRequestKind = 'books' | 'knowledge' | 'chats' | 'practice' | 'drafts'
 
 const SOURCE_REQUEST_KINDS: SourceRequestKind[] = [
   'books',
-  'notebooks',
   'knowledge',
   'chats',
   'practice',
@@ -114,7 +110,6 @@ const SOURCE_REQUEST_KINDS: SourceRequestKind[] = [
 
 const KIND_FIELD: Record<SourceRequestKind, SourceField> = {
   books: 'books',
-  notebooks: 'notebooks',
   knowledge: 'knowledgeBases',
   chats: 'chats',
   practice: 'questionSets',
@@ -123,7 +118,6 @@ const KIND_FIELD: Record<SourceRequestKind, SourceField> = {
 
 const SOURCE_FIELDS: SourceField[] = [
   'books',
-  'notebooks',
   'knowledgeBases',
   'chats',
   'questionSets',
@@ -208,8 +202,6 @@ export function useTopicSourceLibrary(tr: Translate) {
       switch (kind) {
         case 'books':
           return items.map(row => candidate(row, 'book', row.id, row.title))
-        case 'notebooks':
-          return items.map(row => candidate(row, 'notebook', row.id, row.name))
         case 'knowledge':
           return items
             .filter(
@@ -325,7 +317,6 @@ export function useTopicSourceLibrary(tr: Translate) {
     () =>
       [
         ...library.books,
-        ...library.notebooks,
         ...library.knowledgeBases,
         ...library.chats,
         ...Object.values(questionSeen),
@@ -456,27 +447,6 @@ async function hydrateSource(candidate: SourceCandidate): Promise<TopicSourceInp
           .slice(0, 8_000),
         available: true,
         metadata: { chapter_count: spine.chapters.length },
-      }
-    }
-    if (candidate.kind === 'notebook') {
-      const notebook = await sourceRequest<import('@/lib/notebook-api').NotebookDetail>(
-        `/api/notebooks/${encodeURIComponent(candidate.sourceId)}`,
-        candidate.content_workspace_id
-      )
-      return {
-        kind: 'notebook',
-        source_id: candidate.sourceId,
-        label: candidate.label,
-        excerpt: notebook.records
-          .slice(0, 16)
-          .map(
-            record =>
-              `${record.title}\n${record.summary || record.user_query || ''}\n${record.output || ''}`
-          )
-          .join('\n\n')
-          .slice(0, 8_000),
-        available: true,
-        metadata: { record_count: notebook.records.length },
       }
     }
     if (candidate.kind === 'file') {

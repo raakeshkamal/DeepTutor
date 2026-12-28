@@ -27,7 +27,7 @@ DEFAULT_INTERFACE_SETTINGS = {
     "language": "en",
     "sidebar_description": "✨ Data Intelligence Lab @ HKU",
     "sidebar_nav_order": {
-        "start": ["/", "/history", "/knowledge-bases", "/notebooks"],
+        "start": ["/", "/history", "/knowledge-bases"],
         "learnResearch": ["/question", "/solver", "/research", "/co_writer"],
     },
 }
@@ -163,7 +163,6 @@ def init_user_directories(project_root: Path | None = None) -> None:
     │   ├── main.yaml
     │   └── agents.yaml
     └── workspace/
-        ├── notebook/
         ├── memory/
         ├── co-writer/
         ├── book/

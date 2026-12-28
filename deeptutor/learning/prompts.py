@@ -46,14 +46,6 @@ def prompt_text(language: str, path: str, default: str = "") -> str:
     return _get_nested(get_learning_prompts(language), path, default)
 
 
-def notebook_generation_prompts(language: str, records_json: str) -> tuple[str, str]:
-    prompts = get_learning_prompts(language)
-    system_prompt = _get_nested(prompts, "notebook.system", NOTEBOOK_SYSTEM)
-    user_template = _get_nested(prompts, "notebook.user", NOTEBOOK_USER)
-    system_prompt = append_language_directive(system_prompt, language)
-    return system_prompt, user_template.format(records_json=records_json)
-
-
 #: What a regeneration says when the learner asked for specific documents to
 #: be included. Kept beside the templates rather than inside them because an
 #: ordinary first draft must not carry an empty header for it.
@@ -104,11 +96,6 @@ def topic_generation_prompts(
     )
 
 
-def default_module_name(language: str, index: int) -> str:
-    template = prompt_text(language, "notebook.default_module_name", "Module {index}")
-    return template.format(index=index)
-
-
 DIAGNOSTIC_SYSTEM = prompt_text("en", "diagnostic.system")
 DIAGNOSTIC_USER = prompt_text("en", "diagnostic.user")
 EXPLAIN_SYSTEM = prompt_text("en", "explain.system")
@@ -121,8 +108,6 @@ ERROR_DIAGNOSIS_SYSTEM = prompt_text("en", "error_diagnosis.system")
 ERROR_DIAGNOSIS_USER = prompt_text("en", "error_diagnosis.user")
 REVIEW_SYSTEM = prompt_text("en", "review.system")
 REVIEW_USER = prompt_text("en", "review.user")
-NOTEBOOK_SYSTEM = prompt_text("en", "notebook.system")
-NOTEBOOK_USER = prompt_text("en", "notebook.user")
 
 
 __all__ = [
@@ -134,15 +119,11 @@ __all__ = [
     "EXPLAIN_USER",
     "FEYNMAN_SYSTEM",
     "FEYNMAN_USER",
-    "NOTEBOOK_SYSTEM",
-    "NOTEBOOK_USER",
     "PRACTICE_SYSTEM",
     "PRACTICE_USER",
     "REVIEW_SYSTEM",
     "REVIEW_USER",
-    "default_module_name",
     "get_learning_prompts",
-    "notebook_generation_prompts",
     "prompt_text",
     "topic_generation_prompts",
 ]

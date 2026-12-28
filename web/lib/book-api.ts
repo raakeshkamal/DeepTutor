@@ -96,7 +96,6 @@ export interface CreateBookPayload {
   user_intent: string;
   chat_session_id?: string;
   chat_selections?: Array<{ session_id: string; message_ids: number[] }>;
-  notebook_refs?: Array<Record<string, unknown>>;
   knowledge_bases?: string[];
   question_categories?: number[];
   question_entries?: number[];

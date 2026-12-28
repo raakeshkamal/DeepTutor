@@ -13,7 +13,6 @@ const kinds: Record<string, ResourceKind> = {
   file: "attachments",
   book: "books",
   reading: "reading",
-  nb: "notebooks",
   hist: "chat_history",
   agent: "my_agents",
   q: "question_bank",

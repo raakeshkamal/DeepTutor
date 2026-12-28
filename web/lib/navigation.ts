@@ -20,7 +20,7 @@ export function categoryForPath(pathname: string): NavigationCategory {
     pathname.startsWith('/learning/')
   )
     return 'learning'
-  if (['/space', '/notebooks', '/knowledge-bases'].some(root => under(pathname, root)))
+  if (['/space', '/knowledge-bases'].some(root => under(pathname, root)))
     return 'resources'
   return 'home'
 }

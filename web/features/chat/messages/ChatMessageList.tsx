@@ -178,11 +178,6 @@ interface ChatMessageItem {
   orphanedFailedTurn?: OrphanedFailedTurn;
 }
 
-interface NotebookReferenceGroup {
-  notebookId: string;
-  notebookName: string;
-  count: number;
-}
 
 // One shared empty array: `msg.attachments ?? []` made a fresh array per
 // message on every render, which defeated the memoised file-card provider.
@@ -1659,12 +1654,6 @@ export const UserMessage = memo(function UserMessage({
       icon: BookMarked,
       kind: t("Reading"),
       label: `${ref.locators.length} ${t("reading sections")}`,
-    })),
-    ...(snap?.notebookReferences ?? []).map((ref): ContextTreeItem => ({
-      key: `nb-${ref.notebook_id}`,
-      icon: BookOpen,
-      kind: t("Notebook"),
-      label: `${ref.record_ids.length} ${t("records")}`,
     })),
     // Imported agent conversations are folded into the same history_references
     // payload but carry the `imported_` id prefix — split them back out so they

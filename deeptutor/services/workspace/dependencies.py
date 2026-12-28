@@ -57,7 +57,6 @@ def dependency_closure(
         for feature in (
             "book",
             "learning",
-            "notebook",
             "co-writer",
             "courses",
         )
@@ -85,7 +84,6 @@ def dependency_closure(
                 feature
                 for key, feature in (
                     ("book_references", "book"),
-                    ("notebook_references", "notebook"),
                     ("knowledge_bases", "knowledge_bases"),
                     ("course_id", "courses"),
                     ("mastery_path_id", "learning"),
@@ -204,8 +202,6 @@ def _forward_closure(
                 for ref in value.get("history_references", [])
                 if isinstance(ref, str) and ref in prefs
             )
-            if value.get("notebook_references"):
-                selected.add("notebook")
             if value.get("course_id"):
                 selected.add("courses")
             if value.get("mastery_path_id"):
@@ -225,8 +221,6 @@ def _forward_closure(
                     for row in book.get("chat_selections", [])
                     if row.get("session_id") in prefs
                 )
-                if book.get("notebook_refs"):
-                    selected.add("notebook")
                 if book.get("knowledge_bases"):
                     selected |= {"knowledge_bases", "parse_cache"}
                 if book.get("question_entries") or book.get("question_categories"):
@@ -254,13 +248,13 @@ def _forward_closure(
                                 ids.add(external_id)
                             elif kind == "question_bank":
                                 ids.update(_question_sessions(paths))
-                            elif kind in {"book", "notebook"}:
+                            elif kind in "book":
                                 selected.add(kind)
                             elif kind in {"file", "knowledge_base"}:
                                 selected |= {"files", "knowledge_bases", "parse_cache"}
                             elif kind == "cowriter":
                                 selected.add("co-writer")
-        for feature in ("notebook", "co-writer", "courses"):
+        for feature in ("co-writer", "courses"):
             if feature not in selected or feature in scanned:
                 continue
             scanned.add(feature)
@@ -290,7 +284,6 @@ def _collect_references(value, prefs, ids, selected):
                 "mastery_path": "learning",
                 "reading": "reading",
                 "reading_workspace": "reading",
-                "notebook": "notebook",
                 "knowledge_base": "knowledge_bases",
                 "video": "timed_media",
                 "cowriter": "co-writer",
@@ -304,13 +297,8 @@ def _collect_references(value, prefs, ids, selected):
                 and child in prefs
             ):
                 ids.add(child)
-            if child and key in {"book_id", "notebook_id"}:
-                selected.add(
-                    {
-                        "book_id": "book",
-                        "notebook_id": "notebook",
-                    }[key]
-                )
+            if child and key == "book_id":
+                selected.add("book")
             _collect_references(child, prefs, ids, selected)
 
 
@@ -350,7 +338,6 @@ def _with_historical_references(
     explicit = {sid: frozenset(value) for sid, value in prefs.items()}
     aliases = {
         "historyReferences": "history_references",
-        "notebookReferences": "notebook_references",
         "bookReferences": "book_references",
         "questionNotebookReferences": "question_notebook_references",
         "knowledgeBases": "knowledge_bases",

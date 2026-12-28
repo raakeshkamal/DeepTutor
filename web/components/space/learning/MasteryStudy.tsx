@@ -685,7 +685,7 @@ export function MasteryStudy({
       if (!text || state.isStreaming || sessionLoading || sessionError) {
         return false;
       }
-      sendMessage(text, undefined, undefined, undefined, undefined, {
+      sendMessage(text, undefined, undefined, undefined, {
         masteryAnswer: {
           question_id: answer.questionId,
           text,
@@ -711,7 +711,7 @@ export function MasteryStudy({
       if (!questionId || state.isStreaming || sessionLoading || sessionError) {
         return false;
       }
-      sendMessage(t("Let's skip this question."), undefined, undefined, undefined, undefined, {
+      sendMessage(t("Let's skip this question."), undefined, undefined, undefined, {
         masterySkip: { question_id: questionId },
       });
       shouldAutoScrollRef.current = true;

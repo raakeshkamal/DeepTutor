@@ -112,20 +112,6 @@ def parse_json_object(raw: str | None) -> dict[str, Any]:
     return value
 
 
-def parse_notebook_references(items: list[str]) -> list[dict[str, Any]]:
-    refs: list[dict[str, Any]] = []
-    for item in items:
-        notebook_id, _, record_part = item.partition(":")
-        resolved_notebook_id = notebook_id.strip()
-        if not resolved_notebook_id:
-            raise ValueError(f"Invalid notebook reference `{item}`.")
-        record_ids = [
-            record_id.strip() for record_id in record_part.split(",") if record_id.strip()
-        ]
-        refs.append({"notebook_id": resolved_notebook_id, "record_ids": record_ids})
-    return refs
-
-
 async def run_turn_and_render(
     *,
     app: DeepTutorApp,
@@ -823,7 +809,6 @@ def build_turn_request(
     language: str,
     config_items: list[str],
     config_json: str | None,
-    notebook_refs: list[str],
     history_refs: list[str],
 ) -> TurnRequest:
     config = parse_json_object(config_json)
@@ -836,7 +821,6 @@ def build_turn_request(
         knowledge_bases=knowledge_bases,
         language=language,
         config=config,
-        notebook_references=parse_notebook_references(notebook_refs),
         history_references=[item.strip() for item in history_refs if item.strip()],
     )
 
@@ -872,22 +856,6 @@ def print_session_table(sessions: list[dict[str, Any]]) -> None:
             str(session.get("capability", "") or "chat"),
             str(session.get("status", "")),
             str(session.get("message_count", 0)),
-        )
-    console.print(table)
-
-
-def print_notebook_table(notebooks: list[dict[str, Any]]) -> None:
-    table = Table(title="Notebooks")
-    table.add_column("ID")
-    table.add_column("Name")
-    table.add_column("Records", justify="right")
-    table.add_column("Description")
-    for notebook in notebooks:
-        table.add_row(
-            str(notebook.get("id", "")),
-            str(notebook.get("name", "")),
-            str(notebook.get("record_count", 0)),
-            str(notebook.get("description", "")),
         )
     console.print(table)
 

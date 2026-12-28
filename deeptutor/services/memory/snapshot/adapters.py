@@ -109,70 +109,6 @@ def _iter_chat_dbs() -> list[tuple[str, Path]]:
 # ── Adapters ─────────────────────────────────────────────────────────
 
 
-def read_notebook_entities() -> list[Entity]:
-    ps = get_path_service()
-    index_file = ps.get_notebook_index_file()
-    if not index_file.exists():
-        return []
-    try:
-        index = json.loads(index_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return []
-    notebooks = index.get("notebooks") or []
-    out: list[Entity] = []
-    for nb in notebooks:
-        if not isinstance(nb, dict):
-            continue
-        nb_id = nb.get("id")
-        nb_name = nb.get("name") or nb_id
-        if not nb_id:
-            continue
-        nb_file = ps.get_notebook_file(nb_id)
-        if not nb_file.exists():
-            continue
-        try:
-            nb_data = json.loads(nb_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            logger.warning("notebook snapshot skipped corrupt file: %s (%s)", nb_file, exc)
-            continue
-        for r in nb_data.get("records") or []:
-            if not isinstance(r, dict):
-                continue
-            rid = r.get("id")
-            if not rid:
-                continue
-            title = r.get("title", "") or ""
-            user_query = r.get("user_query", "") or ""
-            output = r.get("output", "") or ""
-            summary = r.get("summary", "") or ""
-            content = "\n\n".join(
-                part
-                for part in (
-                    f"# {title}" if title else "",
-                    f"**User query**: {user_query}" if user_query else "",
-                    f"**Summary**: {summary}" if summary else "",
-                    output,
-                )
-                if part
-            )
-            out.append(
-                Entity(
-                    id=rid,
-                    label=f"{title} · {nb_name}" if title else f"({rid}) · {nb_name}",
-                    ts=_iso(r.get("created_at")),
-                    content=content,
-                    metadata={
-                        "notebook_id": nb_id,
-                        "notebook_name": nb_name,
-                        "record_type": r.get("record_type", ""),
-                        "kb_name": r.get("kb_name"),
-                    },
-                    fingerprint=_sha1(title, user_query, output, summary),
-                )
-            )
-    return out
-
-
 def read_cowriter_entities() -> list[Entity]:
     docs_dir = get_path_service().get_co_writer_docs_dir()
     if not docs_dir.exists():
@@ -507,7 +443,6 @@ def probe_chat_entities() -> list[EntityStamp]:
 
 
 _READERS = {
-    "notebook": read_notebook_entities,
     "cowriter": read_cowriter_entities,
     "book": read_book_entities,
     "kb": read_kb_entities,

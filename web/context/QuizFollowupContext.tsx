@@ -142,9 +142,8 @@ export interface SendMessageInput {
   language?: string;
   /** Selected knowledge bases (names) for this turn. */
   knowledgeBases?: string[];
-  /** Notebook/books/history/question references — same shape the
+  /** Book/history/question references — same shape the
    *  main ChatPage builds for ``sendMessage``. */
-  notebookReferences?: { notebook_id: string; record_ids: string[] }[];
   historyReferences?: string[];
   bookReferences?: { book_id: string; page_ids: string[] }[];
   questionNotebookReferences?: number[];
@@ -541,7 +540,6 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
           ? { subagent_consult_budget: subagentConsultBudget }
           : {}),
         ...(typeof autoRoute === "boolean" ? { auto_route: autoRoute } : {}),
-        notebook_references: input.notebookReferences,
         history_references: input.historyReferences,
         book_references: input.bookReferences,
         question_notebook_references: input.questionNotebookReferences,

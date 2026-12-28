@@ -57,9 +57,6 @@ export type MemoryReferences = (
 export type NoteDocumentId = string | null;
 export type BlockId = string;
 export type Kind = string;
-export type NotebookId = string;
-export type RecordIds = string[];
-export type NotebookReferences = NotebookReference[];
 export type ParentMessageId = number | null;
 export type PersistUserMessage = boolean;
 export type Persona = string | null;
@@ -296,7 +293,6 @@ export interface StartTurnCommand {
   memory_references?: MemoryReferences;
   note_document_id?: NoteDocumentId;
   note_generation?: NoteGeneration | null;
-  notebook_references?: NotebookReferences;
   parent_message_id?: ParentMessageId;
   persist_user_message?: PersistUserMessage;
   persona?: Persona;
@@ -397,14 +393,6 @@ export interface MasteryCardSkip {
 export interface NoteGeneration {
   block_id: BlockId;
   kind?: Kind;
-}
-/**
- * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
- * via the `definition` "NotebookReference".
- */
-export interface NotebookReference {
-  notebook_id: NotebookId;
-  record_ids?: RecordIds;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema

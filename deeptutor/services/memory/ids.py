@@ -28,12 +28,10 @@ _TRACE_RE = re.compile(r"^[a-z][a-z0-9_-]*:[0-9A-HJKMNP-TV-Z]{26}$")
 # enough to allow embedded ``:``; restrictive enough to keep refs safe
 # to embed in the comma-separated footnote serialization.
 _SNAPSHOT_RE = re.compile(r"^[a-z][a-z0-9_-]*:[A-Za-z0-9_.:\-]+$")
-# L3 surface ref — bare surface name like ``chat``, ``notebook``. L3 is
 # a synthesis layer that points at L2 *files*, not L2 entries, so its
 # refs need no id portion. Whitelist (not a loose regex) so a malformed
 # ref like ``not-an-id`` doesn't accidentally validate. Mirrors
 # :data:`paths.SURFACES`; if you add a surface, add it here too.
-_SHORTNAME_REFS = frozenset({"chat", "notebook", "quiz", "kb", "book", "cowriter"})
 
 
 def _encode(n: int, length: int) -> str:

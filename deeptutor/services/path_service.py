@@ -11,7 +11,6 @@ data/user/
 ├── settings/
 └── workspace/
     ├── memory/
-    ├── notebook/
     ├── co-writer/
     ├── book/
     └── chat/
@@ -54,7 +53,6 @@ ChatWorkspaceFeature = Literal[
 
 WorkspaceFeature = Literal[
     "memory",
-    "notebook",
     "co-writer",
     "chat",
     "book",
@@ -281,7 +279,7 @@ class PathService:
             "_detached_exec",
         }:
             return self.get_chat_feature_dir(cast(ChatWorkspaceFeature, feature))
-        if feature in {"memory", "notebook", "co-writer", "book"}:
+        if feature in {"memory", "co-writer", "book"}:
             return self.get_workspace_feature_dir(cast(WorkspaceFeature, feature))
         raise ValueError(f"Unknown workspace feature: {feature}")
 
@@ -300,15 +298,6 @@ class PathService:
 
     def get_task_dir(self, module: str, task_id: str) -> Path:
         return self.get_agent_dir(module) / task_id
-
-    def get_notebook_dir(self) -> Path:
-        return self.get_workspace_feature_dir("notebook")
-
-    def get_notebook_file(self, notebook_id: str) -> Path:
-        return self.get_notebook_dir() / f"{notebook_id}.json"
-
-    def get_notebook_index_file(self) -> Path:
-        return self.get_notebook_dir() / "notebooks_index.json"
 
     def get_memory_dir(self) -> Path:
         return self.workspace_root / "memory"
@@ -483,11 +472,6 @@ class PathService:
         path = self.get_workspace_dir()
         return ensure_private_directory(path)
 
-    def ensure_notebook_dir(self) -> Path:
-        path = self.get_notebook_dir()
-        path.mkdir(parents=True, exist_ok=True)
-        return path
-
     def ensure_memory_dir(self) -> Path:
         self.migrate_legacy_memory_markdown()
         path = self.get_memory_dir()
@@ -506,7 +490,6 @@ class PathService:
         self.ensure_runtime_state_dir()
         self.ensure_workspace_dir()
         self.ensure_memory_dir()
-        self.ensure_notebook_dir()
         ensure_private_directory(self.get_logs_dir())
         for workspace_feature in cast(tuple[WorkspaceFeature, ...], ("co-writer", "book")):
             self.get_workspace_feature_dir(workspace_feature).mkdir(parents=True, exist_ok=True)

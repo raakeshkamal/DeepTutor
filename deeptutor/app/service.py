@@ -170,7 +170,6 @@ class TurnApplicationService:
             session["id"],
             {
                 "language": str(payload.get("language") or "en"),
-                "notebook_references": list(payload.get("notebook_references") or []),
                 "history_references": list(payload.get("history_references") or []),
                 "book_references": list(payload.get("book_references") or []),
                 "reading_references": list(payload.get("reading_references") or []),
@@ -184,7 +183,6 @@ class TurnApplicationService:
         previous = (session.get("preferences") or {}).get("workspace_dependencies", {})
         dependencies = {}
         for key in (
-            "notebook_references",
             "history_references",
             "book_references",
             "reading_references",

@@ -18,7 +18,6 @@ export type DashKey =
   | "knowledge"
   | "memory"
   | "chat_history"
-  | "notebooks"
   | "journal"
   | "question_bank"
   | "personas"

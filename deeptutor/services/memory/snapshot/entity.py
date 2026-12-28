@@ -1,7 +1,7 @@
 """Snapshot data types.
 
 An ``Entity`` is one unit of L1 content for a non-KB surface — e.g. one
-notebook record, one co-writer document, one book, one chat session.
+one co-writer document, one book, one chat session.
 The snapshot is the *current* set of these on disk; the diff log records
 how that set has changed across refreshes.
 
