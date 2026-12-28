@@ -102,172 +102,6 @@ EMBEDDING_FALLBACK_MODELS: dict[str, tuple[str, ...]] = {
 }
 
 
-# --- Search providers ----------------------------------------------------------
-# Source of truth: ``SUPPORTED_SEARCH_PROVIDERS`` in
-# ``deeptutor.services.config.provider_runtime``. Each entry below describes
-# how the wizard captures the credentials/config for that provider.
-
-
-@dataclass(frozen=True)
-class SearchProviderSpec:
-    """How the init wizard handles one search provider."""
-
-    name: str  # canonical key written into catalog.services.search.profiles[].provider
-    label: str
-    requires_api_key: bool
-    env_keys: tuple[str, ...] = ()  # checked in order — first non-empty wins
-    requires_base_url: bool = False
-    default_base_url: str = ""
-    hint: str = ""
-
-
-SEARCH_PROVIDERS: tuple[SearchProviderSpec, ...] = (
-    SearchProviderSpec(
-        name="brave",
-        label="Brave Search",
-        requires_api_key=True,
-        env_keys=("BRAVE_API_KEY", "SEARCH_API_KEY"),
-        hint="independent index · paid tier",
-    ),
-    SearchProviderSpec(
-        name="tavily",
-        label="Tavily",
-        requires_api_key=True,
-        env_keys=("TAVILY_API_KEY", "SEARCH_API_KEY"),
-        hint="LLM-friendly · free tier",
-    ),
-    SearchProviderSpec(
-        name="jina",
-        label="Jina Reader Search",
-        requires_api_key=True,
-        env_keys=("JINA_API_KEY", "SEARCH_API_KEY"),
-        hint="returns full page content",
-    ),
-    SearchProviderSpec(
-        name="serper",
-        label="Serper",
-        requires_api_key=True,
-        env_keys=("SERPER_API_KEY", "SEARCH_API_KEY"),
-        hint="Google results · paid",
-    ),
-    SearchProviderSpec(
-        name="serply",
-        label="Serply",
-        requires_api_key=True,
-        env_keys=("SERPLY_API_KEY", "SEARCH_API_KEY"),
-        hint="Google SERP · News & Scholar modes · paid",
-    ),
-    SearchProviderSpec(
-        name="searchapi",
-        label="SearchApi",
-        requires_api_key=True,
-        env_keys=("SEARCHAPI_API_KEY", "SEARCH_API_KEY"),
-        hint="Google SERP · News & Scholar modes · 100 free requests",
-    ),
-    SearchProviderSpec(
-        name="perplexity",
-        label="Perplexity",
-        requires_api_key=True,
-        env_keys=("PERPLEXITY_API_KEY", "SEARCH_API_KEY"),
-        hint="answer-style search",
-    ),
-    SearchProviderSpec(
-        name="specstream",
-        label="SpecStream",
-        requires_api_key=True,
-        env_keys=("SPECSTREAM_API_KEY", "SEARCH_API_KEY"),
-        hint="answer-style search · paid",
-    ),
-    SearchProviderSpec(
-        name="firecrawl",
-        label="Firecrawl",
-        requires_api_key=True,
-        env_keys=("FIRECRAWL_API_KEY", "SEARCH_API_KEY"),
-        hint="search + full-page markdown",
-    ),
-    # China-hosted engines. Worth calling out separately in the wizard: they are
-    # the ones that stay reachable on mainland networks, where the DuckDuckGo
-    # default does not.
-    SearchProviderSpec(
-        name="doubao",
-        label="Doubao",
-        requires_api_key=True,
-        env_keys=("ARK_API_KEY", "DOUBAO_API_KEY", "SEARCH_API_KEY"),
-        hint="writes its own answer · Toutiao/Douyin sources",
-    ),
-    SearchProviderSpec(
-        name="bocha",
-        label="Bocha",
-        requires_api_key=True,
-        env_keys=("BOCHA_API_KEY", "SEARCH_API_KEY"),
-        hint="China-hosted SERP · paid",
-    ),
-    SearchProviderSpec(
-        name="zhipu",
-        label="Zhipu GLM",
-        requires_api_key=True,
-        env_keys=("ZHIPU_API_KEY", "ZHIPUAI_API_KEY", "SEARCH_API_KEY"),
-        hint="China-hosted · four engine tiers",
-    ),
-    SearchProviderSpec(
-        name="qianfan",
-        label="Baidu Qianfan",
-        requires_api_key=True,
-        env_keys=("QIANFAN_API_KEY", "BAIDU_API_KEY", "SEARCH_API_KEY"),
-        hint="Baidu index · China-hosted",
-    ),
-    SearchProviderSpec(
-        name="aliyun_iqs",
-        label="Aliyun IQS",
-        requires_api_key=True,
-        env_keys=("ALIYUN_IQS_API_KEY", "IQS_API_KEY", "SEARCH_API_KEY"),
-        hint="China-hosted · reranked results",
-    ),
-    SearchProviderSpec(
-        name="deepseek",
-        label="DeepSeek",
-        requires_api_key=True,
-        env_keys=("DEEPSEEK_API_KEY", "SEARCH_API_KEY"),
-        hint="own engine · optional page bodies · billed per request",
-    ),
-    SearchProviderSpec(
-        name="duckduckgo",
-        label="DuckDuckGo",
-        requires_api_key=False,
-        hint="no API key needed",
-    ),
-    SearchProviderSpec(
-        name="you",
-        label="You.com",
-        requires_api_key=True,
-        env_keys=("YDC_API_KEY", "SEARCH_API_KEY"),
-        hint="You.com Search API key",
-    ),
-    SearchProviderSpec(
-        name="searxng",
-        label="SearXNG",
-        requires_api_key=False,
-        requires_base_url=True,
-        default_base_url="http://localhost:8888",
-        hint="self-hosted · provide your instance URL",
-    ),
-    SearchProviderSpec(
-        name="google_browser_scraper",
-        label="Google Browser Scraper",
-        requires_api_key=False,
-        requires_base_url=True,
-        default_base_url="http://127.0.0.1:8000",
-        hint="self-hosted Google in a real browser · your own proxy",
-    ),
-    SearchProviderSpec(
-        name="none",
-        label="Disable web search",
-        requires_api_key=False,
-        hint="agents will skip all search tools",
-    ),
-)
-
-
 # --- Data ----------------------------------------------------------------------
 
 
@@ -296,17 +130,6 @@ class EmbeddingChoice:
     probed: bool = False
     probe_ok: bool = False
     probe_ms: int = 0
-
-
-@dataclass
-class SearchChoice:
-    """User-confirmed Search step result. ``provider == 'none'`` means
-    disable web search entirely."""
-
-    provider: str
-    label: str
-    api_key: str = ""
-    base_url: str = ""
 
 
 # --- Rendering helpers ---------------------------------------------------------
@@ -550,41 +373,6 @@ def select_embedding_provider(
     if pick == "c":
         return None
     return pick
-
-
-def select_search_provider(
-    console: Console,
-    strings: dict[str, str],
-    *,
-    current: str | None = None,
-) -> SearchProviderSpec | None:
-    """Pick a search provider. Returns the :class:`SearchProviderSpec` for the
-    chosen entry, or ``None`` when the user picks ``[s] Skip``."""
-
-    options = [(spec.name, spec.label, spec.hint) for spec in SEARCH_PROVIDERS]
-    extra = {"s": strings["init.skip_step"]}
-    default_key = current if current in {s.name for s in SEARCH_PROVIDERS} else "tavily"
-    pick = select_from_options(
-        console,
-        title=strings["init.pick_search_provider"],
-        options=options,
-        default_key=default_key,
-        extra_keys=extra,
-        prompt_label=strings["init.choice"],
-        invalid_label=strings["init.choice_invalid"],
-    )
-    if pick == "s":
-        return None
-    return next((spec for spec in SEARCH_PROVIDERS if spec.name == pick), None)
-
-
-def search_api_key_from_env(env_keys: tuple[str, ...]) -> tuple[str, str]:
-    """Return ``(key, env_name)`` of the first non-empty env var, else ``("", "")``."""
-    for env_name in env_keys:
-        value = os.environ.get(env_name, "")
-        if value:
-            return value, env_name
-    return "", ""
 
 
 # --- API key capture -----------------------------------------------------------
@@ -947,7 +735,6 @@ def render_review_panel(
     *,
     llm: LLMChoice | None,
     embedding: EmbeddingChoice | None,
-    search: SearchChoice | None,
     backend_port: int | None,
     frontend_port: int | None,
 ) -> None:
@@ -980,14 +767,6 @@ def render_review_panel(
             ),
             probe=(embedding.probed, embedding.probe_ok),
         )
-    if search:
-        if search.provider == "none":
-            value = strings["init.review_search_disabled"]
-        elif search.base_url:
-            value = f"{search.label} · {search.base_url}"
-        else:
-            value = search.label
-        _row(strings["init.review_search"], value)
     if backend_port is not None and frontend_port is not None:
         _row(
             strings["init.review_ports"],
@@ -1010,10 +789,7 @@ __all__ = [
     "FEATURED_LLM_PROVIDERS",
     "LLMChoice",
     "LLM_FALLBACK_MODELS",
-    "SEARCH_PROVIDERS",
     "SKIP_SENTINEL",
-    "SearchChoice",
-    "SearchProviderSpec",
     "capture_api_key",
     "fail",
     "fetch_embedding_models",
@@ -1023,12 +799,10 @@ __all__ = [
     "probe_embedding",
     "probe_llm",
     "render_review_panel",
-    "search_api_key_from_env",
     "select_embedding_provider",
     "select_from_options",
     "select_llm_provider",
     "select_model",
-    "select_search_provider",
     "step_header",
     "warn",
 ]

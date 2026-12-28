@@ -296,98 +296,6 @@ def _embedding_step(
     return choice
 
 
-def _search_step(
-    console: Console,
-    strings: dict,
-    catalog: dict,
-) -> wiz.SearchChoice | None:
-    """Returns ``None`` when the user picks ``[s] Skip``.
-
-    A ``provider == "none"`` result is NOT skip — it's "explicitly disable
-    web search". We still write that into the catalog so agents stop trying.
-    """
-
-    current_profile = (catalog.get("services", {}).get("search", {}).get("profiles") or [{}])[
-        0
-    ] or {}
-    current_provider = str(current_profile.get("provider") or "tavily")
-
-    spec = wiz.select_search_provider(console, strings, current=current_provider)
-    if spec is None:
-        wiz.info(console, strings["init.skipped"])
-        return None
-
-    if spec.name == "none":
-        wiz.info(console, strings["init.search_disabled_note"])
-        return wiz.SearchChoice(provider="none", label=spec.label)
-
-    api_key = ""
-    if spec.requires_api_key:
-        env_key, env_name = wiz.search_api_key_from_env(spec.env_keys)
-        if env_key:
-            masked = wiz._mask_secret(env_key)
-            offer = strings["init.api_key_env_detected"].format(env_var=env_name, masked=masked)
-            if typer.confirm(offer, default=True):
-                api_key = env_key
-        if not api_key:
-            current_key = str(current_profile.get("api_key") or "")
-            if current_key:
-                masked = wiz._mask_secret(current_key)
-                if typer.confirm(
-                    strings["init.api_key_reuse_llm"].format(masked=masked), default=True
-                ):
-                    api_key = current_key
-        if not api_key:
-            api_key = typer.prompt(
-                strings["init.search_api_key_prompt"],
-                default="",
-                hide_input=True,
-                show_default=False,
-            )
-    else:
-        wiz.info(console, strings["init.search_no_key_note"].format(label=spec.label))
-
-    base_url = ""
-    if spec.requires_base_url:
-        default_url = str(current_profile.get("base_url") or "") or spec.default_base_url
-        base_url = typer.prompt(strings["init.search_base_url_prompt"], default=default_url)
-
-    return wiz.SearchChoice(
-        provider=spec.name,
-        label=spec.label,
-        api_key=api_key,
-        base_url=base_url,
-    )
-
-
-def _ensure_search_service(catalog: dict, profile_id: str) -> dict:
-    """Locate or create the default search profile we'll mutate in place."""
-    services = catalog.setdefault("services", {})
-    service = services.setdefault(
-        "search",
-        {"active_profile_id": profile_id, "profiles": []},
-    )
-    profiles = service.setdefault("profiles", [])
-    profile = next(
-        (item for item in profiles if item.get("id") == service.get("active_profile_id")), None
-    )
-    if profile is None:
-        profile = {
-            "id": profile_id,
-            "name": "Default Search",
-            "provider": "brave",
-            "base_url": "",
-            "api_key": "",
-            "api_version": "",
-            "extra_headers": {},
-            "proxy": "",
-            "models": [],
-        }
-        profiles.append(profile)
-        service["active_profile_id"] = profile_id
-    return profile
-
-
 def run_init(
     *, cli_only: bool = False, home: str | Path | None = None, non_interactive: bool = False
 ) -> None:
@@ -422,9 +330,9 @@ def run_init(
     language = resolve_language()
     strings = labels_for(language)
     console = Console()
-    # CLI-only: LLM, Embedding, Search, Review = 4 steps.
-    # Full:     Ports, LLM, Embedding, Search, Review = 5 steps.
-    total_steps = 4 if cli_only else 5
+    # CLI-only: LLM, Embedding, Review = 3 steps.
+    # Full:     Ports, LLM, Embedding, Review = 4 steps.
+    total_steps = 3 if cli_only else 4
 
     try:
         print_banner(console, language=language, mode_key="init.mode")
@@ -494,18 +402,7 @@ def run_init(
             if embedding_choice.dimension:
                 emb_model["dimension"] = embedding_choice.dimension
 
-        # --- Step 4: Search (skip via [s] inside the picker) ---
-        search_choice: wiz.SearchChoice | None = None
-        step_num += 1
-        wiz.step_header(console, strings["init.step_search"].format(n=step_num, total=total_steps))
-        search_choice = _search_step(console, strings, catalog)
-        if search_choice is not None:
-            search_profile = _ensure_search_service(catalog, "search-profile-default")
-            search_profile["provider"] = search_choice.provider
-            search_profile["api_key"] = search_choice.api_key
-            search_profile["base_url"] = search_choice.base_url
-
-        # --- Step 5: Review & save ---
+        # --- Step 4: Review & save ---
         step_num += 1
         wiz.step_header(console, strings["init.step_review"].format(n=step_num, total=total_steps))
         wiz.render_review_panel(
@@ -513,7 +410,6 @@ def run_init(
             strings,
             llm=llm_choice,
             embedding=embedding_choice,
-            search=search_choice,
             backend_port=None if cli_only else system.get("backend_port"),
             frontend_port=None if cli_only else system.get("frontend_port"),
         )
