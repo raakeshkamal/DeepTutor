@@ -203,17 +203,15 @@ def serve(
     from deeptutor.services.config import (
         HTTP_KEEP_ALIVE_TIMEOUT,
         get_ws_max_size,
-        load_auth_settings,
         load_system_settings,
     )
 
     from deeptutor.runtime.launcher import is_loopback_host
 
-    if not is_loopback_host(host) and not bool(load_auth_settings()["enabled"]):
+    if not is_loopback_host(host):
         console.print(
-            f"[bold red]Error:[/] Refusing to bind {host} without auth: a "
-            "non-loopback address is reachable from other machines. "
-            "Enable auth or bind 127.0.0.1."
+            f"[bold red]Error:[/] Refusing to bind {host}: this single-user build "
+            "has no authentication. Bind 127.0.0.1."
         )
         raise typer.Exit(code=2)
 

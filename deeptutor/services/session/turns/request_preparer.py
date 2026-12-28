@@ -216,7 +216,6 @@ class TurnRequestPreparer:
         # Freeze the content binding at admission, before scheduling the turn.
         # Existing conversations are moved through the organization endpoint;
         # a stale tab must never move one by sending its cached preference.
-        from deeptutor.multi_user.context import get_current_user
         from deeptutor.services.workspace import get_content_workspace_service
         from deeptutor.services.workspace.context import get_workspace_scope
 
@@ -286,12 +285,6 @@ class TurnRequestPreparer:
         capability = (
             capability_route.capability if capability_route is not None else requested_capability
         )
-        try:
-            from deeptutor.multi_user.learning_access import apply_learning_policy
-
-            payload = apply_learning_policy({**payload, "capability": capability})
-        except PermissionError as exc:
-            raise RuntimeError(str(exc)) from exc
 
         try:
             from deeptutor.runtime.request_contracts import validate_capability_config
@@ -395,43 +388,7 @@ class TurnRequestPreparer:
             llm_selection = _llm_selection_dict(raw_llm_selection)
         except ValueError as exc:
             raise RuntimeError(str(exc)) from exc
-        from deeptutor.multi_user.model_access import (
-            apply_allowed_llm_selection,
-            has_capability_access,
-            redacted_model_access,
-        )
-
         if llm_selection:
-            try:
-                llm_selection = apply_allowed_llm_selection(llm_selection) or {}
-            except PermissionError as exc:
-                if not has_capability_access("llm"):
-                    raise NoLlmAccess() from exc
-                raise RuntimeError(str(exc)) from exc
-        else:
-            # Non-admin users MUST end up with a concrete llm_selection so we
-            # never silently fall through to the global LLM client (which is
-            # configured from admin runtime settings). Admin keeps the existing behavior
-            # (None llm_selection → default config from admin scope).
-            current_user = get_current_user()
-            if not current_user.is_admin:
-                # Single gate, shared with the frontend lock and any HTTP
-                # surface: no usable LLM grant → a clear terminal error here
-                # instead of a silent fall-through to the global client.
-                if not has_capability_access("llm"):
-                    raise NoLlmAccess()
-                # Pin the first granted-and-available model as the selection.
-                assigned_llms = [
-                    item
-                    for item in redacted_model_access(current_user.id).get("llm", [])
-                    if item.get("available")
-                ]
-                llm_selection = {
-                    "profile_id": assigned_llms[0].get("profile_id"),
-                    "model_id": assigned_llms[0].get("model_id"),
-                }
-        if llm_selection:
-            from deeptutor.multi_user.personal_models import merge_personal_llm_profiles
             from deeptutor.services.config import get_model_catalog_service
             from deeptutor.services.model_selection import (
                 LLMSelection,
@@ -439,12 +396,8 @@ class TurnRequestPreparer:
             )
 
             try:
-                # Personal (owner-bound) profiles live in the user's own
-                # catalog, so validating against the shared one alone would
-                # reject a Codex model the user signed in for themselves —
-                # the same merge the resolution path performs (#781).
                 apply_llm_selection_to_catalog(
-                    merge_personal_llm_profiles(get_model_catalog_service().load()),
+                    get_model_catalog_service().load(),
                     LLMSelection.from_payload(llm_selection),
                 )
             except ValueError as exc:

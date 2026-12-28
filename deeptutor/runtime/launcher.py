@@ -1487,7 +1487,6 @@ def start(
         export_runtime_settings_to_env,
         get_runtime_settings_service,
         get_ws_max_size,
-        load_auth_settings,
         load_launch_settings,
         load_system_settings,
     )
@@ -1498,7 +1497,7 @@ def start(
     settings = load_launch_settings(runtime_home)
     backend_workers = max(1, int(load_system_settings().get("backend_workers") or 1))
     runtime_env = export_runtime_settings_to_env(overwrite=True)
-    auth_enabled = bool(load_auth_settings()["enabled"])
+    auth_enabled = False
     # One clear failure before anything binds (LEAR-87).
     require_loopback_or_auth(host, auth_enabled)
 

@@ -1,20 +1,12 @@
-"""Assemble installed modules without changing their authentication policies."""
+"""Assemble installed module routes for the single-user local server."""
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 
 from deeptutor.api.router_loader import RouterLoader
 from deeptutor.modules.catalog import manifests, module_enabled
 
 
 def mount_module_routes(app: FastAPI, loader: RouterLoader) -> None:
-    from deeptutor.api.routers.auth import require_admin, require_auth, require_learning_surface
-
-    policies = {
-        "public": [],
-        "authenticated": [Depends(require_auth)],
-        "learning": [Depends(require_learning_surface)],
-        "admin": [Depends(require_admin)],
-    }
     routes = [
         route
         for name, module in manifests().items()
@@ -32,11 +24,10 @@ def mount_module_routes(app: FastAPI, loader: RouterLoader) -> None:
             route["reference"],
             **route["options"],
             exclude_paths=unavailable,
-            dependencies=policies[route["auth"]],
+            dependencies=[],
         )
     loader.include(
         "deeptutor.api.routers.modules:router",
         prefix="/api/modules",
         tags=["modules"],
-        dependencies=[Depends(require_auth)],
     )

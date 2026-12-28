@@ -51,13 +51,10 @@ def reset_runtime_singletons() -> None:
 
             paths.PROJECT_ROOT = get_runtime_home()
             paths.ADMIN_WORKSPACE_ROOT = paths.PROJECT_ROOT / "data"
-            paths.USERS_ROOT = paths.ADMIN_WORKSPACE_ROOT / "users"
             paths.SYSTEM_ROOT = paths.ADMIN_WORKSPACE_ROOT / "system"
-            paths.LEGACY_MULTI_USER_ROOT = paths.PROJECT_ROOT / "multi-user"
             paths._path_services.clear()
-            paths._legacy_migration_done = False
         except Exception:
             logger.warning(
-                "Multi-user path cache reset failed; owner paths may retain the previous runtime home",
+                "Workspace path cache reset failed; paths may retain the previous runtime home",
                 exc_info=True,
             )

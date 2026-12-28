@@ -17,7 +17,6 @@ from deeptutor.api.contracts.turn_protocol import (
     PROTOCOL_VERSION,
     RuntimeStatus,
 )
-from deeptutor.api.routers.auth import require_admin
 from deeptutor.multi_user.context import get_current_user
 from deeptutor.runtime import memory_probe
 from deeptutor.services.config import (
@@ -44,7 +43,7 @@ router = APIRouter()
 
 @router.get(
     "/runtime",
-    dependencies=[Depends(require_admin)],
+    dependencies=[],
     response_model=RuntimeStatus,
 )
 async def get_runtime_status(request: Request) -> RuntimeStatus:

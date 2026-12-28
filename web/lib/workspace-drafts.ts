@@ -1,5 +1,4 @@
 import { activeWorkspaceId } from './workspace-scope'
-import { fetchAuthStatus } from './auth'
 
 export type WorkspaceDraft = {
   text: string
@@ -25,11 +24,7 @@ export function currentWorkspaceDraftLocation(): WorkspaceDraftLocation {
 }
 
 async function key(workspaceId = activeWorkspaceId(), pathname = window.location.pathname): Promise<string> {
-  const location = `${workspaceId}:${pathname}`
-  const status = await fetchAuthStatus()
-  if (!status || (status.enabled && (!status.authenticated || !status.user_id)))
-    throw new Error('Account identity is unavailable for saving drafts.')
-  return `${status.user_id || 'local-admin'}:${location}`
+  return "local-admin:" + workspaceId + ":" + pathname
 }
 
 async function database(): Promise<IDBDatabase> {

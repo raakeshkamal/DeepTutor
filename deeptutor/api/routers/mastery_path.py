@@ -1129,13 +1129,8 @@ async def set_session_mode(path_id: str, session_id: str, body: SetSessionModeRe
 async def mastery_topic_websocket(ws: WebSocket) -> None:
     """Subscribe to one living topic with durable revision replay."""
 
-    from deeptutor.api.routers.auth import ws_auth_failed, ws_require_auth
     from deeptutor.learning.event_hub import mastery_topic_event_hub
-    from deeptutor.multi_user.context import reset_current_user
 
-    user_token = await ws_require_auth(ws)
-    if user_token is ws_auth_failed:
-        return
     await ws.accept()
     send_lock = asyncio.Lock()
     subscription = None
@@ -1237,7 +1232,6 @@ async def mastery_topic_websocket(ws: WebSocket) -> None:
             forward_task = asyncio.create_task(forward(path_id, store))
     finally:
         await stop_forwarding()
-        reset_current_user(user_token)
 
 
 @router.get("/progress")

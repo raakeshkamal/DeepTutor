@@ -1,13 +1,10 @@
 import { ApiError, type AppError, type AppErrorScope } from "./errors";
-import { browserReturnPath, loginHref } from "../auth/return-url";
 import { scopedUrl } from "@/lib/workspace-scope";
 
 export interface RequestOptions extends RequestInit {
   scope?: AppErrorScope;
   skipAuthRedirect?: boolean;
 }
-
-let runtimeAuthEnabled = false;
 
 export function apiUrl(path: string): string {
   return scopedUrl(path);
@@ -17,35 +14,15 @@ export function wsUrl(path: string): string {
   return scopedUrl(path);
 }
 
-export function parseAuthEnabled(raw: string | undefined): boolean {
-  return /^(1|true|yes|on)$/i.test((raw ?? "").trim());
-}
-
-export function setRuntimeAuthEnabled(enabled: boolean): void {
-  runtimeAuthEnabled = enabled;
-}
-
 export async function apiFetch(
   input: RequestInfo | URL,
   init?: RequestInit & { skipAuthRedirect?: boolean },
 ): Promise<Response> {
-  const { skipAuthRedirect, ...fetchInit } = init ?? {};
+  const { skipAuthRedirect: _skipAuthRedirect, ...fetchInit } = init ?? {};
   const scopedInput = typeof input === "string" ? scopedUrl(input)
     : input instanceof URL ? new URL(scopedUrl(input.toString()))
     : new Request(scopedUrl(input.url), input);
-  const response = await fetch(scopedInput, { credentials: "include", ...fetchInit });
-
-  if (
-    response.status === 401 &&
-    runtimeAuthEnabled &&
-    !skipAuthRedirect &&
-    typeof window !== "undefined"
-  ) {
-    window.location.href = loginHref(browserReturnPath(window.location));
-    return new Promise(() => {});
-  }
-
-  return response;
+  return fetch(scopedInput, { credentials: "include", ...fetchInit });
 }
 
 function correlationId(response: Response): string | undefined {

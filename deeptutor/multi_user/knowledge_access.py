@@ -1,4 +1,4 @@
-"""Knowledge-base visibility and write guards for the multi-user layer."""
+"""Knowledge-base resolution for the single local workspace."""
 
 from __future__ import annotations
 
@@ -18,8 +18,6 @@ from deeptutor.knowledge.manifest import (
     document_root,
 )
 
-from .context import get_current_user
-from .grants import load_grant
 from .models import KnowledgeResource
 from .paths import get_account_path_service, get_admin_path_service, get_current_path_service
 
@@ -40,8 +38,6 @@ def _manager_for(base_dir: str) -> KnowledgeBaseManager:
 
 def current_kb_base_dir() -> Path:
     from deeptutor.services.workspace.knowledge import library_request
-
-    from .paths import get_account_path_service
 
     paths = get_account_path_service() if library_request.get() else get_current_path_service()
     return paths.get_knowledge_bases_root()
@@ -75,18 +71,7 @@ def _strip_resource_prefix(value: str) -> tuple[str | None, str]:
 
 
 def _assigned_admin_names() -> set[str]:
-    user = get_current_user()
-    if user.is_admin:
-        return set()
-    out: set[str] = set()
-    for item in load_grant(user.id).get("knowledge_bases", []) or []:
-        name = str(item.get("name") or item.get("kb_name") or "").strip()
-        resource_id = str(item.get("resource_id") or item.get("id") or "")
-        if resource_id.startswith(ADMIN_PREFIX):
-            name = resource_id[len(ADMIN_PREFIX) :]
-        if name:
-            out.add(name)
-    return out
+    return set()
 
 
 def resolve_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResource:
@@ -117,88 +102,18 @@ def resolve_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResource
 
 
 def _resolve_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResource:
-    user = get_current_user()
-    requested_source, name = _strip_resource_prefix(kb_ref)
-
-    if user.is_admin:
-        manager = current_kb_manager()
-        resolved = _resolve_default_or_name(manager, name)
-        return KnowledgeResource(
-            id=f"admin:kb:{resolved}",
-            name=resolved,
-            base_dir=current_kb_base_dir(),
-            source="admin",
-            assigned=False,
-            read_only=False,
-        )
-
-    user_manager = current_kb_manager()
-    assigned_names = _assigned_admin_names()
-
-    if requested_source == "admin":
-        if name not in assigned_names:
-            raise AccessError(status_code=403, detail="Knowledge base is not assigned to you")
-        if require_write:
-            raise AccessError(
-                status_code=403, detail="Assigned admin knowledge bases are read-only"
-            )
-        return KnowledgeResource(
-            id=f"admin:kb:{name}",
-            name=name,
-            base_dir=admin_kb_base_dir(),
-            source="admin",
-            assigned=True,
-            read_only=True,
-        )
-
-    if requested_source == "user":
-        resolved = _resolve_default_or_name(user_manager, name)
-        return KnowledgeResource(
-            id=f"user:kb:{resolved}",
-            name=resolved,
-            base_dir=current_kb_base_dir(),
-            source="user",
-            assigned=False,
-            read_only=False,
-        )
-
-    if name.lower() in DEFAULT_KB_ALIASES:
-        resolved = _resolve_default_or_name(user_manager, name)
-        return KnowledgeResource(
-            id=f"user:kb:{resolved}",
-            name=resolved,
-            base_dir=current_kb_base_dir(),
-            source="user",
-            assigned=False,
-            read_only=False,
-        )
-
-    user_names = set(user_manager.list_knowledge_bases())
-    if name in user_names:
-        return KnowledgeResource(
-            id=f"user:kb:{name}",
-            name=name,
-            base_dir=current_kb_base_dir(),
-            source="user",
-            assigned=False,
-            read_only=False,
-        )
-
-    if name in assigned_names:
-        if require_write:
-            raise AccessError(
-                status_code=403, detail="Assigned admin knowledge bases are read-only"
-            )
-        return KnowledgeResource(
-            id=f"admin:kb:{name}",
-            name=name,
-            base_dir=admin_kb_base_dir(),
-            source="admin",
-            assigned=True,
-            read_only=True,
-        )
-
-    raise AccessError(status_code=404, detail=f"Knowledge base '{name}' not found")
+    del require_write
+    _requested_source, name = _strip_resource_prefix(kb_ref)
+    manager = current_kb_manager()
+    resolved = _resolve_default_or_name(manager, name)
+    return KnowledgeResource(
+        id=f"admin:kb:{resolved}",
+        name=resolved,
+        base_dir=current_kb_base_dir(),
+        source="admin",
+        assigned=False,
+        read_only=False,
+    )
 
 
 def _resolve_default_or_name(manager: KnowledgeBaseManager, name: str) -> str:
@@ -262,12 +177,7 @@ def list_visible_knowledge_bases() -> list[dict[str, Any]]:
 
 
 def _with_account_subagents(items: list[dict[str, Any]], *, origin: str) -> list[dict[str, Any]]:
-    """Add account-level agent connectors while preserving KB isolation.
-
-    Connected agents are live delegates rather than document catalogs. They are
-    shared with every workspace in inherit mode, while an explicit workspace KB
-    selection remains authoritative.
-    """
+    """Add account-level agent connectors while preserving KB isolation."""
     if not origin:
         return items
     existing = {item["id"] for item in items}
@@ -284,7 +194,7 @@ def _with_account_subagents(items: list[dict[str, Any]], *, origin: str) -> list
             {
                 "id": rid,
                 "name": name,
-                "source": "admin" if get_current_user().is_admin else "user",
+                "source": "admin",
                 "assigned": False,
                 "read_only": False,
                 "provenance_label": "Account library",
@@ -294,51 +204,18 @@ def _with_account_subagents(items: list[dict[str, Any]], *, origin: str) -> list
 
 
 def _list_visible_knowledge_bases() -> list[dict[str, Any]]:
-    user = get_current_user()
     manager = current_kb_manager()
-    items: list[dict[str, Any]] = []
-    for name in manager.list_knowledge_bases():
-        items.append(
-            {
-                "id": f"admin:kb:{name}" if user.is_admin else f"user:kb:{name}",
-                "name": name,
-                "source": "admin" if user.is_admin else "user",
-                "assigned": False,
-                "read_only": False,
-                "provenance_label": "Created by you" if not user.is_admin else "Admin workspace",
-            }
-        )
-
-    if user.is_admin:
-        return items
-
-    admin_manager = admin_kb_manager()
-    admin_names = set(admin_manager.list_knowledge_bases())
-    existing_ids = {item["id"] for item in items}
-    for item in load_grant(user.id).get("knowledge_bases", []) or []:
-        name = str(item.get("name") or item.get("kb_name") or "").strip()
-        resource_id = str(item.get("resource_id") or item.get("id") or "")
-        if resource_id.startswith(ADMIN_PREFIX):
-            name = resource_id[len(ADMIN_PREFIX) :]
-        if not name:
-            continue
-        rid = f"admin:kb:{name}"
-        if rid in existing_ids:
-            continue
-        items.append(
-            {
-                "id": rid,
-                "name": name,
-                "source": "admin",
-                "assigned": True,
-                "read_only": True,
-                "available": name in admin_names,
-                "provenance_label": "Assigned by admin",
-                "needs_admin_reindex": bool(item.get("needs_admin_reindex", False)),
-                "embedding_signature": item.get("embedding_signature", ""),
-            }
-        )
-    return items
+    return [
+        {
+            "id": f"admin:kb:{name}",
+            "name": name,
+            "source": "admin",
+            "assigned": False,
+            "read_only": False,
+            "provenance_label": "Admin workspace",
+        }
+        for name in manager.list_knowledge_bases()
+    ]
 
 
 def assert_writable(kb_ref: str) -> KnowledgeResource:
@@ -348,21 +225,11 @@ def assert_writable(kb_ref: str) -> KnowledgeResource:
 def resolve_for_rag(kb_ref: str | None) -> KnowledgeResource | None:
     if not kb_ref:
         return None
-    resource = resolve_kb(kb_ref, require_write=False)
-    if resource.assigned:
-        from .audit import log_usage
-
-        log_usage("knowledge_base", resource.id, "rag_query")
-    return resource
+    return resolve_kb(kb_ref, require_write=False)
 
 
 def resolve_kb_metadata(kb_ref: str | None) -> dict[str, Any] | None:
-    """Access-checked KB metadata (``type`` / ``vault_path`` / …) for ``kb_ref``.
-
-    Returns ``None`` when the reference is empty or not accessible to the
-    current user. A pure read with no usage audit (unlike
-    :func:`resolve_for_rag`) — safe to call while resolving capability bindings.
-    """
+    """Access-checked KB metadata (type / vault_path / ...) for kb_ref."""
     if not kb_ref:
         return None
     try:
@@ -379,14 +246,7 @@ def resolve_kb_manifest(
     limit: int = MANIFEST_NOTE_LIMIT,
     pattern: str = "",
 ) -> KbManifest | None:
-    """Access-checked document inventory for ``kb_ref`` (``None`` if inaccessible).
-
-    The one seam through which the chat manifest and the ``kb_files`` tool read
-    a KB's document set, so neither can bypass the per-user visibility rules
-    :func:`resolve_kb` enforces. A pure read with no usage audit, mirroring
-    :func:`resolve_kb_metadata`; it touches the filesystem, so async callers
-    should hand it to a worker thread.
-    """
+    """Access-checked document inventory for kb_ref (None if inaccessible)."""
     if not kb_ref:
         return None
     try:
@@ -407,19 +267,7 @@ def resolve_kb_manifest(
 
 
 def resolve_kb_document_path(kb_ref: str | None, rel_path: str) -> Path | None:
-    """Access-checked path to one document inside ``kb_ref``.
-
-    The seam a caller uses to *read a single file* the learner picked out of a
-    knowledge base, rather than retrieving passages from the whole thing. Same
-    visibility rules as :func:`resolve_kb_manifest`, and ``rel_path`` is
-    resolved against the KB's own document root and then re-checked to be
-    inside it — the value arrives from a client (and, for a generated outline,
-    has passed through a model), so ``..`` and absolute paths must not be able
-    to reach a file the KB does not own.
-
-    ``None`` when the KB is inaccessible, has no local documents (a connected
-    external resource), or the path is not a file inside it.
-    """
+    """Access-checked path to one document inside kb_ref."""
     if not kb_ref or not str(rel_path or "").strip():
         return None
     try:

@@ -252,32 +252,9 @@ def _backend() -> str:
 
 
 def _shared_source_blockers(source_id: str, selected: set[str]) -> list[str]:
-    """The admin default catalogue remains the canonical shared resource store."""
-    from deeptutor.multi_user.context import get_current_user
-    from deeptutor.services.auth import AUTH_ENABLED
-
-    if source_id or not AUTH_ENABLED or not get_current_user().is_admin:
-        return []
-    from deeptutor.multi_user.book_permission import normalize_book_permission
-    from deeptutor.multi_user.grants import load_grant
-    from deeptutor.multi_user.identity import list_user_info
-
-    blockers = set()
-    for user in list_user_info():
-        if user.get("role") == "admin":
-            continue
-        permission = normalize_book_permission(user.get("book_permission"))
-        if "book" in selected and (
-            permission.default != "none" or any(level != "none" for _, level in permission.books)
-        ):
-            blockers.add(
-                "Books are shared with other accounts. Remove those grants before moving the shared catalogue, or export a copy."
-            )
-        if "knowledge_bases" in selected and load_grant(user["id"]).get("knowledge_bases"):
-            blockers.add(
-                "Knowledge bases are shared with other accounts. Remove those grants before migrating, or export a copy."
-            )
-    return sorted(blockers)
+    """Single-user build: nothing is shared with other accounts."""
+    del source_id, selected
+    return []
 
 
 def preview(

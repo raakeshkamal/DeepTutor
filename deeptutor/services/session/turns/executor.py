@@ -614,18 +614,6 @@ class TurnExecutor:
                 except (OSError, ValueError):
                     logger.exception("Unable to read the learning journal; preserving its file")
 
-            from deeptutor.multi_user.context import get_current_user
-
-            current_user = get_current_user()
-            learner_profile_prompt = ""
-            if not current_user.is_admin:
-                from deeptutor.multi_user.identity import get_user_by_id
-                from deeptutor.multi_user.learner_profile import prompt_block
-
-                account = get_user_by_id(current_user.id)
-                if account and str(account[1].get("preset") or "standard") == "learner":
-                    learner_profile_prompt = prompt_block(account[1].get("learner_profile"))
-
             from deeptutor.services.skill.runtime import skill_manifest
 
             skills_manifest = skill_manifest()
@@ -984,7 +972,6 @@ class TurnExecutor:
                     "history_references": history_references,
                     "question_notebook_references": question_notebook_references,
                     "book_references": book_references,
-                    "learner_profile_prompt": learner_profile_prompt,
                     "mastery_path_id": _mastery_path_id(payload.get("mastery_path_id")),
                     "mastery_mode": workspace_mode == WORKSPACE_MODE_MASTERY,
                     "mastery_learner_message": raw_user_content,

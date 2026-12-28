@@ -157,28 +157,18 @@ class ApplicationContainer:
                 self._module_lease = None
 
     async def recover_once(self) -> None:
-        """Recover expired turns across every registered user repository.
-
-        Missing turns are deliberately not acknowledged by a repository's
-        recovery service; the next user scope therefore still gets a chance
-        to claim and recover them.
-        """
-
-        from deeptutor.multi_user.paths import user_context
+        """Recover expired turns in the local workspace."""
         from deeptutor.services.workspace.activity import acquire_activity
         from deeptutor.services.workspace.models import WorkspaceError
 
-        seen: set[str] = set()
-        for user in self._local_users():
-            with user_context(user):
-                try:
-                    activity = acquire_activity()
-                except WorkspaceError:
-                    continue
-                try:
-                    await self._recover_user_workspaces(seen)
-                finally:
-                    activity.close()
+        try:
+            activity = acquire_activity()
+        except WorkspaceError:
+            return
+        try:
+            await self._recover_user_workspaces(set())
+        finally:
+            activity.close()
 
     async def _recover_user_workspaces(self, seen: set[str]) -> None:
         from deeptutor.services.workspace import get_content_workspace_service
@@ -206,30 +196,6 @@ class ApplicationContainer:
             except WorkspaceError:
                 continue
 
-    @staticmethod
-    def _local_users() -> list[Any]:
-        """Return the admin plus every registered local user scope."""
-
-        from deeptutor.multi_user.identity import list_user_info
-        from deeptutor.multi_user.models import CurrentUser
-        from deeptutor.multi_user.paths import local_admin_user, scope_for_user
-
-        users = [local_admin_user()]
-        for record in list_user_info():
-            user_id = str(record.get("id") or "").strip()
-            role = str(record.get("role") or "user")
-            if not user_id or role == "admin":
-                continue
-            users.append(
-                CurrentUser(
-                    id=user_id,
-                    username=str(record.get("username") or user_id),
-                    role="user",
-                    scope=scope_for_user(user_id, is_admin=False),
-                )
-            )
-        return users
-
     async def migrate_legacy_chat(self, *, dry_run: bool = False) -> dict[str, Any]:
         """Migrate the current scope's removed v1 JSON chat store."""
 
@@ -256,54 +222,21 @@ class ApplicationContainer:
         return await migrate_all_legacy_chat_scopes(dry_run=dry_run)
 
     async def migrate_all_workspace_preferences(self) -> list[dict[str, Any]]:
-        """Upgrade legacy Reading/Mastery metadata in every account scope."""
+        """Upgrade legacy Reading/Mastery metadata in the local workspace."""
+        from deeptutor.multi_user.paths import local_admin_user
+        from deeptutor.services.workspace.activity import acquire_activity
+        from deeptutor.services.workspace.models import WorkspaceError
 
-        from deeptutor.multi_user.identity import list_user_info
-        from deeptutor.multi_user.models import CurrentUser
-        from deeptutor.multi_user.paths import local_admin_user, scope_for_user, user_context
-
-        users = [local_admin_user()]
-        users.extend(
-            CurrentUser(
-                id=str(record.get("id") or ""),
-                username=str(record.get("username") or record.get("id") or ""),
-                role="admin" if str(record.get("role") or "user") == "admin" else "user",
-                scope=scope_for_user(
-                    str(record.get("id") or ""),
-                    is_admin=str(record.get("role") or "user") == "admin",
-                ),
-            )
-            for record in list_user_info()
-            if str(record.get("id") or "").strip()
-        )
-
-        reports: list[dict[str, Any]] = []
-        seen_users: set[str] = set()
-        for user in users:
-            if user.id in seen_users:
-                continue
-            seen_users.add(user.id)
-            with user_context(user):
-                from deeptutor.services.workspace.activity import acquire_activity
-                from deeptutor.services.workspace.models import WorkspaceError
-
-                try:
-                    activity = acquire_activity()
-                except WorkspaceError as exc:
-                    reports.append({"user_id": user.id, "skipped": str(exc)})
-                    continue
-                try:
-                    migrated = await self.store_provider.get().migrate_workspace_preferences()
-                finally:
-                    activity.close()
-            reports.append(
-                {
-                    "user_id": user.id,
-                    "scope": user.scope.cache_key,
-                    "migrated": migrated,
-                }
-            )
-        return reports
+        user = local_admin_user()
+        try:
+            activity = acquire_activity()
+        except WorkspaceError as exc:
+            return [{"user_id": user.id, "skipped": str(exc)}]
+        try:
+            migrated = await self.store_provider.get().migrate_workspace_preferences()
+        finally:
+            activity.close()
+        return [{"user_id": user.id, "scope": user.scope.cache_key, "migrated": migrated}]
 
     async def adopt_all_book_chat_sessions(self) -> list[dict[str, Any]]:
         # mastery-only: deeptutor.book.chat_sessions was removed
@@ -317,23 +250,19 @@ class ApplicationContainer:
             "workspace_preferences": await self.migrate_all_workspace_preferences(),
             "book_chats": await self.adopt_all_book_chat_sessions(),
         }
-        from deeptutor.multi_user.paths import user_context
+        from deeptutor.services.workspace.models import WorkspaceError
         from deeptutor.services.workspace.session_move import migrate_legacy_bindings
 
         reports = []
-        for user in self._local_users():
-            with user_context(user):
-                from deeptutor.services.workspace.models import WorkspaceError
-
-                try:
-                    reports.append(
-                        {
-                            "user_id": user.id,
-                            "migrated": await asyncio.to_thread(migrate_legacy_bindings),
-                        }
-                    )
-                except WorkspaceError as exc:
-                    reports.append({"user_id": user.id, "skipped": str(exc)})
+        try:
+            reports.append(
+                {
+                    "user_id": "local-admin",
+                    "migrated": await asyncio.to_thread(migrate_legacy_bindings),
+                }
+            )
+        except WorkspaceError as exc:
+            reports.append({"user_id": "local-admin", "skipped": str(exc)})
         result["workspace_data"] = reports
         return result
 

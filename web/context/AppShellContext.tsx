@@ -53,7 +53,6 @@ import {
   writeStoredSidebarCollapsed,
   type AppLanguage,
 } from "@/context/app-shell-storage";
-import { fetchAuthStatus } from "@/lib/auth";
 import {
   recoveryPrincipal,
   RECOVERY_PRINCIPAL_CHANGED,
@@ -152,8 +151,7 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, onBoundary);
     window.addEventListener(LEARNING_DISPLAY_APPLIED, onApplied);
-    if (recoveryPrincipal()) void reload();
-    else void fetchAuthStatus();
+    void reload();
     return () => {
       alive = false;
       generation += 1;

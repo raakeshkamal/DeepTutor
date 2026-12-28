@@ -21,549 +21,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/auth/avatar/{user_id}": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Avatar Image
-     * @description Serve a stored avatar image. Any authenticated user may view avatars
-     *     (they appear in the admin table and next to the viewer's own profile).
-     */
-    readonly get: operations["get_avatar_image_api_auth_avatar__user_id__get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/device-login": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Device Login
-     * @description Exchange a device pairing code and PIN for the account's normal cookie.
-     */
-    readonly post: operations["device_login_api_auth_device_login_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/device/heartbeat": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Device Heartbeat
-     * @description Refresh a device lease and account bounded daily usage.
-     */
-    readonly post: operations["device_heartbeat_api_auth_device_heartbeat_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/devices": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * List Devices
-     * @description List local device credential metadata without credential secrets.
-     */
-    readonly get: operations["list_devices_api_auth_devices_get"];
-    readonly put?: never;
-    /**
-     * Issue Device
-     * @description Issue a revocable device credential for an ordinary local account.
-     */
-    readonly post: operations["issue_device_api_auth_devices_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/devices/{device_credential_id}": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    readonly post?: never;
-    /** Revoke Device */
-    readonly delete: operations["revoke_device_api_auth_devices__device_credential_id__delete"];
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/is_first_user": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Check Is First User
-     * @description Return whether the user store is empty (used by the register UI).
-     */
-    readonly get: operations["check_is_first_user_api_auth_is_first_user_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/login": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Login
-     * @description Validate credentials and set a JWT cookie.
-     */
-    readonly post: operations["login_api_auth_login_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/logout": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Logout
-     * @description Clear the JWT cookie.
-     *
-     *     Deletion attributes mirror ``login`` structurally via ``_cookie_attrs()``
-     *     (see the rationale there and #623).
-     */
-    readonly post: operations["logout_api_auth_logout_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/openai-codex/callback": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Receive Codex Oauth Callback */
-    readonly get: operations["receive_codex_oauth_callback_api_auth_openai_codex_callback_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/profile": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Profile
-     * @description Return the current user's own account info.
-     */
-    readonly get: operations["get_profile_api_auth_profile_get"];
-    /**
-     * Update Profile
-     * @description Update the current user's own avatar marker (icon choice or reset).
-     *
-     *     Only the validated ``icon:<name>:<color>`` form (or empty string) is
-     *     accepted here; ``img:`` markers are owned by the upload endpoint.
-     */
-    readonly put: operations["update_profile_api_auth_profile_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/profile/avatar": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /**
-     * Upload Avatar
-     * @description Upload an avatar image for the current user.
-     *
-     *     The client is expected to crop/resize before uploading; the server only
-     *     enforces a size cap and validates the format by magic bytes. Not available
-     *     in PocketBase mode (those identities have no local user record).
-     */
-    readonly put: operations["upload_avatar_api_auth_profile_avatar_put"];
-    readonly post?: never;
-    /**
-     * Remove Avatar
-     * @description Remove the current user's uploaded avatar image and reset the marker.
-     */
-    readonly delete: operations["remove_avatar_api_auth_profile_avatar_delete"];
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/profile/learner-profile": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Current Learner Profile
-     * @description Return the authenticated learner's own profile.
-     */
-    readonly get: operations["get_current_learner_profile_api_auth_profile_learner_profile_get"];
-    /**
-     * Put Current Learner Profile
-     * @description Update only the authenticated learner's own profile.
-     */
-    readonly put: operations["put_current_learner_profile_api_auth_profile_learner_profile_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/profile/password": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /**
-     * Change Password
-     * @description Change the current user's own password.
-     *
-     *     The current password is required so that a stolen session alone cannot
-     *     take the account over. Existing JWTs remain valid until they expire —
-     *     tokens are stateless, which is the same trade-off the rest of the app
-     *     already makes.
-     */
-    readonly put: operations["change_password_api_auth_profile_password_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/register": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Register
-     * @description Bootstrap-only registration.
-     *
-     *     Public endpoint that creates the *first* admin account when the user store
-     *     is empty. Once an admin exists, this endpoint is closed; further accounts
-     *     must be created by an admin via ``POST /api/auth/users``.
-     *
-     *     Only available when AUTH_ENABLED=true.
-     */
-    readonly post: operations["register_api_auth_register_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/session-handoff": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Create Session Handoff
-     * @description Create a host-bound, one-time pairing code from the private origin.
-     */
-    readonly post: operations["create_session_handoff_api_auth_session_handoff_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/session-handoff/complete": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Complete Session Handoff
-     * @description Consume a ticket once and issue the normal HttpOnly session cookie.
-     */
-    readonly post: operations["complete_session_handoff_api_auth_session_handoff_complete_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/session-handoff/exchange": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Exchange Session Handoff
-     * @description Consume a pairing code and return a short-lived ticket in the response body.
-     */
-    readonly post: operations["exchange_session_handoff_api_auth_session_handoff_exchange_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/status": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Auth Status
-     * @description Return whether auth is enabled and whether the current request is authenticated.
-     */
-    readonly get: operations["auth_status_api_auth_status_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Users
-     * @description List all registered users. Requires admin role.
-     */
-    readonly get: operations["get_users_api_auth_users_get"];
-    readonly put?: never;
-    /**
-     * Admin Create User
-     * @description Admin-only: create one ordinary user account.
-     */
-    readonly post: operations["admin_create_user_api_auth_users_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users/{username}": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    readonly post?: never;
-    /**
-     * Remove User
-     * @description Delete a user. Admins cannot delete their own account.
-     */
-    readonly delete: operations["remove_user_api_auth_users__username__delete"];
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users/{username}/learner-profile": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /**
-     * Get Learner Profile
-     * @description Return the structured profile managed for an ordinary learner.
-     */
-    readonly get: operations["get_learner_profile_api_auth_users__username__learner_profile_get"];
-    /** Put Learner Profile */
-    readonly put: operations["put_learner_profile_api_auth_users__username__learner_profile_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users/{username}/password": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /**
-     * Admin Reset Password
-     * @description Reset another account's password (admin only).
-     *
-     *     Intended for colleagues who forgot theirs. An admin changing their own
-     *     password should use PUT /profile/password, which also checks the old one.
-     */
-    readonly put: operations["admin_reset_password_api_auth_users__username__password_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users/{username}/role": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    /**
-     * Update User Role
-     * @description Change a user's role. Admins cannot change their own role.
-     */
-    readonly put: operations["update_user_role_api_auth_users__username__role_put"];
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users/batch-delete": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Batch Remove Users
-     * @description Delete selected users and report each outcome separately.
-     */
-    readonly post: operations["batch_remove_users_api_auth_users_batch_delete_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
-  readonly "/api/auth/users/import": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly get?: never;
-    readonly put?: never;
-    /**
-     * Admin Import Users
-     * @description Admin-only: provision ordinary users from a CSV file.
-     *
-     *     The response is row-oriented so one invalid record does not erase the
-     *     context of the valid records around it. Passwords are never returned.
-     */
-    readonly post: operations["admin_import_users_api_auth_users_import_post"];
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/capabilities/registered": {
     readonly parameters: {
       readonly query?: never;
@@ -3726,77 +3183,6 @@ export interface components {
       /** Repo */
       readonly repo: string;
     };
-    /**
-     * AdminBatchDeleteRequest
-     * @description Usernames for an admin-initiated batch deletion.
-     */
-    readonly AdminBatchDeleteRequest: {
-      /** Usernames */
-      readonly usernames: readonly string[];
-    };
-    /**
-     * AdminCreateUserRequest
-     * @description Admin user-creation payload.
-     *
-     *     A preset configures an ordinary account; it never becomes a third role.
-     */
-    readonly AdminCreateUserRequest: {
-      /** Password */
-      readonly password: string;
-      /**
-       * Preset
-       * @default standard
-       * @enum {string}
-       */
-      readonly preset: "standard" | "learner" | "custom";
-      /** Username */
-      readonly username: string;
-    };
-    /**
-     * AdminResetPasswordRequest
-     * @description Payload for the admin PUT /users/{username}/password endpoint.
-     */
-    readonly AdminResetPasswordRequest: {
-      /** New Password */
-      readonly new_password: string;
-    };
-    /**
-     * AuthStatusResponse
-     * @description Response body for the GET /status endpoint.
-     */
-    readonly AuthStatusResponse: {
-      /** Authenticated */
-      readonly authenticated: boolean;
-      /**
-       * Avatar
-       * @default
-       */
-      readonly avatar: string;
-      /** Enabled */
-      readonly enabled: boolean;
-      /**
-       * Is Admin
-       * @default false
-       */
-      readonly is_admin: boolean;
-      /** Learning Policy */
-      readonly learning_policy?: {
-        readonly [key: string]: unknown;
-      } | null;
-      /** Preset */
-      readonly preset?: ("standard" | "learner" | "custom") | null;
-      /** Role */
-      readonly role?: string | null;
-      /** User Id */
-      readonly user_id?: string | null;
-      /** Username */
-      readonly username?: string | null;
-    };
-    /** Body_admin_import_users_api_auth_users_import_post */
-    readonly Body_admin_import_users_api_auth_users_import_post: {
-      /** File */
-      readonly file: string;
-    };
     /** Body_create_knowledge_base_api_knowledge_bases_post */
     readonly Body_create_knowledge_base_api_knowledge_bases_post: {
       /**
@@ -3853,11 +3239,6 @@ export interface components {
        * @default
        */
       readonly indexing_llm: string;
-    };
-    /** Body_upload_avatar_api_auth_profile_avatar_put */
-    readonly Body_upload_avatar_api_auth_profile_avatar_put: {
-      /** File */
-      readonly file: string;
     };
     /** Body_upload_files_api_knowledge_bases__kb_name__upload_post */
     readonly Body_upload_files_api_knowledge_bases__kb_name__upload_post: {
@@ -3916,16 +3297,6 @@ export interface components {
        * @enum {string}
        */
       readonly service: "llm" | "task" | "embedding" | "search" | "imagegen";
-    };
-    /**
-     * ChangePasswordRequest
-     * @description Payload for the PUT /profile/password endpoint.
-     */
-    readonly ChangePasswordRequest: {
-      /** Current Password */
-      readonly current_password: string;
-      /** New Password */
-      readonly new_password: string;
     };
     /** ChapterImport */
     readonly ChapterImport: {
@@ -4079,30 +3450,6 @@ export interface components {
     readonly DeleteKnowledgeBaseRequest: {
       /** Name */
       readonly name: string;
-    };
-    /**
-     * DeviceCredentialCreateRequest
-     * @description Admin payload for issuing a local ordinary-user device credential.
-     */
-    readonly DeviceCredentialCreateRequest: {
-      /** Daily Limit Minutes */
-      readonly daily_limit_minutes: number;
-      /** Device Name */
-      readonly device_name: string;
-      /** Expires In Days */
-      readonly expires_in_days: number;
-      /** User Id */
-      readonly user_id: string;
-    };
-    /**
-     * DeviceLoginRequest
-     * @description Payload for the built-in device-credential login endpoint.
-     */
-    readonly DeviceLoginRequest: {
-      /** Pairing Code */
-      readonly pairing_code: string;
-      /** Pin */
-      readonly pin: string;
     };
     /**
      * DisplaySettings
@@ -4341,21 +3688,6 @@ export interface components {
        */
       readonly note: string;
     };
-    /** LearnerProfileRequest */
-    readonly LearnerProfileRequest: {
-      /** Age */
-      readonly age?: number | null;
-      /** Curriculum */
-      readonly curriculum?: string | null;
-      /** Explanation Style */
-      readonly explanation_style?: string | null;
-      /** Grade Level */
-      readonly grade_level?: string | null;
-      /** Language */
-      readonly language?: string | null;
-      /** Reading Level */
-      readonly reading_level?: string | null;
-    };
     /** LearningPageCustomization */
     readonly LearningPageCustomization: {
       /** Hidden Features */
@@ -4455,16 +3787,6 @@ export interface components {
        * @default null
        */
       readonly reasoning_effort: string | null;
-    };
-    /**
-     * LoginRequest
-     * @description Payload for the POST /login endpoint.
-     */
-    readonly LoginRequest: {
-      /** Password */
-      readonly password: string;
-      /** Username */
-      readonly username: string;
     };
     /**
      * MasteryCardAnswer
@@ -4850,16 +4172,6 @@ export interface components {
        */
       readonly time_seconds: number | null;
     };
-    /**
-     * RegisterRequest
-     * @description Payload for the POST /register endpoint.
-     */
-    readonly RegisterRequest: {
-      /** Password */
-      readonly password: string;
-      /** Username */
-      readonly username: string;
-    };
     /** RegistryEditPayload */
     readonly RegistryEditPayload: {
       /** Config */
@@ -5050,30 +4362,6 @@ export interface components {
        */
       readonly updated_at: number | null;
     };
-    /**
-     * SessionHandoffCompleteRequest
-     * @description Public request that trades a JWE ticket for the normal cookie.
-     */
-    readonly SessionHandoffCompleteRequest: {
-      /** Ticket */
-      readonly ticket: string;
-    };
-    /**
-     * SessionHandoffCreateRequest
-     * @description Private request that starts a one-time public handoff.
-     */
-    readonly SessionHandoffCreateRequest: {
-      /** Public Origin */
-      readonly public_origin: string;
-    };
-    /**
-     * SessionHandoffExchangeRequest
-     * @description Public request that trades a pairing code for a JWE ticket.
-     */
-    readonly SessionHandoffExchangeRequest: {
-      /** Code */
-      readonly code: string;
-    };
     /** SessionMessageItem */
     readonly SessionMessageItem: {
       /** Capability */
@@ -5161,14 +4449,6 @@ export interface components {
       readonly status: string;
       /** Turn Id */
       readonly turn_id: string;
-    };
-    /**
-     * SetRoleRequest
-     * @description Payload for the PUT /users/{username}/role endpoint.
-     */
-    readonly SetRoleRequest: {
-      /** Role */
-      readonly role: string;
     };
     /** SetSessionModeRequest */
     readonly SetSessionModeRequest: {
@@ -5688,14 +4968,6 @@ export interface components {
       /** Theme */
       readonly theme?: ("system" | "light" | "dark" | "glass" | "snow") | null;
     };
-    /**
-     * UpdateProfileRequest
-     * @description Payload for the PUT /profile endpoint.
-     */
-    readonly UpdateProfileRequest: {
-      /** Avatar */
-      readonly avatar: string;
-    };
     /** UsageStatistics */
     readonly UsageStatistics: {
       /** Active Days */
@@ -5777,49 +5049,6 @@ export interface components {
       /** Ttft Seconds */
       readonly ttft_seconds?: number | null;
     };
-    /**
-     * UserInfo
-     * @description Single user record returned by the GET /users and /profile endpoints.
-     */
-    readonly UserInfo: {
-      /**
-       * Avatar
-       * @default
-       */
-      readonly avatar: string;
-      /**
-       * Can Change Password
-       * @default false
-       */
-      readonly can_change_password: boolean;
-      /** Created At */
-      readonly created_at: string;
-      /**
-       * Disabled
-       * @default false
-       */
-      readonly disabled: boolean;
-      /**
-       * Id
-       * @default
-       */
-      readonly id: string;
-      /**
-       * Must Change Password
-       * @default false
-       */
-      readonly must_change_password: boolean;
-      /**
-       * Preset
-       * @default standard
-       * @enum {string}
-       */
-      readonly preset: "standard" | "learner" | "custom";
-      /** Role */
-      readonly role: string;
-      /** Username */
-      readonly username: string;
-    };
     /** ValidationError */
     readonly ValidationError: {
       /** Context */
@@ -5856,22 +5085,10 @@ export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
 export type SchemaAddGitHubSourceRequest =
   components["schemas"]["AddGitHubSourceRequest"];
-export type SchemaAdminBatchDeleteRequest =
-  components["schemas"]["AdminBatchDeleteRequest"];
-export type SchemaAdminCreateUserRequest =
-  components["schemas"]["AdminCreateUserRequest"];
-export type SchemaAdminResetPasswordRequest =
-  components["schemas"]["AdminResetPasswordRequest"];
-export type SchemaAuthStatusResponse =
-  components["schemas"]["AuthStatusResponse"];
-export type SchemaBodyAdminImportUsersApiAuthUsersImportPost =
-  components["schemas"]["Body_admin_import_users_api_auth_users_import_post"];
 export type SchemaBodyCreateKnowledgeBaseApiKnowledgeBasesPost =
   components["schemas"]["Body_create_knowledge_base_api_knowledge_bases_post"];
 export type SchemaBodyReindexKnowledgeBaseApiKnowledgeBasesKbNameReindexPost =
   components["schemas"]["Body_reindex_knowledge_base_api_knowledge_bases__kb_name__reindex_post"];
-export type SchemaBodyUploadAvatarApiAuthProfileAvatarPut =
-  components["schemas"]["Body_upload_avatar_api_auth_profile_avatar_put"];
 export type SchemaBodyUploadFilesApiKnowledgeBasesKbNameUploadPost =
   components["schemas"]["Body_upload_files_api_knowledge_bases__kb_name__upload_post"];
 export type SchemaBookReference = components["schemas"]["BookReference"];
@@ -5880,8 +5097,6 @@ export type SchemaBranchSelectionRequest =
 export type SchemaCatalogPayload = components["schemas"]["CatalogPayload"];
 export type SchemaCatalogServicePayload =
   components["schemas"]["CatalogServicePayload"];
-export type SchemaChangePasswordRequest =
-  components["schemas"]["ChangePasswordRequest"];
 export type SchemaChapterImport = components["schemas"]["ChapterImport"];
 export type SchemaChatAttachmentSettingsUpdate =
   components["schemas"]["ChatAttachmentSettingsUpdate"];
@@ -5905,10 +5120,6 @@ export type SchemaCreateFolderPayload =
 export type SchemaDailyUsage = components["schemas"]["DailyUsage"];
 export type SchemaDeleteKnowledgeBaseRequest =
   components["schemas"]["DeleteKnowledgeBaseRequest"];
-export type SchemaDeviceCredentialCreateRequest =
-  components["schemas"]["DeviceCredentialCreateRequest"];
-export type SchemaDeviceLoginRequest =
-  components["schemas"]["DeviceLoginRequest"];
 export type SchemaDisplaySettings = components["schemas"]["DisplaySettings"];
 export type SchemaDuplicateReviewStrategyRequest =
   components["schemas"]["DuplicateReviewStrategyRequest"];
@@ -5938,8 +5149,6 @@ export type SchemaKnowledgeType = components["schemas"]["KnowledgeType"];
 export type SchemaLanguageUpdate = components["schemas"]["LanguageUpdate"];
 export type SchemaLearnerOverrideRequest =
   components["schemas"]["LearnerOverrideRequest"];
-export type SchemaLearnerProfileRequest =
-  components["schemas"]["LearnerProfileRequest"];
 export type SchemaLearningPageCustomization =
   components["schemas"]["LearningPageCustomization"];
 export type SchemaLightRagIndexingSelection =
@@ -5951,7 +5160,6 @@ export type SchemaLightRagModelSelection =
 export type SchemaLlamaIndexConfigUpdate =
   components["schemas"]["LlamaIndexConfigUpdate"];
 export type SchemaLlmSelection = components["schemas"]["LLMSelection"];
-export type SchemaLoginRequest = components["schemas"]["LoginRequest"];
 export type SchemaMasteryCardAnswer =
   components["schemas"]["MasteryCardAnswer"];
 export type SchemaMasteryCardSkip = components["schemas"]["MasteryCardSkip"];
@@ -5982,7 +5190,6 @@ export type SchemaReadingProgressRecord =
   components["schemas"]["ReadingProgressRecord"];
 export type SchemaReadingReference = components["schemas"]["ReadingReference"];
 export type SchemaReadingViewport = components["schemas"]["ReadingViewport"];
-export type SchemaRegisterRequest = components["schemas"]["RegisterRequest"];
 export type SchemaRegistryEditPayload =
   components["schemas"]["RegistryEditPayload"];
 export type SchemaRenamePathRequest =
@@ -5999,12 +5206,6 @@ export type SchemaRuntimeStatus = components["schemas"]["RuntimeStatus"];
 export type SchemaServicePreviewPayload =
   components["schemas"]["ServicePreviewPayload"];
 export type SchemaSessionDetail = components["schemas"]["SessionDetail"];
-export type SchemaSessionHandoffCompleteRequest =
-  components["schemas"]["SessionHandoffCompleteRequest"];
-export type SchemaSessionHandoffCreateRequest =
-  components["schemas"]["SessionHandoffCreateRequest"];
-export type SchemaSessionHandoffExchangeRequest =
-  components["schemas"]["SessionHandoffExchangeRequest"];
 export type SchemaSessionMessageItem =
   components["schemas"]["SessionMessageItem"];
 export type SchemaSessionMessagesResponse =
@@ -6020,7 +5221,6 @@ export type SchemaSessionStoreCapabilities =
 export type SchemaSessionSummary = components["schemas"]["SessionSummary"];
 export type SchemaSessionTurnResponse =
   components["schemas"]["SessionTurnResponse"];
-export type SchemaSetRoleRequest = components["schemas"]["SetRoleRequest"];
 export type SchemaSetSessionModeRequest =
   components["schemas"]["SetSessionModeRequest"];
 export type SchemaSettingsDraftPayload =
@@ -6055,11 +5255,8 @@ export type SchemaTurnRequest = components["schemas"]["TurnRequest"];
 export type SchemaTurnStatus = components["schemas"]["TurnStatus"];
 export type SchemaTurnSummary = components["schemas"]["TurnSummary"];
 export type SchemaUiSettingsUpdate = components["schemas"]["UISettingsUpdate"];
-export type SchemaUpdateProfileRequest =
-  components["schemas"]["UpdateProfileRequest"];
 export type SchemaUsageStatistics = components["schemas"]["UsageStatistics"];
 export type SchemaUsageTotals = components["schemas"]["UsageTotals"];
-export type SchemaUserInfo = components["schemas"]["UserInfo"];
 export type SchemaValidationError = components["schemas"]["ValidationError"];
 export type SchemaWebFetchSettingsUpdate =
   components["schemas"]["WebFetchSettingsUpdate"];
@@ -6085,1130 +5282,12 @@ export interface operations {
       };
     };
   };
-  readonly get_avatar_image_api_auth_avatar__user_id__get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly user_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly device_login_api_auth_device_login_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["DeviceLoginRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly device_heartbeat_api_auth_device_heartbeat_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly list_devices_api_auth_devices_get: {
-    readonly parameters: {
-      readonly query?: {
-        readonly include_revoked?: boolean;
-        readonly user_id?: string | null;
-      };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly issue_device_api_auth_devices_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["DeviceCredentialCreateRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 201: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly revoke_device_api_auth_devices__device_credential_id__delete: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly device_credential_id: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly check_is_first_user_api_auth_is_first_user_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-    };
-  };
-  readonly login_api_auth_login_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["LoginRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly logout_api_auth_logout_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-    };
-  };
-  readonly receive_codex_oauth_callback_api_auth_openai_codex_callback_get: {
-    readonly parameters: {
-      readonly query?: {
-        readonly code?: string | null;
-        readonly error?: string | null;
-        readonly state?: string | null;
-      };
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_profile_api_auth_profile_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["UserInfo"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_profile_api_auth_profile_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["UpdateProfileRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly upload_avatar_api_auth_profile_avatar_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "multipart/form-data": components["schemas"]["Body_upload_avatar_api_auth_profile_avatar_put"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly remove_avatar_api_auth_profile_avatar_delete: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_current_learner_profile_api_auth_profile_learner_profile_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly put_current_learner_profile_api_auth_profile_learner_profile_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["LearnerProfileRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly change_password_api_auth_profile_password_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["ChangePasswordRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly register_api_auth_register_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["RegisterRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 201: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly create_session_handoff_api_auth_session_handoff_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["SessionHandoffCreateRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly complete_session_handoff_api_auth_session_handoff_complete_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["SessionHandoffCompleteRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly exchange_session_handoff_api_auth_session_handoff_exchange_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["SessionHandoffExchangeRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly auth_status_api_auth_status_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["AuthStatusResponse"];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_users_api_auth_users_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": readonly components["schemas"]["UserInfo"][];
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly admin_create_user_api_auth_users_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["AdminCreateUserRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 201: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly remove_user_api_auth_users__username__delete: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly username: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly get_learner_profile_api_auth_users__username__learner_profile_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly username: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly put_learner_profile_api_auth_users__username__learner_profile_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly username: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["LearnerProfileRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly admin_reset_password_api_auth_users__username__password_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly username: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["AdminResetPasswordRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly update_user_role_api_auth_users__username__role_put: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path: {
-        readonly username: string;
-      };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["SetRoleRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly batch_remove_users_api_auth_users_batch_delete_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "application/json": components["schemas"]["AdminBatchDeleteRequest"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  readonly admin_import_users_api_auth_users_import_post: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
-      readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
-    };
-    readonly requestBody: {
-      readonly content: {
-        readonly "multipart/form-data": components["schemas"]["Body_admin_import_users_api_auth_users_import_post"];
-      };
-    };
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   readonly list_registered_capabilities_api_capabilities_registered_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7223,15 +5302,6 @@ export interface operations {
               readonly [key: string]: unknown;
             }[];
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -7261,13 +5331,9 @@ export interface operations {
   readonly list_knowledge_bases_api_knowledge_bases_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7280,27 +5346,14 @@ export interface operations {
           readonly "application/json": readonly components["schemas"]["KnowledgeBaseInfo"][];
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly create_knowledge_base_api_knowledge_bases_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -7331,15 +5384,11 @@ export interface operations {
   readonly get_knowledge_base_details_api_knowledge_bases__kb_name__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7366,15 +5415,11 @@ export interface operations {
   readonly delete_knowledge_base_api_knowledge_bases__kb_name__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7401,15 +5446,11 @@ export interface operations {
   readonly get_kb_config_api_knowledge_bases__kb_name__config_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7436,15 +5477,11 @@ export interface operations {
   readonly update_kb_config_api_knowledge_bases__kb_name__config_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -7477,16 +5514,12 @@ export interface operations {
   readonly serve_kb_raw_file_text_preview_api_knowledge_bases__kb_name__file_preview_text__filename__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly filename: string;
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7513,15 +5546,11 @@ export interface operations {
   readonly list_kb_raw_files_api_knowledge_bases__kb_name__files_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7548,16 +5577,12 @@ export interface operations {
   readonly serve_kb_raw_file_api_knowledge_bases__kb_name__files__filename__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly filename: string;
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7584,16 +5609,12 @@ export interface operations {
   readonly delete_kb_file_api_knowledge_bases__kb_name__files__filename__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly filename: string;
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7620,15 +5641,11 @@ export interface operations {
   readonly move_kb_file_api_knowledge_bases__kb_name__files_move_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -7659,15 +5676,11 @@ export interface operations {
   readonly create_kb_folder_api_knowledge_bases__kb_name__folders_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -7698,15 +5711,11 @@ export interface operations {
   readonly add_github_source_api_knowledge_bases__kb_name__github_source_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -7737,16 +5746,12 @@ export interface operations {
   readonly remove_github_source_api_knowledge_bases__kb_name__github_source__source_id__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
         readonly source_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7773,15 +5778,11 @@ export interface operations {
   readonly get_github_sources_api_knowledge_bases__kb_name__github_sources_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7808,15 +5809,11 @@ export interface operations {
   readonly update_pending_indexing_policy_api_knowledge_bases__kb_name__indexing_policy_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -7851,15 +5848,11 @@ export interface operations {
   readonly get_indexing_readiness_api_knowledge_bases__kb_name__indexing_readiness_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7886,15 +5879,11 @@ export interface operations {
   readonly get_indexing_run_api_knowledge_bases__kb_name__indexing_run_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7921,16 +5910,12 @@ export interface operations {
   readonly cancel_indexing_run_api_knowledge_bases__kb_name__indexing_run__task_id__cancel_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
         readonly task_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7957,15 +5942,11 @@ export interface operations {
   readonly get_progress_api_knowledge_bases__kb_name__progress_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -7992,15 +5973,11 @@ export interface operations {
   readonly clear_progress_api_knowledge_bases__kb_name__progress_clear_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8027,15 +6004,11 @@ export interface operations {
   readonly reindex_knowledge_base_api_knowledge_bases__kb_name__reindex_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: {
       readonly content: {
@@ -8070,15 +6043,11 @@ export interface operations {
       readonly query?: {
         readonly embedding_model?: string;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8107,15 +6076,11 @@ export interface operations {
   readonly retry_knowledge_base_api_knowledge_bases__kb_name__retry_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8149,15 +6114,11 @@ export interface operations {
         readonly source_hash?: string;
         readonly source_path: string;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8184,15 +6145,11 @@ export interface operations {
   readonly sync_github_sources_api_knowledge_bases__kb_name__sync_github_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8219,15 +6176,11 @@ export interface operations {
   readonly upload_files_api_knowledge_bases__kb_name__upload_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8258,16 +6211,12 @@ export interface operations {
   readonly serve_kb_visual_asset_api_knowledge_bases__kb_name__visual_assets__asset_id__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly asset_id: string;
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8298,15 +6247,11 @@ export interface operations {
         readonly offset?: number;
         readonly source_path?: string;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8333,13 +6278,9 @@ export interface operations {
   readonly get_all_kb_configs_api_knowledge_bases_configs_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8350,15 +6291,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -8366,13 +6298,9 @@ export interface operations {
   readonly sync_configs_from_metadata_api_knowledge_bases_configs_sync_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8385,27 +6313,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly connect_marginnote4_api_knowledge_bases_connect_marginnote4_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8436,13 +6351,9 @@ export interface operations {
   readonly connect_obsidian_vault_api_knowledge_bases_connect_obsidian_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8473,13 +6384,9 @@ export interface operations {
   readonly get_default_kb_api_knowledge_bases_default_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8492,29 +6399,16 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly set_default_kb_api_knowledge_bases_default__kb_name__put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kb_name: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8541,13 +6435,9 @@ export interface operations {
   readonly delete_knowledge_base_by_name_api_knowledge_bases_delete_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8578,13 +6468,9 @@ export interface operations {
   readonly get_embedding_usage_api_knowledge_bases_embedding_usage_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8595,15 +6481,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -8611,13 +6488,9 @@ export interface operations {
   readonly health_check_api_knowledge_bases_health_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8630,29 +6503,16 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly get_rag_pipeline_preflight_api_knowledge_bases_rag_pipelines__provider__preflight_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly provider: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8679,13 +6539,9 @@ export interface operations {
   readonly set_rag_active_model_api_knowledge_bases_rag_pipelines_active_model_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8716,13 +6572,9 @@ export interface operations {
   readonly get_llamaindex_pipeline_config_api_knowledge_bases_rag_pipelines_llamaindex_config_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8735,27 +6587,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_llamaindex_pipeline_config_api_knowledge_bases_rag_pipelines_llamaindex_config_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8788,13 +6627,9 @@ export interface operations {
       readonly query?: {
         readonly kinds?: string;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8821,13 +6656,9 @@ export interface operations {
   readonly get_rag_providers_api_knowledge_bases_rag_providers_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8840,29 +6671,16 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly set_rag_provider_mode_api_knowledge_bases_rag_providers__provider__mode_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly provider: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -8893,13 +6711,9 @@ export interface operations {
   readonly get_supported_file_types_api_knowledge_bases_supported_file_types_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8912,29 +6726,16 @@ export interface operations {
           readonly "application/json": components["schemas"]["SupportedFileTypesInfo"];
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly stream_task_logs_api_knowledge_bases_tasks__task_id__stream_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly task_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8961,13 +6762,9 @@ export interface operations {
   readonly list_all_progress_api_mastery_paths_progress_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -8980,29 +6777,16 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly get_progress_api_mastery_paths_progress__book_id__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9029,15 +6813,11 @@ export interface operations {
   readonly delete_progress_api_mastery_paths_progress__book_id__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9064,15 +6844,11 @@ export interface operations {
   readonly rename_progress_api_mastery_paths_progress__book_id__patch: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9103,15 +6879,11 @@ export interface operations {
   readonly get_progress_board_api_mastery_paths_progress__book_id__board_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9140,15 +6912,11 @@ export interface operations {
       readonly query?: {
         readonly after_revision?: number;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9175,15 +6943,11 @@ export interface operations {
   readonly generate_from_reading_api_mastery_paths_progress__book_id__generate_from_reading_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9214,15 +6978,11 @@ export interface operations {
   readonly import_from_book_api_mastery_paths_progress__book_id__import_from_book_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9253,15 +7013,11 @@ export interface operations {
   readonly init_modules_api_mastery_paths_progress__book_id__init_modules_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9292,15 +7048,11 @@ export interface operations {
   readonly get_progress_map_api_mastery_paths_progress__book_id__map_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9327,16 +7079,12 @@ export interface operations {
   readonly get_objective_report_api_mastery_paths_progress__book_id__objectives__kp_id__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
         readonly kp_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9363,15 +7111,11 @@ export interface operations {
   readonly redo_progress_api_mastery_paths_progress__book_id__redo_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9398,15 +7142,11 @@ export interface operations {
   readonly get_progress_sessions_api_mastery_paths_progress__book_id__sessions_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9433,15 +7173,11 @@ export interface operations {
   readonly skip_pending_question_api_mastery_paths_progress__book_id__skip_question_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly book_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9468,13 +7204,9 @@ export interface operations {
   readonly list_reading_learning_records_api_mastery_paths_reading_records_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9487,27 +7219,14 @@ export interface operations {
           readonly "application/json": components["schemas"]["ReadingLearningRecords"];
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly list_review_strategies_api_mastery_paths_review_strategies_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9520,27 +7239,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly create_review_strategy_api_mastery_paths_review_strategies_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9571,15 +7277,11 @@ export interface operations {
   readonly get_review_strategy_api_mastery_paths_review_strategies__template_id__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly template_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9606,15 +7308,11 @@ export interface operations {
   readonly update_review_strategy_api_mastery_paths_review_strategies__template_id__put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly template_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9645,15 +7343,11 @@ export interface operations {
   readonly delete_review_strategy_api_mastery_paths_review_strategies__template_id__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly template_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9680,15 +7374,11 @@ export interface operations {
   readonly duplicate_review_strategy_api_mastery_paths_review_strategies__template_id__duplicate_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly template_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9719,13 +7409,9 @@ export interface operations {
   readonly list_topics_api_mastery_paths_topics_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9738,27 +7424,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly create_topic_api_mastery_paths_topics_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9789,15 +7462,11 @@ export interface operations {
   readonly get_topic_api_mastery_paths_topics__path_id__get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9824,15 +7493,11 @@ export interface operations {
   readonly edit_topic_map_api_mastery_paths_topics__path_id__map_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9863,16 +7528,12 @@ export interface operations {
   readonly set_learner_override_api_mastery_paths_topics__path_id__objectives__kp_id__override_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly kp_id: string;
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -9906,15 +7567,11 @@ export interface operations {
         readonly release_popped?: boolean;
         readonly session_id?: string | null;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9941,16 +7598,12 @@ export interface operations {
   readonly clear_review_card_api_mastery_paths_topics__path_id__review_cards__card_id__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly card_id: string;
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -9977,16 +7630,12 @@ export interface operations {
   readonly pop_review_card_api_mastery_paths_topics__path_id__review_cards__card_id__pop_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly card_id: string;
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10017,16 +7666,12 @@ export interface operations {
   readonly put_back_review_card_api_mastery_paths_topics__path_id__review_cards__card_id__put_back_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly card_id: string;
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10057,15 +7702,11 @@ export interface operations {
   readonly answer_review_card_api_mastery_paths_topics__path_id__review_cards_answer_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10096,15 +7737,11 @@ export interface operations {
   readonly cancel_review_card_preparation_api_mastery_paths_topics__path_id__review_cards_cancel_preparation_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10131,15 +7768,11 @@ export interface operations {
   readonly check_review_dates_now_api_mastery_paths_topics__path_id__review_cards_check_now_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10166,15 +7799,11 @@ export interface operations {
   readonly release_popped_review_card_api_mastery_paths_topics__path_id__review_cards_session_end_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10205,15 +7834,11 @@ export interface operations {
   readonly get_review_settings_api_mastery_paths_topics__path_id__review_settings_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10240,15 +7865,11 @@ export interface operations {
   readonly update_review_settings_api_mastery_paths_topics__path_id__review_settings_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10279,15 +7900,11 @@ export interface operations {
   readonly update_path_review_strategy_api_mastery_paths_topics__path_id__review_strategy_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10318,15 +7935,11 @@ export interface operations {
   readonly list_topic_sessions_api_mastery_paths_topics__path_id__sessions_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10353,16 +7966,12 @@ export interface operations {
   readonly set_session_mode_api_mastery_paths_topics__path_id__sessions__session_id__mode_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly path_id: string;
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10393,13 +8002,9 @@ export interface operations {
   readonly generate_topic_route_api_mastery_paths_topics_draft_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10430,13 +8035,9 @@ export interface operations {
   readonly list_topic_index_api_mastery_paths_topics_index_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10447,15 +8048,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -10463,13 +8055,9 @@ export interface operations {
   readonly list_modules_api_modules_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10480,15 +8068,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -10521,13 +8100,9 @@ export interface operations {
         readonly offset?: number;
         readonly workspace_id?: string | null;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10557,15 +8132,11 @@ export interface operations {
         readonly before_message_id?: number | null;
         readonly message_limit?: number | null;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10592,15 +8163,11 @@ export interface operations {
   readonly delete_session_api_sessions__session_id__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10627,15 +8194,11 @@ export interface operations {
   readonly rename_session_api_sessions__session_id__patch: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10666,15 +8229,11 @@ export interface operations {
   readonly update_branch_selection_api_sessions__session_id__branch_selection_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10708,15 +8267,11 @@ export interface operations {
         readonly before_message_id?: number | null;
         readonly limit?: number;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10743,16 +8298,12 @@ export interface operations {
   readonly delete_turn_by_message_api_sessions__session_id__messages__message_id__delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly message_id: number;
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10782,16 +8333,12 @@ export interface operations {
         readonly after_seq?: number;
         readonly limit?: number;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly message_id: string;
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10818,15 +8365,11 @@ export interface operations {
   readonly migrate_watching_session_api_sessions__session_id__migrate_watching_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10853,15 +8396,11 @@ export interface operations {
   readonly get_session_organization_api_sessions__session_id__organization_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10888,15 +8427,11 @@ export interface operations {
   readonly update_session_organization_api_sessions__session_id__organization_patch: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -10927,15 +8462,11 @@ export interface operations {
   readonly purge_session_api_sessions__session_id__purge_delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -10962,15 +8493,11 @@ export interface operations {
   readonly record_quiz_results_api_sessions__session_id__quiz_results_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11001,15 +8528,11 @@ export interface operations {
   readonly update_session_reply_language_api_sessions__session_id__reply_language_patch: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11040,15 +8563,11 @@ export interface operations {
   readonly restore_session_api_sessions__session_id__restore_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11075,15 +8594,11 @@ export interface operations {
   readonly list_session_threads_api_sessions__session_id__threads_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11110,15 +8625,11 @@ export interface operations {
   readonly send_session_turn_api_sessions__session_id__turns_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly session_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11149,13 +8660,9 @@ export interface operations {
   readonly session_store_capabilities_api_sessions_capabilities_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11168,15 +8675,6 @@ export interface operations {
           readonly "application/json": components["schemas"]["SessionStoreCapabilities"];
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly list_recycle_bin_api_sessions_recycle_bin_get: {
@@ -11185,13 +8683,9 @@ export interface operations {
         readonly limit?: number;
         readonly offset?: number;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11222,13 +8716,9 @@ export interface operations {
         readonly offset?: number;
         readonly q: string;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11255,13 +8745,9 @@ export interface operations {
   readonly replace_submission_api_sessions_submission_replacement_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11292,13 +8778,9 @@ export interface operations {
   readonly get_settings_api_settings_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11311,27 +8793,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly apply_catalog_api_settings_apply_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: {
       readonly content: {
@@ -11363,13 +8832,9 @@ export interface operations {
   readonly apply_provider_edit_api_settings_apply_provider_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11400,13 +8865,9 @@ export interface operations {
   readonly apply_registry_edit_api_settings_apply_registry_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11437,13 +8898,9 @@ export interface operations {
   readonly apply_catalog_service_api_settings_apply_service_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11474,13 +8931,9 @@ export interface operations {
   readonly get_catalog_api_settings_catalog_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11493,27 +8946,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_catalog_api_settings_catalog_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11544,13 +8984,9 @@ export interface operations {
   readonly get_chat_attachment_settings_api_settings_chat_attachments_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11563,27 +8999,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_chat_attachment_settings_api_settings_chat_attachments_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11614,13 +9037,9 @@ export interface operations {
   readonly update_chat_response_timeout_api_settings_chat_response_timeout_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11651,13 +9070,9 @@ export interface operations {
   readonly get_display_settings_api_settings_display_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11670,27 +9085,14 @@ export interface operations {
           readonly "application/json": components["schemas"]["DisplaySettings"];
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly get_settings_draft_api_settings_draft_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11703,27 +9105,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_settings_draft_api_settings_draft_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11754,13 +9143,9 @@ export interface operations {
   readonly discard_settings_draft_api_settings_draft_delete: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11773,27 +9158,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_enabled_tools_api_settings_enabled_tools_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11824,13 +9196,9 @@ export interface operations {
   readonly update_language_api_settings_language_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11861,13 +9229,9 @@ export interface operations {
   readonly get_llm_options_api_settings_llm_options_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11880,27 +9244,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly resolve_model_capabilities_api_settings_model_capabilities_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -11931,13 +9282,9 @@ export interface operations {
   readonly get_network_settings_api_settings_network_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -11950,27 +9297,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_network_settings_api_settings_network_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12001,13 +9335,9 @@ export interface operations {
   readonly get_page_customization_api_settings_page_customization_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12020,27 +9350,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_chat_page_customization_api_settings_page_customization_chat_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12071,13 +9388,9 @@ export interface operations {
   readonly update_learning_page_customization_api_settings_page_customization_learning_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12108,13 +9421,9 @@ export interface operations {
   readonly get_settings_presets_api_settings_presets_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12127,29 +9436,16 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly stage_settings_preset_api_settings_presets__preset_id__draft_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly preset_id: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12182,13 +9478,9 @@ export interface operations {
   readonly get_settings_profile_api_settings_profile_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12201,27 +9493,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly diff_settings_profile_api_settings_profile_diff_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12252,13 +9531,9 @@ export interface operations {
   readonly cancel_codebuddy_auth_api_settings_providers_codebuddy_auth_cancel_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12271,15 +9546,6 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12287,13 +9553,9 @@ export interface operations {
   readonly logout_codebuddy_auth_api_settings_providers_codebuddy_auth_logout_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12306,15 +9568,6 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12322,13 +9575,9 @@ export interface operations {
   readonly start_codebuddy_auth_api_settings_providers_codebuddy_auth_start_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12341,15 +9590,6 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12357,13 +9597,9 @@ export interface operations {
   readonly get_codebuddy_auth_status_api_settings_providers_codebuddy_auth_status_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12378,27 +9614,14 @@ export interface operations {
           };
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_openai_codex_reasoning_effort_api_settings_providers_openai_codex_models_reasoning_effort_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12431,13 +9654,9 @@ export interface operations {
   readonly refresh_openai_codex_models_api_settings_providers_openai_codex_models_refresh_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12450,15 +9669,6 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12466,13 +9676,9 @@ export interface operations {
   readonly cancel_openai_codex_oauth_api_settings_providers_openai_codex_oauth_cancel_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12487,27 +9693,14 @@ export interface operations {
           };
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly complete_openai_codex_oauth_api_settings_providers_openai_codex_oauth_complete_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12540,13 +9733,9 @@ export interface operations {
   readonly logout_openai_codex_oauth_api_settings_providers_openai_codex_oauth_logout_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12559,15 +9748,6 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12575,13 +9755,9 @@ export interface operations {
   readonly start_openai_codex_oauth_api_settings_providers_openai_codex_oauth_start_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12594,15 +9770,6 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12610,13 +9777,9 @@ export interface operations {
   readonly get_openai_codex_oauth_status_api_settings_providers_openai_codex_oauth_status_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12631,27 +9794,14 @@ export interface operations {
           };
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly get_settings_readiness_api_settings_readiness_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12662,15 +9812,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -12678,13 +9819,9 @@ export interface operations {
   readonly reset_settings_api_settings_reset_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12697,29 +9834,16 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly preview_service_api_settings_services__service__preview_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly service: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12750,13 +9874,9 @@ export interface operations {
   readonly get_sidebar_settings_api_settings_sidebar_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12769,27 +9889,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_sidebar_description_api_settings_sidebar_description_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12820,13 +9927,9 @@ export interface operations {
   readonly update_sidebar_nav_order_api_settings_sidebar_nav_order_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -12857,16 +9960,12 @@ export interface operations {
   readonly cancel_service_test_api_settings_tests__service___run_id__cancel_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly run_id: string;
         readonly service: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12893,16 +9992,12 @@ export interface operations {
   readonly stream_service_test_events_api_settings_tests__service___run_id__events_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly run_id: string;
         readonly service: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -12929,15 +10024,11 @@ export interface operations {
   readonly start_service_test_api_settings_tests__service__start_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path: {
         readonly service: string;
       };
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: {
       readonly content: {
@@ -12969,13 +10060,9 @@ export interface operations {
   readonly update_theme_api_settings_theme_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -13006,13 +10093,9 @@ export interface operations {
   readonly get_themes_api_settings_themes_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13025,27 +10108,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly complete_tour_api_settings_tour_complete_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: {
       readonly content: {
@@ -13077,13 +10147,9 @@ export interface operations {
   readonly reopen_tour_api_settings_tour_reopen_post: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13094,15 +10160,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -13110,13 +10167,9 @@ export interface operations {
   readonly tour_status_api_settings_tour_status_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13127,15 +10180,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -13163,13 +10207,9 @@ export interface operations {
   readonly update_ui_settings_api_settings_ui_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -13203,13 +10243,9 @@ export interface operations {
         readonly timezone?: string;
         readonly year: number;
       };
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13236,13 +10272,9 @@ export interface operations {
   readonly get_web_fetch_settings_api_settings_web_fetch_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13255,27 +10287,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly update_web_fetch_settings_api_settings_web_fetch_put: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody: {
       readonly content: {
@@ -13370,13 +10389,9 @@ export interface operations {
   readonly get_memory_usage_api_system_memory_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13389,27 +10404,14 @@ export interface operations {
           readonly "application/json": unknown;
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly get_runtime_status_api_system_runtime_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13422,27 +10424,14 @@ export interface operations {
           readonly "application/json": components["schemas"]["RuntimeStatus"];
         };
       };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
     };
   };
   readonly get_system_status_api_system_status_get: {
     readonly parameters: {
       readonly query?: never;
-      readonly header?: {
-        readonly Authorization?: string | null;
-      };
+      readonly header?: never;
       readonly path?: never;
-      readonly cookie?: {
-        readonly dt_token?: string | null;
-      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {
@@ -13453,15 +10442,6 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      readonly 422: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

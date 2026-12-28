@@ -51,13 +51,7 @@ async def unified_websocket(ws: WebSocket) -> None:
     if not origin_allowed(ws.headers.get("origin"), build_cors_allowlist()):
         await ws.close(code=4403)
         return
-    from deeptutor.api.routers.auth import ws_auth_failed, ws_require_auth
     from deeptutor.app.container import get_application_container
-    from deeptutor.multi_user.context import reset_current_user
-
-    user_token = await ws_require_auth(ws)
-    if user_token is ws_auth_failed:
-        return
 
     await ws.accept()
     closed = False
@@ -381,5 +375,3 @@ async def unified_websocket(ws: WebSocket) -> None:
         closed = True
         for key in list(subscription_tasks):
             await stop_subscription(key)
-        if user_token is not None:
-            reset_current_user(user_token)

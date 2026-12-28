@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next'
 import Tooltip from '@/shared/ui/Tooltip'
 import { categoryForPath, type NavigationCategory } from '@/lib/navigation'
 import { navVisibleUnderPolicy } from './nav-entries'
-import { useAuthStatus } from '@/hooks/useAuthStatus'
 import { navigateTask } from '@/lib/workspace-scope'
 import { NavigationRow, OverviewRow, Section } from './NavigationPrimitives'
 import { SHORTCUTS } from '@/lib/shortcuts'
@@ -54,10 +53,7 @@ export const CATEGORIES = [
 
 export function useCategoryNavigation() {
   const pathname = usePathname()
-  const { learningPolicy } = useAuthStatus()
-  const categories = CATEGORIES.filter(item =>
-    navVisibleUnderPolicy(item.href, learningPolicy?.allowedSurfaces ?? null)
-  )
+  const categories = [...CATEGORIES]
   const [visited, setVisited] = useState<NavigationCategory[]>([])
   const [selection, setSelection] = useState<{
     pathname: string
@@ -75,7 +71,7 @@ export function useCategoryNavigation() {
         setSelection({ pathname, category: next })
       })
     },
-    allowedSurfaces: learningPolicy?.allowedSurfaces ?? null,
+    allowedSurfaces: null,
   }
 }
 type Navigation = ReturnType<typeof useCategoryNavigation>

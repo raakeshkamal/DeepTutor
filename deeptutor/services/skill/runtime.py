@@ -7,7 +7,6 @@ from contextvars import ContextVar
 from deeptutor.services.skill.service import (
     SkillNotFoundError,
     SkillService,
-    get_admin_skill_service,
     render_skills_manifest,
 )
 
@@ -22,8 +21,6 @@ def workspace_skill_service(workspace_id: str) -> SkillService:
 
 
 def skill_sources(*, workspace_id: str = ""):
-    from deeptutor.multi_user.context import get_current_user
-    from deeptutor.multi_user.skill_access import assigned_skill_ids
 
     if workspace_id:
         yield workspace_skill_service(workspace_id), None, "workspace"
@@ -31,14 +28,6 @@ def skill_sources(*, workspace_id: str = ""):
 
     own = get_skill_service()
     yield SkillService(root=own.root, builtin_root=None), None, "account"
-    if not get_current_user().is_admin:
-        granted = assigned_skill_ids(get_current_user().id)
-        if granted:
-            yield (
-                SkillService(root=get_admin_skill_service().root, builtin_root=None),
-                granted,
-                "admin",
-            )
     # Keep builtins last, including when a granted admin skill shadows one.
     if own._builtin_root is not None:
         yield SkillService(root=own._builtin_root, builtin_root=None), None, "builtin"

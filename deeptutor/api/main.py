@@ -13,7 +13,6 @@ from deeptutor.modules.catalog import module_enabled
 from deeptutor.services.config import (
     ensure_runtime_settings_files,
     export_runtime_settings_to_env,
-    load_auth_settings,
     load_system_settings,
 )
 from deeptutor.services.path_service import get_path_service

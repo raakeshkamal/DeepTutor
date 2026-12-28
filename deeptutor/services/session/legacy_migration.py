@@ -219,58 +219,26 @@ class LegacyChatSessionMigrator:
 
 
 async def migrate_all_legacy_chat_scopes(*, dry_run: bool = False) -> list[dict[str, Any]]:
-    """Migrate the removed JSON store for admin and every local user scope."""
-
-    from deeptutor.multi_user.identity import list_user_info
-    from deeptutor.multi_user.models import CurrentUser
-    from deeptutor.multi_user.paths import (
-        local_admin_user,
-        scope_for_user,
-        user_context,
-    )
+    """Migrate the removed JSON store for the local workspace."""
     from deeptutor.services.path_service import get_path_service
     from deeptutor.services.session import get_session_store
+    from deeptutor.services.workspace.activity import acquire_activity
+    from deeptutor.services.workspace.models import WorkspaceError
 
-    users = [local_admin_user()]
-    for record in list_user_info():
-        user_id = str(record.get("id") or "").strip()
-        role = str(record.get("role") or "user")
-        if user_id and role != "admin":
-            users.append(
-                CurrentUser(
-                    id=user_id,
-                    username=str(record.get("username") or user_id),
-                    role="user",
-                    scope=scope_for_user(user_id, is_admin=False),
-                )
-            )
-
-    reports: list[dict[str, Any]] = []
-    seen_scopes: set[str] = set()
-    for user in users:
-        if user.scope.cache_key in seen_scopes:
-            continue
-        seen_scopes.add(user.scope.cache_key)
-        with user_context(user):
-            from deeptutor.services.workspace.activity import acquire_activity
-            from deeptutor.services.workspace.models import WorkspaceError
-
-            try:
-                activity = acquire_activity()
-            except WorkspaceError as exc:
-                reports.append({"user_id": user.id, "skipped": str(exc)})
-                continue
-            try:
-                paths = get_path_service()
-                migrator = LegacyChatSessionMigrator(
-                    get_session_store(),
-                    paths.get_session_file("chat"),
-                    paths.get_user_root() / "archive" / "legacy-chat",
-                )
-                reports.append((await migrator.migrate(dry_run=dry_run)).to_dict())
-            finally:
-                activity.close()
-    return reports
+    try:
+        activity = acquire_activity()
+    except WorkspaceError as exc:
+        return [{"user_id": "local-admin", "skipped": str(exc)}]
+    try:
+        paths = get_path_service()
+        migrator = LegacyChatSessionMigrator(
+            get_session_store(),
+            paths.get_session_file("chat"),
+            paths.get_user_root() / "archive" / "legacy-chat",
+        )
+        return [(await migrator.migrate(dry_run=dry_run)).to_dict()]
+    finally:
+        activity.close()
 
 
 __all__ = [

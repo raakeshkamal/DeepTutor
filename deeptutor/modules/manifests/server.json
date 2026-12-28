@@ -12,17 +12,6 @@
   "tools": {},
   "routes": [
     {
-      "reference": "deeptutor.api.routers.auth:router",
-      "options": {
-        "prefix": "/api/auth",
-        "tags": [
-          "auth"
-        ]
-      },
-      "auth": "public",
-      "order": 542
-    },
-    {
       "reference": "deeptutor.api.routers.capabilities:router",
       "options": {
         "prefix": "/api/capabilities",

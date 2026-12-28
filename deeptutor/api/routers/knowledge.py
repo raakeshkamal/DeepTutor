@@ -3508,13 +3508,6 @@ def _progress_age_seconds(timestamp: object) -> float | None:
 @ws_router.websocket("/knowledge-bases/{kb_name}/progress")
 async def websocket_progress(websocket: WebSocket, kb_name: str):
     """WebSocket endpoint for real-time progress updates"""
-    from deeptutor.api.routers.auth import ws_auth_failed, ws_require_auth
-    from deeptutor.multi_user.context import reset_current_user
-
-    user_token = await ws_require_auth(websocket)
-    if user_token is ws_auth_failed:
-        return
-
     await websocket.accept()
 
     broadcaster = ProgressBroadcaster.get_instance()
@@ -3781,12 +3774,6 @@ async def websocket_progress(websocket: WebSocket, kb_name: str):
             # Closing an already-disconnected socket is expected; keep a trace
             # for anything else.
             logger.debug("Failed to close progress WS: %s", close_error)
-        if user_token is not None:
-            try:
-                reset_current_user(user_token)
-            except Exception as reset_error:
-                # Leaking the user context is a real fault, not a disconnect.
-                logger.warning("Failed to reset user context after progress WS: %s", reset_error)
 
 
 class AddGitHubSourceRequest(BaseModel):
