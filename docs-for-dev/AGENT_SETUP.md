@@ -192,7 +192,7 @@ interaction:
 
 ```bash
 deeptutor provider login openai-codex
-# Other supported flows: github-copilot, codebuddy
+# Other supported flows: codebuddy
 ```
 
 OpenAI Codex uses DeepTutor's own OAuth credentials; the external agent's login
