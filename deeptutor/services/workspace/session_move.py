@@ -1,4 +1,4 @@
-"""Move conversations with the same verified, recoverable data migration path."""
+"""Adopt pre-isolation conversation history in the default workspace."""
 
 from __future__ import annotations
 
@@ -7,35 +7,7 @@ import json
 import sqlite3
 
 from deeptutor.services.path_service import get_path_service
-from deeptutor.services.workspace.context import current_workspace_id, workspace_context
-from deeptutor.services.workspace.data_migration import (
-    _journal_root,
-    _sessions,
-    migrate_data,
-    preview,
-)
-from deeptutor.services.workspace.models import WorkspaceError
-
-
-def move_chat(session_id: str, target_id: str) -> dict:
-    source_id = current_workspace_id()
-    rows = _sessions(get_path_service())
-    if session_id not in {row["id"] for row in rows}:
-        raise WorkspaceError("Conversation not found.")
-    if source_id != target_id:
-        plan = preview(source_id, target_id, ["chat"], session_ids={session_id})
-        learning = set(plan["features"]) - {"chat", "outputs", "presentations", "attachments"}
-        if learning:
-            raise WorkspaceError(
-                "This conversation is linked to learning data. Move its complete bundle from Settings → Data migration."
-            )
-        migrate_data(source_id, target_id, ["chat"], session_ids={session_id})
-    with workspace_context(target_id):
-        from deeptutor.services.session.sqlite_store import SQLiteSessionStore
-
-        return SQLiteSessionStore(get_path_service().get_chat_history_db())._get_session_sync(
-            session_id
-        )
+from deeptutor.services.workspace.context import workspace_context
 
 
 def migrate_legacy_bindings() -> int:
@@ -47,13 +19,15 @@ def migrate_legacy_bindings() -> int:
     """
     from deeptutor.services.file_io import atomic_write_json, read_text
     from deeptutor.services.workspace.activity import data_activity
+    from deeptutor.services.workspace.data_migration import (
+        _journal_root,
+        assert_no_pending_recovery,
+    )
 
     marker = _journal_root() / "default-adoption-v1.json"
     if marker.exists():
         return 0
     with data_activity(exclusive=True), workspace_context():
-        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
-
         assert_no_pending_recovery(reject_unreadable=True)
         if marker.exists():
             return 0
