@@ -181,13 +181,8 @@ class TurnRequest(BaseModel):
     reading_references: list[ReadingReference] = Field(default_factory=list)
     memory_references: list[MemoryReference] = Field(default_factory=list)
     attachments: list[OutgoingAttachment] = Field(default_factory=list)
-    # Per-conversation narrowing of the workspace's skill and MCP selections.
-    # Empty means inherit — everything the workspace allows — so a client that
-    # never picks behaves exactly as it did before the pickers existed. A
-    # non-empty list is intersected with the workspace allowlist, never added to
-    # it: a conversation can narrow its own reach but never widen it.
+    # Per-conversation narrowing of the workspace skill selection.
     skills: list[str] = Field(default_factory=list)
-    mcp: list[str] = Field(default_factory=list)
 
     # What this conversation is authoring ("skill", ...). Durable
     # session state: null/empty clears it. Unknown kinds are

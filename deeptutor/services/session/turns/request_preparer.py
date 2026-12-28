@@ -61,7 +61,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "reading_references": "readingReferences",
     "memory_references": "memoryReferences",
     "skills": "skills",
-    "mcp": "mcp",
     "create_target": "createTarget",
     "llm_selection": "llmSelection",
     "workspace_mode": "workspaceMode",
@@ -379,18 +378,16 @@ class TurnRequestPreparer:
             "mastery_path_lease_managed": mastery_lease_managed,
             "mastery_session_mode": mastery_session_mode,
         }
-        # Which skills and MCP servers this conversation narrowed itself to,
-        # resolved the same way as the KB scope: an explicit key in
-        # the payload wins and is persisted below (an explicit empty list means
-        # "back to everything the workspace allows"), an absent key keeps what
-        # the conversation already chose so a reload does not widen its reach.
+        # Which skills this conversation narrowed itself to, resolved the same
+        # way as the KB scope: an explicit key in the payload wins and is
+        # persisted below (an explicit empty list means "back to everything the
+        # workspace allows"), an absent key keeps what the conversation already
+        # chose so a reload does not widen its reach.
         skills_explicit = "skills" in payload
-        mcp_explicit = "mcp" in payload
         selected_skills = list(
             (payload.get("skills") if skills_explicit else preferences.get("skills")) or []
         )
-        selected_mcp = list((payload.get("mcp") if mcp_explicit else preferences.get("mcp")) or [])
-        payload = {**payload, "skills": selected_skills, "mcp": selected_mcp}
+        payload = {**payload, "skills": selected_skills}
         raw_llm_selection = payload.get("llm_selection")
         if raw_llm_selection is None:
             raw_llm_selection = preferences.get("llm_selection")
@@ -624,8 +621,6 @@ class TurnRequestPreparer:
             preference_update["create_target"] = payload.get("create_target") or ""
         if skills_explicit:
             preference_update["skills"] = selected_skills
-        if mcp_explicit:
-            preference_update["mcp"] = selected_mcp
         from .resource_reuse import apply_resource_reuse
 
         apply_resource_reuse(preference_update, resource_reuse, persistent_kbs)

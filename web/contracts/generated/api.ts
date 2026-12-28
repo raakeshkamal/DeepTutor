@@ -3551,23 +3551,6 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
-  readonly "/api/space/mcp/servers": {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    /** Space Mcp Servers */
-    readonly get: operations["space_mcp_servers_api_space_mcp_servers_get"];
-    readonly put?: never;
-    readonly post?: never;
-    readonly delete?: never;
-    readonly options?: never;
-    readonly head?: never;
-    readonly patch?: never;
-    readonly trace?: never;
-  };
   readonly "/api/subagents/settings": {
     readonly parameters: {
       readonly query?: never;
@@ -4003,11 +3986,6 @@ export interface components {
     };
     /** ComposerControls */
     readonly ComposerControls: {
-      /**
-       * Mcp
-       * @default true
-       */
-      readonly mcp: boolean;
       /**
        * Preferences
        * @default true
@@ -5489,8 +5467,6 @@ export interface components {
       readonly mastery_session_mode: string | null;
       /** @default null */
       readonly mastery_skip: components["schemas"]["MasteryCardSkip"] | null;
-      /** Mcp */
-      readonly mcp?: readonly string[];
       /** Memory References */
       readonly memory_references?: readonly (
         "recent" | "profile" | "scope" | "preferences" | "summary"
@@ -13348,28 +13324,6 @@ export interface operations {
     };
   };
   readonly workspace_resources_api_settings_workspace_resources_get: {
-    readonly parameters: {
-      readonly query?: never;
-      readonly header?: never;
-      readonly path?: never;
-      readonly cookie?: never;
-    };
-    readonly requestBody?: never;
-    readonly responses: {
-      /** @description Successful Response */
-      readonly 200: {
-        headers: {
-          readonly [name: string]: unknown;
-        };
-        content: {
-          readonly "application/json": {
-            readonly [key: string]: unknown;
-          };
-        };
-      };
-    };
-  };
-  readonly space_mcp_servers_api_space_mcp_servers_get: {
     readonly parameters: {
       readonly query?: never;
       readonly header?: never;

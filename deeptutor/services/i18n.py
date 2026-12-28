@@ -24,39 +24,6 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "api.soul_library_not_found": "Soul '{name}' not found in library",
         "api.soul_not_found": "Soul not found",
         "api.tool_not_found": "Tool '{name}' not found",
-        "cli_apps.abi_mismatch": (
-            "The CLI app {app!r} was installed for {installed} but this runtime is "
-            "{current}. An administrator needs to reinstall it."
-        ),
-        "cli_apps.args_required": (
-            "{tool} needs an 'args' array — one command-line argument per element."
-        ),
-        "cli_apps.entry_admin_only": (
-            "CLI apps are installed by an administrator; ask yours to add this one."
-        ),
-        "cli_apps.install_in_progress": "That app is already being installed.",
-        "cli_apps.not_in_catalog": "No CLI app named {id!r} in the catalog.",
-        "cli_apps.not_installed": (
-            "The CLI app {app!r} is not installed on this deployment any more."
-        ),
-        "cli_apps.still_running": "{app} is still running ({seconds}s)",
-        "mcp.configure_command_or_url": "Server {name!r}: configure either a command (stdio) or a url.",
-        "mcp.configure_before_testing": "Configure either a command (stdio) or a url before testing.",
-        "mcp.server_error": "Server {name!r}: {error}",
-        "mcp.server_missing": "No server named {name!r} in your list.",
-        "mcp.not_oauth": "This server does not use OAuth; give it a credential instead.",
-        "mcp.oauth_callback_incomplete": "The authorization response was incomplete.",
-        "mcp.oauth_callback_unknown": "That authorization has expired or already completed. Start it again.",
-        "mcp.oauth_done": "Authorized. You can close this tab.",
-        "mcp.oauth_failed": "Authorization failed.",
-        "mcp.catalog_entry_missing": "No MCP service named {id!r} in the catalog.",
-        "mcp.entry_admin_only": (
-            "This service runs as a local command and can only be added by an administrator."
-        ),
-        "mcp.tool_not_available": (
-            "This tool is not available in this conversation. "
-            "Only the tools listed in the prompt can be called."
-        ),
         "sandbox.command_blocked": "Error: command blocked by safety guard (dangerous pattern).",
         "sandbox.disabled_for_account": "Code execution is disabled for your account.",
         "sandbox.no_backend": "no sandbox backend available",

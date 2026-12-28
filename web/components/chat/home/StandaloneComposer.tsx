@@ -177,8 +177,8 @@ interface StandaloneComposerProps {
   llmSelection?: LLMSelection | null;
   onLLMSelectionChange?: (selection: LLMSelection | null) => void;
   /**
-   * Which of the workspace's skills and MCP servers this conversation narrows
-   * itself to, and what there is to narrow. Session-level like the KB scope above: pass the trio and the "+" menu grows the Skills and MCP entries,
+   * Which of the workspace's skills this conversation narrows
+   * itself to, and what there is to narrow. Session-level like the KB scope above: pass the pair
    * omit it and the conversation keeps inheriting its workspace untouched.
    * `ChatComposer` needs both halves — it hides an entry whose catalog is
    * empty — which is why a surface that passed neither showed no picker at all
@@ -717,10 +717,9 @@ function StandaloneComposerImpl({
       applyKnowledgeBases(retainedKnowledgeBases(selectedKnowledgeBases, agentNameSet, resourceReuse.policy));
       if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
       if (onResourceSelectionChange) {
-        const current = resourceSelection ?? { skills: [], mcp: [] };
+        const current = resourceSelection ?? { skills: [] };
         onResourceSelectionChange({
           skills: resourceReuse.policy.skills ? current.skills : [],
-          mcp: resourceReuse.policy.mcp ? current.mcp : [],
         });
       }
     },

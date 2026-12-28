@@ -9,7 +9,7 @@ export interface LeadToken {
   key: string;
   icon: LucideIcon;
   label: string;
-  /** What sort of thing it is, for the remove hint: "Skills", "MCP". */
+  /** What sort of thing it is, for the remove hint: "Skills". */
   kind: string;
   /** Shown before the label in a different type treatment — only create
    *  mode's "Create Skill" chip uses this today. */

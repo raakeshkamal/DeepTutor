@@ -535,9 +535,7 @@ def _install_request_workspace(request) -> None:
             params.get("skill_workspace", "") if path.startswith("/api/skills") else ""
         )
         library_workspace.set(skill_workspace)
-        catalog_management = library_request.get() or path.startswith(
-            ("/api/skills", "/api/space/mcp")
-        )
+        catalog_management = library_request.get() or path.startswith("/api/skills")
         management = path.startswith(
             ("/api/settings", "/api/auth", "/api/multi-user", "/api/task-board")
         )

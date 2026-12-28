@@ -140,9 +140,9 @@ type ToolDescriptor = {
  * query). Falls back to a humanized tool name + generic mark for unknown
  * tools so new tools still read sensibly without a code change.
  *
- * `provider` short-circuits the switch for tools that come from an MCP server
+ * `provider` short-circuits the switch for tools that come from an external provider
  * or an installed CLI app. Their names are *generated*, so the fallback would
- * title-case a machine string — "Mcp Wolfram Wolframalpha" — and tell the reader
+ * title-case a machine string and tell the reader
  * neither which service is being used nor what it was asked to do.
  */
 function describeToolCall(
@@ -1054,7 +1054,7 @@ function TraceRowItem({
     isToolRow && toolName
       ? describeToolCall(toolName, toolArgs, t, provider)
       : null;
-  // What the provider last said about its own progress. Only MCP servers and
+  // What the provider last said about its own progress. Only external providers and
   // CLI apps publish these, and only while the call is open.
   const liveStatus = active ? getLatestToolProgress(callEvents) : "";
 

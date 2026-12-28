@@ -84,7 +84,6 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
     reading_references: input.readingReferences ?? [],
     memory_references: input.memoryReferences ?? [],
     skills: input.skills ?? [],
-    mcp: input.mcp ?? [],
     llm_selection: input.llmSelection ?? null,
     workspace_mode: input.workspaceMode ?? null,
     mastery_path_id: input.masteryPathId ?? null,

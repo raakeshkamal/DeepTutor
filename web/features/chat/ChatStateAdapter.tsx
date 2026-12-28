@@ -174,16 +174,15 @@ export interface SendMessageOptions {
   noteGeneration?: { block_id: string; kind?: string } | null;
 }
 
-/** Per-conversation narrowing of the workspace's skill and MCP selections.
- *  Both lists are intersected with what the workspace allows, never added to
- *  it, so a conversation can only ever reach less than its workspace. */
+/** Per-conversation narrowing of the workspace's skill selection.
+ *  It is intersected with what the workspace allows, never added to it, so a
+ *  conversation can only ever reach less than its workspace. */
 export interface ResourceSelection {
   skills: string[];
-  mcp: string[];
 }
 
 export function emptyResourceSelection(): ResourceSelection {
-  return { skills: [], mcp: [] };
+  return { skills: [] };
 }
 
 /**
@@ -240,9 +239,9 @@ export interface ChatState {
    *  that changed it mid-way would hand itself tools its kind withholds. */
   masterySessionMode: string | null;
   workspaceId: string | null;
-  /** Skills and MCP servers this conversation narrowed itself to. Empty means
-   *  inherit — everything the workspace allows — which is what a conversation
-   *  that never opened the pickers keeps sending. */
+  /** Skills this conversation narrowed itself to. Empty means inherit —
+   *  everything the workspace allows — which is what a conversation that never
+   *  opened the picker keeps sending. */
   resourceSelection: ResourceSelection;
   messages: MessageItem[];
   /** Full server-side count when the session loaded as a page; null when unknown. */
@@ -3149,7 +3148,6 @@ export function ChatStateAdapterProvider({
         workspaceId: session.preferences?.workspace_id || null,
         resourceSelection: {
           skills: asStringArray(session.preferences?.skills),
-          mcp: asStringArray(session.preferences?.mcp),
         },
         // Historical `preferences.language` is only the last turn's account
         // default. The dedicated selector is the durable conversation choice.
@@ -3451,7 +3449,7 @@ export function ChatStateAdapterProvider({
         (effectiveTimedMediaId ? { timed_media_id: effectiveTimedMediaId } : {});
       const snapshotConfig = effectiveConfig;
       const requestSnapshot: MessageRequestSnapshot = replaySnapshot ? { ...replaySnapshot } : {
-        resourceSelection: {skills:[...effectiveResources.skills],mcp:[...effectiveResources.mcp]},
+        resourceSelection: {skills:[...effectiveResources.skills]},
         content,
         capability: effectiveCapability,
         workspaceMode: effectiveWorkspaceMode,
@@ -3604,7 +3602,6 @@ export function ChatStateAdapterProvider({
         workspaceMode: effectiveWorkspaceMode ?? "",
         knowledgeBases: effectiveKnowledgeBases,
         skills: effectiveResources.skills,
-        mcp: effectiveResources.mcp,
         sessionId: session.sessionId,
         // Existing sessions inherit server ownership; new drafts declare it once.
         ...(!session.sessionId ? {

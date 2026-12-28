@@ -282,7 +282,6 @@ class TurnExecutor:
         resource_scope.enter_context(
             turn_resource_selection(
                 skills=list(payload.get("skills") or []),
-                mcp=list(payload.get("mcp") or []),
             )
         )
         try:

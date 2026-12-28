@@ -19,10 +19,9 @@ class WorkspaceResources(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     skills: list[StrictStr] | None = Field(default=None, max_length=1000)
-    mcp: list[StrictStr] | None = Field(default=None, max_length=1000)
     knowledge_bases: list[StrictStr] | None = Field(default=None, max_length=1000)
 
-    @field_validator("skills", "mcp", "knowledge_bases")
+    @field_validator("skills", "knowledge_bases")
     @classmethod
     def clean_ids(cls, values):
         if values is None:
@@ -41,9 +40,9 @@ _turn_selection: ContextVar[dict[str, list[str]]] = ContextVar(
 
 @contextmanager
 def turn_resource_selection(
-    *, skills: list[str] | None = None, mcp: list[str] | None = None
+    *, skills: list[str] | None = None
 ) -> Iterator[None]:
-    """Narrow the running turn to the skills and MCP servers it selected.
+    """Narrow the running turn to the skills it selected.
 
     A turn selection only ever intersects the workspace allowlist: the composer
     lets a conversation read less than its workspace permits, never more. An
@@ -52,7 +51,7 @@ def turn_resource_selection(
     """
     narrowed = {
         kind: list(dict.fromkeys(values))
-        for kind, values in (("skills", skills), ("mcp", mcp))
+        for kind, values in (("skills", skills),)
         if values
     }
     token = _turn_selection.set(narrowed)
@@ -109,12 +108,6 @@ def validate_resources(value, *, previous=None, workspace_id="") -> dict:
 
 
 def resource_catalog(*, workspace_id: str = "") -> dict:
-    from deeptutor.multi_user.context import get_current_user
-    from deeptutor.multi_user.paths import current_owner_id
-    from deeptutor.multi_user.tool_access import allowed_mcp_tools
-    from deeptutor.services.mcp.config import load_mcp_config
-    from deeptutor.services.mcp.manager import wrapped_tool_name
-    from deeptutor.services.mcp.user_config import load_user_mcp_config
     from deeptutor.services.skill.runtime import skill_sources
     from deeptutor.services.workspace.knowledge import knowledge_catalog
 
@@ -134,31 +127,7 @@ def resource_catalog(*, workspace_id: str = "") -> dict:
                 }
             )
 
-    shared = load_mcp_config()
-    grant = allowed_mcp_tools()
-    mcp = []
-    for name, cfg in shared.servers.items():
-        prefix = wrapped_tool_name(name, "")
-        if (
-            not get_current_user().is_admin
-            and grant is not None
-            and not any(n.startswith(prefix) for n in grant)
-        ):
-            continue
-        mcp.append(
-            {
-                "id": f"deployment:{name}",
-                "name": name,
-                "source": "deployment",
-                "available": cfg.enabled,
-            }
-        )
-    owned, _ = load_user_mcp_config(current_owner_id())
-    mcp.extend(
-        {"id": f"account:{name}", "name": name, "source": "account", "available": cfg.enabled}
-        for name, cfg in owned.servers.items()
-    )
-    return {"skills": skills, "mcp": mcp, "knowledge_bases": knowledge_catalog()}
+    return {"skills": skills, "knowledge_bases": knowledge_catalog()}
 
 
 def resource_usage(kind: str, resource_id: str, *, skill_workspace: str = "") -> list[dict]:
@@ -170,7 +139,7 @@ def resource_usage(kind: str, resource_id: str, *, skill_workspace: str = "") ->
         parse_kb_id,
     )
 
-    if kind not in {"skills", "mcp", "knowledge_bases"}:
+    if kind not in {"skills", "knowledge_bases"}:
         raise WorkspaceError("Unknown resource type.")
     rows = get_content_workspace_service().list_workspaces()
     result = []

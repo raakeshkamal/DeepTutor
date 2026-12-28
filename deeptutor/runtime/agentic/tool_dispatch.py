@@ -582,7 +582,7 @@ def _drop_server_owned_args(tool_args: dict[str, Any]) -> dict[str, Any]:
     answering it correctly turned out to mean reimplementing JSON Schema
     (`properties`, `allOf`, `$ref`, `patternProperties`, `additionalProperties`
     defaults) for no security gain. Adapter arguments that happen not to be
-    reserved are left alone, so an MCP server publishing `_id` keeps working.
+    reserved are left alone, so a tool publishing `_id` keeps working.
     """
 
     if not any(str(key) in RESERVED_ARGUMENT_NAMES for key in tool_args):
@@ -673,8 +673,8 @@ def _build_per_tool_trace_meta(
     for tool_index, (tool_call_id, tool_name, _exec_args) in enumerate(prepared):
         # Which external provider is about to run, if any. Resolved here, from
         # the tool object, because it is the only place that knows — the UI would
-        # otherwise have to recover it by parsing ``mcp_<server>_<tool>``, which
-        # is ambiguous as soon as a server's own name contains an underscore.
+        # otherwise have to recover it from the tool object itself.
+        # The identity is read from the tool object.
         source, provider = _provider_of(registry, tool_name)
         trace_call_id = new_call_id(f"{trace_id_prefix}-{iteration_index}-tool-{tool_index}")
         base_meta = build_trace_metadata(

@@ -30,7 +30,6 @@ export interface StartTurnInput {
   readingReferences?: ReadingReference[];
   memoryReferences?: MemoryReferences;
   skills?: string[];
-  mcp?: string[];
   llmSelection?: LLMSelection | null;
   workspaceMode?: string | null;
   masteryPathId?: string | null;

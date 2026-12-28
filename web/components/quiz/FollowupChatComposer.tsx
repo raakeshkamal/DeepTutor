@@ -162,7 +162,6 @@ function FollowupChatComposerImpl({
         questionNotebookReferences: submission.questionNotebookReferences,
         llmSelection: submission.llmSelection,
         skills: thread.resourceSelection.skills,
-        mcp: thread.resourceSelection.mcp,
       });
     },
     [

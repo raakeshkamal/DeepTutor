@@ -237,16 +237,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Failed to close application container: {e}")
 
-    # Close MCP server connections. Each one owns an AsyncExitStack inside its
-    # own task, so they must be torn down here rather than left to interpreter
-    # exit (stdio servers would otherwise leak child processes).
-    try:
-        from deeptutor.services.mcp import get_mcp_manager
-
-        await get_mcp_manager().shutdown()
-        logger.info("MCP connections closed")
-    except Exception as e:
-        logger.warning(f"Failed to close MCP connections: {e}")
 
     # Stop EventBus
     try:

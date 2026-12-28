@@ -81,7 +81,7 @@ test("the mastery composer pins its action and renders no action menu", () => {
   assert.match(sessionHook, /capability: MASTERY_CAPABILITY_VALUE/);
 });
 
-test("the mastery composer reuses Chat's skill and MCP pickers", () => {
+test("the mastery composer reuses Chat's skill picker", () => {
   const source = fs.readFileSync(
     path.join(process.cwd(), "components/space/learning/MasteryComposer.tsx"),
     "utf8",

@@ -373,7 +373,7 @@ export default memo(function ChatComposer({
   replyLanguageDisabled?: boolean;
   onReplyLanguageChange?: (value: string) => void;
   /**
-   * Skill / MCP narrowing for this conversation. Supplied together: the
+   * Skill narrowing for this conversation. Supplied together: the
    * catalog is what may be picked (already clipped to what the workspace
    * allows) and the selection is what was picked, where empty means the
    * conversation inherits everything. Surfaces without a rail omit all three
@@ -1063,17 +1063,6 @@ export default memo(function ChatComposer({
               onResourceSelectionChange({
                 ...resourceSelection,
                 skills: resourceSelection.skills.filter((value) => value !== id),
-              }),
-          })),
-          ...resourceSelection.mcp.map((id): LeadToken => ({
-            key: `mcp:${id}`,
-            icon: Plug,
-            kind: t("composer.tray.connectors"),
-            label: resourceCatalog?.mcp.find((option) => option.id === id)?.name || id,
-            onRemove: () =>
-              onResourceSelectionChange({
-                ...resourceSelection,
-                mcp: resourceSelection.mcp.filter((value) => value !== id),
               }),
           })),
         ]

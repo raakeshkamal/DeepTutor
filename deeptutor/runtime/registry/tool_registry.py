@@ -50,12 +50,9 @@ class ToolRegistry:
         logger.debug("Registered tool: %s", name)
 
     def unregister(self, name: str) -> None:
-        """Remove a tool (no-op when absent). Used by MCP reloads."""
+        """Remove a tool (no-op when absent)."""
         self._tools.pop(name, None)
 
-    def deferred_tools(self) -> list[BaseTool]:
-        """Tools flagged for progressive disclosure (see ``BaseTool.deferred``)."""
-        return [t for t in self._tools.values() if getattr(t, "deferred", False)]
 
     def load_builtins(self) -> None:
         """Register import-cheap descriptors for all built-in tools."""
@@ -183,7 +180,7 @@ class ToolRegistry:
 
         ``name`` (the tool to run) is positional-only so it never collides
         with a tool argument that happens to also be called ``name`` — e.g.
-        ``read_skill(name=...)`` or an MCP tool whose schema declares a
+        ``read_skill(name=...)`` or a tool whose schema declares a
         ``name`` parameter. All callers already pass the tool name
         positionally.
         """

@@ -1672,64 +1672,6 @@ class ReadSkillTool(_PromptHintsMixin, BaseTool):
         )
 
 
-class LoadToolsTool(_PromptHintsMixin, BaseTool):
-    """Load deferred (Extended) tools' schemas into the current session.
-
-    The ``_tool_loader`` kwarg is injected server-side by the chat pipeline
-    (a per-turn :class:`DeferredToolLoader`); the LLM only supplies
-    ``names``.
-    """
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="load_tools",
-            description=(
-                "Load one or more Extended Tools (listed in the Extended "
-                "Tools section) so they become callable. Call this BEFORE "
-                "using any extended tool; loaded tools stay available for "
-                "the rest of the session."
-            ),
-            parameters=[
-                ToolParameter(
-                    name="names",
-                    type="array",
-                    description=(
-                        "Exact tool names to load, as listed in the Extended Tools section."
-                    ),
-                    items={"type": "string"},
-                ),
-            ],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        loader = kwargs.get("_tool_loader")
-        names = kwargs.get("names")
-        if loader is None:
-            return ToolResult(
-                content="(load_tools is unavailable in this context)",
-                success=False,
-            )
-        if not isinstance(names, list) or not names:
-            raise ValueError("load_tools requires a non-empty `names` array.")
-        outcome = loader.load(names)
-        parts: list[str] = []
-        if outcome["loaded"]:
-            parts.append("Loaded (now callable): " + ", ".join(outcome["loaded"]))
-        if outcome["already_loaded"]:
-            parts.append("Already loaded: " + ", ".join(outcome["already_loaded"]))
-        if outcome["unknown"]:
-            parts.append(
-                "Unknown: "
-                + ", ".join(outcome["unknown"])
-                + " (use exact names from the Extended Tools section)"
-            )
-        return ToolResult(
-            content="\n".join(parts) or "(nothing to load)",
-            success=not outcome["unknown"] or bool(outcome["loaded"]),
-            metadata=outcome,
-        )
-
-
 # Compatibility surface for callers that enumerate implementation classes
 # (notably the Settings API).  The sequence itself is import-cheap; classes are
 # resolved one at a time while it is iterated.  Runtime registration uses the
@@ -1781,7 +1723,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
     "web_fetch",
     "github",
     "exec",
-    "load_tools",
     "ask_user",
     "mastery_topics",
     "mastery_sessions",
@@ -1828,7 +1769,6 @@ __all__ = [
     "QuestionBankTool",
     "ZoteroSearchToolWrapper",
     "RAGTool",
-    "LoadToolsTool",
     "ReadMemoryTool",
     "ReadSkillTool",
     "ReadSourceTool",

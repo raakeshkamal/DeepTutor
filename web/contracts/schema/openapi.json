@@ -612,11 +612,6 @@
       "ComposerControls": {
         "additionalProperties": false,
         "properties": {
-          "mcp": {
-            "default": true,
-            "title": "Mcp",
-            "type": "boolean"
-          },
           "preferences": {
             "default": true,
             "title": "Preferences",
@@ -3944,13 +3939,6 @@
               }
             ],
             "default": null
-          },
-          "mcp": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Mcp",
-            "type": "array"
           },
           "memory_references": {
             "items": {
@@ -19562,26 +19550,6 @@
           }
         },
         "summary": "Workspace Resources"
-      }
-    },
-    "/api/space/mcp/servers": {
-      "get": {
-        "operationId": "space_mcp_servers_api_space_mcp_servers_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Space Mcp Servers Api Space Mcp Servers Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Space Mcp Servers"
       }
     },
     "/api/subagents/settings": {

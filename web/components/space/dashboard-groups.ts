@@ -21,7 +21,6 @@ export type DashKey =
   | "journal"
   | "question_bank"
   | "skills"
-  | "mcp"
   | "cli_apps"
   | "whisper";
 

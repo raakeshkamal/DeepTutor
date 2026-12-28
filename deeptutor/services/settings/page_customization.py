@@ -18,7 +18,6 @@ class StarterPrompt(BaseModel):
 class ComposerControls(BaseModel):
     model_config = ConfigDict(extra="forbid")
     skills: bool = True
-    mcp: bool = True
     preferences: bool = True
 
 

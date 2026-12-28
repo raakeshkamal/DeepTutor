@@ -630,7 +630,6 @@ def _request_snapshot_metadata(
         "bookReferences": list(book_references),
         "memoryReferences": list(memory_references),
         "skills": _string_list(payload.get("skills")),
-        "mcp": _string_list(payload.get("mcp")),
     }
     for payload_key, snapshot_key in (
         ("workspace_id", "workspaceId"),

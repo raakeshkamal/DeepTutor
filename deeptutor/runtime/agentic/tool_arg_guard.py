@@ -99,7 +99,7 @@ def required_args(definition: ToolDefinition) -> list[RequiredArg]:
     so treating it as required would reject calls the tool can serve.
 
     Handles both schema flavours: ``raw_parameters`` (verbatim JSON Schema,
-    used by MCP adapters) and the :class:`ToolParameter` rows built-ins
+    used by adapter tools) and the :class:`ToolParameter` rows built-ins
     declare.
     """
     raw = definition.raw_parameters

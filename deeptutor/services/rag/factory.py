@@ -4,7 +4,7 @@ Selects a KB's index/retrieve engine by provider name. Three pipelines ship
 today:
 
 * ``llamaindex`` (default) — local vector retrieval with hybrid BM25 fusion.
-* ``pageindex``           — PageIndex Cloud (deployment credential + MCP tools).
+* ``pageindex``           — PageIndex Cloud (deployment credential).
 * ``pageindex-oss``       — local PageIndex library using the active chat LLM.
 * ``graphrag``            — local knowledge-graph retrieval (microsoft/graphrag);
                             optional dependency, ``pip install 'deeptutor[graphrag]'``.

@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { m, type MotionStyle } from "framer-motion";
 import { createElement, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, PencilRuler, Plug, Plus, Shapes, UserRound, Wand2 } from "lucide-react";
+import { ArrowUpRight, PencilRuler, Plus, Shapes, Wand2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/shared/ui/Tooltip";
-import { SPACE_MCP_SURFACE, loadMcpSurface } from "@/components/mcp/surface";
-import { mcpRowStatus, type McpServerStatus, type McpStoreState } from "@/lib/mcp-api";
 import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import type { ResourceSelection } from "@/features/chat/ChatStateAdapter";
 import type { WorkspaceResourceOption } from "@/lib/workspaces-api";
@@ -22,71 +20,13 @@ import {
   TraySearch,
   type TrayPlacement,
 } from "./ComposerTrayMenu";
-import { ConnectorHubIcon, SkillDeckIcon, modeIcon } from "./ComposerIcons";
+import { SkillDeckIcon, modeIcon } from "./ComposerIcons";
 import type { ComposerControls } from "@/lib/page-customization";
 import { useTrayFold } from "./ComposerTrayFold";
 import { CREATE_KINDS, CREATION_KIND_ORDER, type CreationKind } from "@/lib/creations";
 
-const STATUS_DOT: Record<McpServerStatus, string> = {
-  connected: "bg-emerald-500",
-  connecting: "bg-amber-400",
-  error: "bg-red-500",
-  needs_auth: "bg-amber-400",
-  disabled: "bg-[var(--border)]",
-};
-
-const STATUS_LABEL: Record<McpServerStatus, string> = {
-  connected: "Connected",
-  connecting: "Connecting",
-  error: "Error",
-  needs_auth: "Needs authorization",
-  disabled: "Disabled",
-};
-
 /** Long lists get a search box; short ones are faster to scan. */
 const SEARCH_FROM = 7;
-
-interface Connector {
-  option: WorkspaceResourceOption;
-  status: McpServerStatus;
-  tools: number;
-  error: string;
-}
-
-/** Each catalog server's live state, read from the account's MCP store. */
-function useConnectors(options: WorkspaceResourceOption[]): Connector[] {
-  const [state, setState] = useState<McpStoreState | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void loadMcpSurface(SPACE_MCP_SURFACE)
-      .then((next) => {
-        if (alive) setState(next);
-      })
-      // Without the store the tray still lists the servers, just without state.
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return useMemo(
-    () =>
-      options.map((option) => {
-        const [origin, ...rest] = option.id.split(":");
-        const name = rest.join(":") || option.name;
-        const rows = origin === "deployment" ? state?.user?.deployment.status : state?.status;
-        const row = rows?.find((entry) => entry.name === name);
-        const config = origin === "account" ? state?.servers[name] : undefined;
-        const status: McpServerStatus =
-          option.available === false
-            ? "disabled"
-            : config
-              ? mcpRowStatus(config, row)
-              : (row?.status ?? "connecting");
-        return { option, status, tools: row?.tools.length ?? 0, error: row?.error ?? "" };
-      }),
-    [options, state],
-  );
-}
 
 export interface TrayResources {
   catalog: ComposerResourceCatalog;
@@ -173,7 +113,6 @@ export function ComposerTray({
       <div id={rowId} className="dt-tray-bar" inert={fold.away}>
         {mode && <ModeMenu {...mode} placement={placement} />}
         {resources && controls?.skills !== false && <SkillsMenu {...resources} placement={placement} />}
-        {resources && controls?.mcp !== false && <ConnectorsMenu {...resources} placement={placement} />}
         {create && controls?.create !== false && <CreateMenu {...create} placement={placement} />}
         {end}
       </div>
@@ -301,84 +240,6 @@ function SkillList({
         <TrayReuse kinds={["skills"]} />
       </TrayFoot>
     </>
-  );
-}
-
-function ConnectorsMenu({ catalog, selection, onChange, placement }: TrayResources & { placement: TrayPlacement }) {
-  const { t } = useTranslation();
-  const connectors = useConnectors(catalog.mcp);
-  const count = selection.mcp.length;
-  return (
-    <TrayMenu
-      icon={<Plug size={14} strokeWidth={1.7} className="shrink-0" />}
-      label={t("composer.tray.connectors")}
-      // Said the way Skills says it; how each server is doing is the dots' job.
-      value={count ? t("composer.tray.referenced", { count }) : t("composer.tray.allConnectors")}
-      active={count > 0}
-      dots={
-        connectors.length > 0 && (
-          <span aria-hidden className="dt-tray-dots">
-            {connectors.slice(0, 4).map((item) => (
-              <span key={item.option.id} className={`dt-tray-status ${STATUS_DOT[item.status]}`} />
-            ))}
-          </span>
-        )
-      }
-      fold
-      placement={placement}
-    >
-      {(close) => (
-        <>
-          <TrayList label={t("composer.tray.connectors")} multi>
-            {connectors.length > 0 && (
-              <TrayOption
-                selected={!count}
-                onSelect={() => onChange({ ...selection, mcp: [] })}
-                leading={<ConnectorHubIcon size={16} strokeWidth={1.6} />}
-                title={t("composer.tray.allConnectors")}
-                meta={t("composer.tray.allConnectorsHint")}
-              />
-            )}
-            {connectors.map((item) => {
-              const checked = selection.mcp.includes(item.option.id);
-              return (
-                <TrayOption
-                  key={item.option.id}
-                  selected={checked}
-                  disabled={item.status === "disabled"}
-                  onSelect={() =>
-                    onChange({
-                      ...selection,
-                      mcp: checked
-                        ? selection.mcp.filter((id) => id !== item.option.id)
-                        : [...selection.mcp, item.option.id],
-                    })
-                  }
-                  leading={
-                    <>
-                      <Plug size={14} strokeWidth={1.7} />
-                      <span className={`dt-tray-lead-status ${STATUS_DOT[item.status]}`} />
-                    </>
-                  }
-                  title={item.option.name}
-                  meta={
-                    item.status === "connected"
-                      ? t("composer.tray.tools", { count: item.tools })
-                      : item.status === "error" && item.error
-                        ? item.error
-                        : t(STATUS_LABEL[item.status])
-                  }
-                />
-              );
-            })}
-            {!connectors.length && <p className="dt-tray-empty">{t("composer.tray.noConnectors")}</p>}
-          </TrayList>
-          <TrayFoot>
-            <TrayReuse kinds={["mcp"]} />
-          </TrayFoot>
-        </>
-      )}
-    </TrayMenu>
   );
 }
 

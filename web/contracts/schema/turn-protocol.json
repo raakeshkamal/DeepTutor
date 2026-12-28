@@ -1007,13 +1007,6 @@
           ],
           "default": null
         },
-        "mcp": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Mcp",
-          "type": "array"
-        },
         "memory_references": {
           "items": {
             "enum": [

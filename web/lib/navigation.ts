@@ -7,7 +7,6 @@ export const PERSONALIZATION_ROOTS = [
   '/personalization',
   '/agents',
   '/space/skills',
-  '/space/mcp',
   '/space/cli-apps',
   '/memory',
 ] as const

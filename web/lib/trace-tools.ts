@@ -7,26 +7,11 @@
  *
  * The provider identity is *read* from trace metadata (`tool_source` /
  * `tool_provider`, stamped by the tool dispatcher from the tool object itself),
- * never recovered by parsing the tool name. `mcp_<server>_<tool>` has no
- * unambiguous split once a server's own name contains an underscore, and
- * guessing wrong renames the tool in front of the reader.
+ * never recovered by parsing the tool name.
  */
 
-/** Which external provider a tool belongs to. `source` is `"mcp"` or `"cli"`. */
+/** Which external provider a tool belongs to. */
 export type ToolProvider = { source: string; id: string };
-
-/**
- * The bare tool name inside an MCP server, e.g. `WolframAlpha`.
- *
- * Stripped with the server id rather than by splitting on underscores. Falls
- * back to the full name when the prefix does not match, so a renamed server or
- * an unexpected shape degrades to something true rather than something mangled.
- */
-export function mcpToolLabel(toolName: string, serverId: string): string {
-  if (!serverId) return toolName;
-  const prefix = `mcp_${serverId}_`;
-  return toolName.startsWith(prefix) ? toolName.slice(prefix.length) : toolName;
-}
 
 /**
  * A CLI app invocation's arguments, as one display line.
@@ -74,16 +59,16 @@ export type ProviderRow = {
 };
 
 /**
- * How to label a tool call that came from an MCP server or a CLI app, or `null`
+ * How to label a tool call that came from a CLI app, or `null`
  * when it is neither.
  *
  * Returned as data — a glyph *name*, not a component — so the whole decision is
  * testable without rendering, while the hand-drawn marks stay in the view.
  *
- * Both cases put the thing the reader recognises in the verb (the service, the
- * app) and the specific action in the trailing detail. Without this the row
- * falls through to title-casing a generated name: `mcp_wolfram_WolframAlpha`
- * becomes "Mcp Wolfram Wolframalpha", which names neither.
+ * It puts the thing the reader recognises in the verb (the app) and the
+ * specific action in the trailing detail. Without this the row
+ * falls through to title-casing a generated name, which names the action
+ * but not the app.
  */
 export function describeProviderTool(
   toolName: string,
@@ -92,14 +77,6 @@ export function describeProviderTool(
   t: (key: string, opts?: Record<string, unknown>) => string,
 ): ProviderRow | null {
   if (!provider?.source) return null;
-  if (provider.source === "mcp") {
-    return {
-      glyph: "link",
-      verb: t("Using {{service}}", { service: provider.id || toolName }),
-      chip: mcpToolLabel(toolName, provider.id) || null,
-      mono: true,
-    };
-  }
   if (provider.source === "cli") {
     return {
       glyph: "command",

@@ -4,7 +4,6 @@ import { notifySessionsChanged } from '@/lib/session-events'
 
 export interface WorkspaceResources {
   skills: string[] | null
-  mcp: string[] | null
   knowledge_bases: string[] | null
 }
 

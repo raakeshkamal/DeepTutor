@@ -45,9 +45,6 @@ async def workspace_resources() -> dict:
     return {}
 
 
-@router.get("/api/space/mcp/servers")
-async def space_mcp_servers() -> dict:
-    return {"servers": {}}
 
 
 @router.get("/api/subagents/settings")

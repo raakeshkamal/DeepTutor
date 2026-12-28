@@ -28,7 +28,6 @@ const SEGMENT_COLORS: Record<string, string> = {
   messages: "#6366f1",
   system_prompt: "#0ea5e9",
   system_tools: "#14b8a6",
-  mcp_tools: "#10b981",
   tool_manifest: "#84cc16",
   extended_tools: "#f59e0b",
   memory: "#a855f7",

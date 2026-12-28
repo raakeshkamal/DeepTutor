@@ -220,14 +220,9 @@ class WorkspaceCatalogMixin:
                 )
 
     def _write_system_snapshot(self, root: Path) -> dict[str, Any]:
-        from deeptutor.multi_user.paths import SYSTEM_ROOT
         from deeptutor.services.workspace.snapshot import write_snapshot
 
-        paths = [self._paths().get_settings_dir() / "mcp.json"]
-        owner = _owner_id()
-        if re.fullmatch(r"[A-Za-z0-9_-]+", owner):
-            paths.append(SYSTEM_ROOT / "user-mcp" / f"{owner}.json")
-        return write_snapshot(root, self._paths().get_settings_dir(), mcp_paths=paths)
+        return write_snapshot(root, self._paths().get_settings_dir())
 
     def system_binding(self) -> WorkspaceBinding:
         self.assert_available()
@@ -296,7 +291,7 @@ class WorkspaceCatalogMixin:
                     "error": status.get("error", ""),
                     "instructions": row.get("instructions") or "",
                     "resources": row.get("resources")
-                    or {"skills": None, "mcp": None, "knowledge_bases": None},
+                    or {"skills": None, "knowledge_bases": None},
                 }
             )
         return sorted(result, key=lambda row: {"system": 0, "general": 1}.get(row["kind"], 2))

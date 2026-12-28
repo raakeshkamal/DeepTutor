@@ -42,7 +42,7 @@ def _pick(value: dict, fields: tuple[str, ...]) -> dict:
     }
 
 
-def build_snapshot(settings: Path, *, mcp_paths: list[Path] | None = None) -> dict:
+def build_snapshot(settings: Path) -> dict:
     catalog = _read(settings / "model_catalog.json")
     services = {}
     catalog_services = catalog.get("services")
@@ -90,56 +90,21 @@ def build_snapshot(settings: Path, *, mcp_paths: list[Path] | None = None) -> di
             "document_parsing_provider",
         ),
     )
-    servers = []
-    for path in mcp_paths or [settings / "mcp.json"]:
-        entries = _read(path).get("servers")
-        for name, entry in (entries if isinstance(entries, dict) else {}).items():
-            if not isinstance(entry, dict):
-                continue
-            servers.append(
-                {
-                    "name": name,
-                    "enabled": bool(entry.get("enabled", True)),
-                    "transport": entry.get("type")
-                    or ("stdio" if entry.get("command") else "streamableHttp"),
-                    "endpoint_origin": _origin(entry.get("url")),
-                    "authentication": "configured"
-                    if entry.get("auth") or entry.get("headers") or entry.get("env")
-                    else "none",
-                }
-            )
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "read_only_snapshot": True,
         "models": services,
         "interface": interface,
         "system": system,
-        "mcp": servers,
     }
 
 
-def write_snapshot(root: Path, settings: Path, *, mcp_paths: list[Path] | None = None) -> dict:
-    snapshot = build_snapshot(settings, mcp_paths=mcp_paths)
-    for dirname, filename, content in (
-        (
-            "settings",
-            "configuration.json",
-            {key: value for key, value in snapshot.items() if key != "mcp"},
-        ),
-        (
-            "mcp",
-            "servers.json",
-            {
-                "generated_at": snapshot["generated_at"],
-                "servers": snapshot["mcp"],
-                "read_only_snapshot": True,
-            },
-        ),
-    ):
-        folder = root / dirname
-        target = folder / filename
-        if folder.is_symlink() or target.is_symlink():
-            raise ValueError("System snapshot paths cannot be symbolic links.")
-        folder.mkdir(parents=True, exist_ok=True)
-        atomic_write_json(target, content)
+def write_snapshot(root: Path, settings: Path) -> dict:
+    snapshot = build_snapshot(settings)
+    folder = root / "settings"
+    target = folder / "configuration.json"
+    if folder.is_symlink() or target.is_symlink():
+        raise ValueError("System snapshot paths cannot be symbolic links.")
+    folder.mkdir(parents=True, exist_ok=True)
+    atomic_write_json(target, snapshot)
     return snapshot

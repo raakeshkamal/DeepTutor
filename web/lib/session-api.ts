@@ -111,10 +111,9 @@ export interface SessionPreferences {
   /** Create mode: the artifact kind ("skill") every turn of this
    *  conversation authors towards; "" / absent when not in create mode. */
   create_target?: string;
-  /** What this conversation narrowed its skill / MCP reach to. Absent or empty
+  /** What this conversation narrowed its skill reach to. Absent or empty
    *  means it inherits everything its workspace allows. */
   skills?: string[];
-  mcp?: string[];
   /** Edit-branching: maps a parent_message_id → the child id currently
    *  shown at that branch point. Missing keys default to the latest
    *  sibling (most recently created child). */
