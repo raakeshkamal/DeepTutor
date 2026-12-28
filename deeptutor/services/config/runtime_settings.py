@@ -108,11 +108,6 @@ CHAT_PRIOR_IMAGE_REINJECT_RANGE = (0, 20)
 
 DEFAULT_INTEGRATIONS_SETTINGS: dict[str, Any] = {
     "version": 2,
-    "pocketbase_url": "",
-    "pocketbase_port": 8090,
-    "pocketbase_external_url": "",
-    "pocketbase_admin_email": "",
-    "pocketbase_admin_password": "",
     "turn_coordination": {
         "backend": "memory",
         "redis_url": "",
@@ -575,11 +570,6 @@ class RuntimeSettingsService:
                 or system["next_public_api_base_external"]
                 or f"http://127.0.0.1:{system['backend_port']}"
             ),
-            "POCKETBASE_URL": integrations["pocketbase_url"],
-            "POCKETBASE_PORT": str(integrations["pocketbase_port"]),
-            "POCKETBASE_EXTERNAL_URL": integrations["pocketbase_external_url"],
-            "POCKETBASE_ADMIN_EMAIL": integrations["pocketbase_admin_email"],
-            "POCKETBASE_ADMIN_PASSWORD": integrations["pocketbase_admin_password"],
         }
 
     def export_environment(self, *, overwrite: bool = True) -> dict[str, str]:
@@ -701,16 +691,6 @@ class RuntimeSettingsService:
 
     def _apply_integrations_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
         payload = dict(settings)
-        if value := self._process_env_value("POCKETBASE_URL"):
-            payload["pocketbase_url"] = value
-        if value := self._process_env_value("POCKETBASE_PORT"):
-            payload["pocketbase_port"] = value
-        if value := self._process_env_value("POCKETBASE_EXTERNAL_URL"):
-            payload["pocketbase_external_url"] = value
-        if value := self._process_env_value("POCKETBASE_ADMIN_EMAIL"):
-            payload["pocketbase_admin_email"] = value
-        if value := self._process_env_value("POCKETBASE_ADMIN_PASSWORD"):
-            payload["pocketbase_admin_password"] = value
         coordination = dict(payload.get("turn_coordination") or {})
         if value := self._process_env_value("DEEPTUTOR_TURN_COORDINATION_BACKEND"):
             coordination["backend"] = value
@@ -957,11 +937,6 @@ class RuntimeSettingsService:
         key_prefix = _string(coordination.get("key_prefix")).strip(":") or "deeptutor"
         return {
             "version": 2,
-            "pocketbase_url": _string(settings.get("pocketbase_url")).rstrip("/"),
-            "pocketbase_port": _coerce_port(settings.get("pocketbase_port"), 8090),
-            "pocketbase_external_url": _string(settings.get("pocketbase_external_url")).rstrip("/"),
-            "pocketbase_admin_email": _string(settings.get("pocketbase_admin_email")),
-            "pocketbase_admin_password": _string(settings.get("pocketbase_admin_password")),
             "turn_coordination": {
                 "backend": backend,
                 "redis_url": _string(coordination.get("redis_url")),

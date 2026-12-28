@@ -127,8 +127,6 @@ def _classify(pid: int, name: str, cmdline: str, root_pid: int | None = None) ->
         return "web"
     if "uvicorn" in lowered or "deeptutor.api" in lowered:
         return "backend"
-    if "pocketbase" in lowered:
-        return "pocketbase"
     if "sandbox" in lowered:
         return "sandbox"
     return (name or "process").split(os.sep)[-1][:32] or "process"

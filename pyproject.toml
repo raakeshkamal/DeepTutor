@@ -70,7 +70,6 @@ dependencies = [
     "python-multipart>=0.0.6",
     "bcrypt>=4.0.0",
     "python-jose[cryptography]>=3.3.0",
-    "pocketbase>=0.12.0",
     "redis>=5.0.0,<7.0.0",
     "anthropic>=0.30.0",
     "dashscope>=1.14.0",

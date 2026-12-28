@@ -187,7 +187,6 @@ httpx==0.29.0
     #   litellm
     #   llama-index-core
     #   mcp
-    #   pocketbase
 httpx-sse==0.4.3
     # via
     #   dashscope
@@ -375,8 +374,6 @@ platformdirs==4.14.9
     # via
     #   banks
     #   llama-index-core
-pocketbase==0.17.3
-    # via deeptutor
 primp==2.0.1
     # via ddgs
 prompt-toolkit==3.0.53

@@ -383,22 +383,4 @@ def _with_historical_references(
                     refs = prefs[sid].setdefault("history_references", [])
                     if followup not in refs:
                         refs.append(followup)
-    from deeptutor.services.workspace.data_migration import _backend, _pocketbase_snapshot
-
-    if _backend() == "pocketbase" and prefs:
-        snapshot = _pocketbase_snapshot(list(prefs))
-        for row in snapshot["messages"]:
-            value = row.get("metadata_json") or {}
-            if isinstance(value, str):
-                try:
-                    value = json.loads(value)
-                except ValueError as exc:
-                    sid = row.get("session_id") or "unknown"
-                    _warn(
-                        warnings,
-                        f"Skipping unreadable PocketBase message metadata for session {sid}: {exc}",
-                    )
-                    continue
-            if row.get("session_id") in prefs:
-                collect(value, prefs[row["session_id"]], explicit[row["session_id"]])
     return [{**row, "preferences_json": json.dumps(prefs[row["id"]])} for row in sessions]
