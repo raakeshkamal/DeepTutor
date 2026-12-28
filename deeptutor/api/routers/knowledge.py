@@ -220,11 +220,6 @@ class SupportedFileTypesInfo(BaseModel):
     allow_any_extension: bool = False
 
 
-from deeptutor.services.config.lightrag_roles import (
-    LightRagIndexingSelection,
-    LightRagRoleModels,
-)
-
 
 class IndexingLLMSelectionRequest(BaseModel):
     """Secret-free catalog identity for an empty LightRAG knowledge base."""
@@ -1314,70 +1309,6 @@ async def update_llamaindex_pipeline_config(payload: LlamaIndexConfigUpdate):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-class GraphRagConfigUpdate(BaseModel):
-    """Partial update for GraphRAG query knobs (omitted fields kept)."""
-
-    response_type: str | None = None
-    community_level: int | None = None
-    dynamic_community_selection: bool | None = None
-
-
-class LightRagConfigUpdate(BaseModel):
-    """Partial update for LightRAG query + indexing knobs (omitted fields kept)."""
-
-    role_models: LightRagRoleModels | None = None
-    top_k: int | None = None
-    response_type: str | None = None
-    max_concurrent_files: int | None = None
-    llm_model_max_async: int | None = None
-    entity_extract_max_gleaning: int | None = None
-    llm_timeout: int | None = None
-    llm_profile_id: str | None = None
-    llm_model_id: str | None = None
-
-
-def _validate_lightrag_llm_selection(profile_id: str, model_id: str) -> None:
-    """Keep stored LightRAG references inside the configured model catalog."""
-    if bool(profile_id) != bool(model_id):
-        raise HTTPException(
-            status_code=422,
-            detail="LightRAG model selection requires both profile_id and model_id.",
-        )
-    if not profile_id:
-        return
-    try:
-        from deeptutor.services.config import get_model_catalog_service
-        from deeptutor.services.model_selection import (
-            LLMSelection,
-            apply_llm_selection_to_catalog,
-        )
-
-        selection = LLMSelection.from_payload({"profile_id": profile_id, "model_id": model_id})
-        apply_llm_selection_to_catalog(get_model_catalog_service().load(), selection)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
-
-
-class LightRagServerConfigUpdate(BaseModel):
-    """Reusable LightRAG Server defaults (individual KBs may override them)."""
-
-    server_url: str | None = None
-    api_key: str | None = None
-
-
-def _lightrag_server_config_payload() -> dict:
-    from deeptutor.services.config import get_runtime_settings_service
-
-    settings = get_runtime_settings_service().load_lightrag_server()
-    server_url = str(settings.get("server_url") or "")
-    api_key_set = bool(settings.get("api_key"))
-    return {
-        "server_url": server_url,
-        "api_key_set": api_key_set,
-        "configured": bool(server_url),
-    }
-
-
 # Model kinds an engine page is allowed to read/switch. ``vision`` is not a
 # catalog service (it rides on the active chat model), so it is intentionally
 # excluded here.
@@ -1766,19 +1697,6 @@ async def connect_marginnote4(payload: ConnectMarginNote4Request):
     except Exception as e:
         logger.error(f"Error connecting MarginNote 4 library: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
-
-class ProbeLightRagServerRequest(BaseModel):
-    server_url: str
-    api_key: str = ""
-    use_saved_api_key: bool = False
-
-
-class ConnectLightRagServerRequest(BaseModel):
-    name: str
-    server_url: str
-    api_key: str = ""
-    search_mode: str = ""
 
 
 class ProbeWeKnoraRequest(BaseModel):
@@ -3290,7 +3208,7 @@ async def reindex_knowledge_base(
 @router.put("/knowledge-bases/{kb_name}/indexing-policy")
 async def update_pending_indexing_policy(
     kb_name: str,
-    payload: LightRagIndexingSelection | IndexingLLMSelectionRequest,
+    payload: IndexingLLMSelectionRequest,
 ) -> dict[str, Any]:
     """Reject obsolete model edits instead of saving a policy that will not apply."""
     manager, kb_name, _ = _writable_kb(kb_name)
