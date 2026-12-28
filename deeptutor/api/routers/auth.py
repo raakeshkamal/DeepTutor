@@ -539,7 +539,7 @@ def _install_request_workspace(request) -> None:
             ("/api/skills", "/api/space/mcp")
         )
         management = path.startswith(
-            ("/api/settings", "/api/auth", "/api/multi-user", "/api/task-board", "/api/calendar")
+            ("/api/settings", "/api/auth", "/api/multi-user", "/api/task-board")
         )
         selected = install_workspace_scope(
             None if management or catalog_management else header if header is not None else query
@@ -575,7 +575,6 @@ def _install_request_workspace(request) -> None:
             and (
                 not management
                 or (task_board_request and path != "/api/task-board/events")
-                or (path.startswith("/api/calendar/") and path != "/api/calendar/stream")
             )
         ):
             from deeptutor.services.workspace.activity import acquire_activity
@@ -723,7 +722,6 @@ def _learning_surface_for_path(
         ("/api/sessions", "chat"),
         # Task cards are private to the learner's current content workspace.
         ("/api/task-board", "chat"),
-        ("/api/calendar", "chat"),
         # Mastery Path progress/topics are the learner's own per-user data;
         # the router already scopes every record to the current account, so
         # all methods (including progress PATCH/POST) belong to "chat".

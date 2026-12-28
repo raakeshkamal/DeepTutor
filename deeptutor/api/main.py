@@ -169,37 +169,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Failed to start EventBus: {e}")
 
-    from deeptutor.runtime.coordination import BackgroundCommandKind
 
     async def _handle_background_command(command) -> None:
-        # Mastery-only: calendar cron reloads
-        # belong to features that were removed. No background command is
-        # actionable on this branch; log and return instead of importing
-        # deleted services.
+        # Mastery-only: background commands belonged to features that
+        # were removed. None is actionable on this branch; log and return
+        # instead of importing deleted services.
         logger.debug("Ignoring background command %s (mastery-only build)", command.kind)
         return
-
-    cron_service = None
-    try:
-        if module_enabled("calendar"):
-            from deeptutor.services.cron import get_cron_service
-
-            cron_service = get_cron_service()
-            loop = asyncio.get_running_loop()
-
-            def _notify_cron_change() -> None:
-                task = loop.create_task(
-                    application_container.coordinator.submit_background_command(
-                        BackgroundCommandKind.CRON_RELOAD
-                    )
-                )
-                task.add_done_callback(
-                    lambda completed: completed.exception() if not completed.cancelled() else None
-                )
-
-            cron_service.change_notifier = _notify_cron_change
-    except Exception:
-        logger.exception("Failed to configure cron change notifications")
 
     from deeptutor.modules.services import module_service_callbacks
     from deeptutor.runtime.background_leader import BackgroundLeaderSupervisor
