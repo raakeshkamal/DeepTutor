@@ -86,6 +86,57 @@ def _build_cors_settings() -> dict[str, object]:
     }
 
 
+def module_service_callbacks(action, container):
+    from functools import partial
+    from importlib import import_module
+    from deeptutor.modules.catalog import dependency_order, manifests, module_enabled
+
+    if action not in {"start", "stop"}:
+        raise ValueError(action)
+    names = dependency_order(list(manifests()))
+    callbacks = []
+    for name in names:
+        if not module_enabled(name):
+            continue
+        for service in manifests()[name]["services"]:
+
+            async def invoke(reference, owner):
+                module, attribute = reference.split(":", 1)
+                await getattr(import_module(module), attribute)(owner)
+
+            callbacks.append(partial(invoke, service[action], container))
+    return callbacks
+
+
+def mount_module_routes(app, loader):
+    from deeptutor.modules.catalog import manifests, module_enabled
+
+    routes = [
+        route
+        for name, module in manifests().items()
+        if module_enabled(name)
+        for route in module["routes"]
+    ]
+    unavailable = tuple(
+        prefix
+        for name, row in manifests().items()
+        if not module_enabled(name)
+        for prefix in row.get("http_paths", [])
+    )
+    for route in sorted(routes, key=lambda row: row["order"]):
+        loader.include(
+            route["reference"],
+            **route["options"],
+            exclude_paths=unavailable,
+            dependencies=[],
+        )
+    loader.include(
+        "deeptutor.api.routers.modules:router",
+        prefix="/api/modules",
+        tags=["modules"],
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -167,7 +218,6 @@ async def lifespan(app: FastAPI):
         logger.debug("Ignoring background command %s (mastery-only build)", command.kind)
         return
 
-    from deeptutor.modules.services import module_service_callbacks
     from deeptutor.runtime.background_leader import BackgroundLeaderSupervisor
 
     background_supervisor = BackgroundLeaderSupervisor(
@@ -365,8 +415,6 @@ import os  # noqa: E402
 from deeptutor.api.router_loader import RouterLoader  # noqa: E402
 
 _router_loader = RouterLoader(app)
-
-from deeptutor.api.module_routes import mount_module_routes
 
 mount_module_routes(app, _router_loader)
 

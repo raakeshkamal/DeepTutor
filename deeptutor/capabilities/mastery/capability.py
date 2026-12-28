@@ -14,7 +14,7 @@ from deeptutor.core.capability_protocol import (
 )
 from deeptutor.core.context import UnifiedContext
 from deeptutor.learning.identity import resolve_mastery_path_binding
-from deeptutor.runtime.bootstrap.builtin_capabilities import builtin_capability_manifest
+from deeptutor.runtime.bootstrap import builtin_capability_manifest
 from deeptutor.runtime.stream_bus import StreamBus
 
 

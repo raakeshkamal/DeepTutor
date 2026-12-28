@@ -14,12 +14,12 @@ from deeptutor.runtime.mode import RunMode, set_mode
 
 from .chat import register as register_chat
 from .common import build_turn_request, console, maybe_run
-from .config_cmd import register as register_config
+from .commands import register_config
 from .init_cmd import register as register_init
 from .module import register as register_module
-from .plugin import register as register_plugin
-from .session_cmd import register as register_session
-from .workspace_cmd import register as register_workspace
+from .commands import register_plugin
+from .commands import register_session
+from .commands import register_workspace
 
 set_mode(RunMode.CLI)
 configure_logging(console_stream=sys.stderr)
@@ -152,7 +152,7 @@ def stop(
 @app.command()
 def doctor() -> None:
     """Report what a fresh install is missing: key, YAML, KB, ports."""
-    from deeptutor_cli.doctor import run_doctor
+    from deeptutor_cli.commands import run_doctor
 
     raise typer.Exit(code=run_doctor())
 

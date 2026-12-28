@@ -16,7 +16,7 @@ from deeptutor.modules.catalog import contribution_enabled
 def load_entry_point_group(group, coerce, log=None):
     """Mastery-only: the plugin layer is gone, so no external capabilities load."""
     return []
-from deeptutor.runtime.bootstrap.builtin_capabilities import BUILTIN_CAPABILITY_SPECS
+from deeptutor.runtime.bootstrap import BUILTIN_CAPABILITY_SPECS
 from deeptutor.runtime.capability_catalog import (
     CapabilityCatalog,
     EmptyConfig,

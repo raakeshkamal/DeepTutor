@@ -452,12 +452,13 @@ def allowed_llm_options() -> dict[str, Any]:
 # --- personal_models ---
 from typing import Any
 
-from deeptutor.services.config.model_catalog import ModelCatalogService
 
 
 
-def owner_catalog_service() -> ModelCatalogService:
+def owner_catalog_service():
     """Model catalog for the local workspace owner (the deployment catalog)."""
+    from deeptutor.services.config.model_catalog import ModelCatalogService
+
     return ModelCatalogService.get_instance(
         get_owner_path_service().get_settings_file("model_catalog")
     )
