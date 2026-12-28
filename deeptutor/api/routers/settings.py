@@ -548,7 +548,6 @@ def _provider_choices() -> dict[str, list[dict[str, Any]]]:
                 "default_dim": str(spec.default_dim) if spec.default_dim else "",
             }
             for name, spec in EMBEDDING_PROVIDERS.items()
-            if name != "custom_openai_sdk"
         ],
         key=lambda p: p["label"].lower(),
     )
@@ -641,7 +640,7 @@ def _connection_targets() -> list[dict[str, Any]]:
     from deeptutor.services.provider_registry import PROVIDERS
 
     service_tables: dict[str, dict[str, Any]] = {
-        "embedding": {k: v for k, v in EMBEDDING_PROVIDERS.items() if k != "custom_openai_sdk"},
+        "embedding": EMBEDDING_PROVIDERS,
         "imagegen": IMAGEGEN_PROVIDERS,
     }
 

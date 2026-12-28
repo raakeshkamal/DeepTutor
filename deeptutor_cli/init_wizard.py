@@ -25,9 +25,7 @@ from rich.text import Text
 import typer
 
 from deeptutor.services.config.embedding_endpoint import (
-    GEMINI_API_HOST,
     SENSITIVE_ENDPOINT_QUERY_KEYS,
-    is_gemini_native_embedding_endpoint,
     redact_embedding_endpoint_for_display,
 )
 from deeptutor.services.llm.config import get_token_limit_kwargs
@@ -89,15 +87,10 @@ LLM_FALLBACK_MODELS: dict[str, tuple[str, ...]] = {
 # just means appending its key here.
 FEATURED_EMBEDDING_PROVIDERS: tuple[str, ...] = (
     "openai",
-    "gemini",
-    "aliyun",  # DashScope / Qwen multimodal embeddings
     "siliconflow",
-    "jina",
-    "cohere",
     "openrouter",
     "azure_openai",
     "vllm",  # also covers LM Studio, llama.cpp via the same OpenAI-compatible adapter
-    "ollama",
 )
 
 # Fallback model lists used only when live ``/models`` fetch fails. For
@@ -105,18 +98,13 @@ FEATURED_EMBEDDING_PROVIDERS: tuple[str, ...] = (
 # preferred and these are extras.
 EMBEDDING_FALLBACK_MODELS: dict[str, tuple[str, ...]] = {
     "openai": ("text-embedding-3-large", "text-embedding-3-small"),
-    "gemini": ("gemini-embedding-2", "gemini-embedding-001"),
-    "aliyun": ("qwen3-vl-embedding", "text-embedding-v3", "text-embedding-v2"),
     "siliconflow": (
         "Qwen/Qwen3-Embedding-8B",
         "BAAI/bge-m3",
         "BAAI/bge-large-en-v1.5",
     ),
-    "jina": ("jina-embeddings-v3", "jina-embeddings-v2-base-en"),
-    "cohere": ("embed-v4.0", "embed-multilingual-v3.0", "embed-english-v3.0"),
     "openrouter": ("openai/text-embedding-3-large",),
     "vllm": ("BAAI/bge-m3",),
-    "ollama": ("nomic-embed-text", "mxbai-embed-large", "snowflake-arctic-embed"),
 }
 
 
@@ -725,34 +713,8 @@ def _derive_embedding_models_url(endpoint: str, provider: str) -> str:
     (e.g. ``https://api.openai.com/v1/embeddings``), not a base. To list
     available models we have to strip the embedding-specific path segment.
 
-    Ollama is special-cased: it exposes installed models at ``/api/tags``,
-    not ``/models``.
     """
     url = endpoint.rstrip("/")
-
-    if provider == "gemini":
-        parsed = urlparse(url)
-        if parsed.scheme and parsed.netloc:
-            path = parsed.path.rstrip("/")
-            if "/models/" in path and path.endswith(":batchEmbedContents"):
-                prefix = path.rsplit("/models/", 1)[0]
-                models_path = f"{prefix}/models"
-            elif path.endswith("/embeddings"):
-                prefix = path.removesuffix("/embeddings")
-                if prefix.endswith("/openai"):
-                    prefix = prefix.removesuffix("/openai")
-                models_path = f"{prefix}/models"
-            else:
-                models_path = f"{path}/models"
-            return parsed._replace(path=models_path, fragment="").geturl()
-
-    if provider == "ollama" or url.endswith("/api/embed"):
-        base = url
-        for suffix in ("/api/embed", "/api/embeddings"):
-            if base.endswith(suffix):
-                base = base[: -len(suffix)]
-                break
-        return f"{base.rstrip('/')}/api/tags"
 
     for suffix in ("/embeddings", "/embed"):
         if url.endswith(suffix):
@@ -791,10 +753,7 @@ def fetch_embedding_models(
     models_url = _derive_embedding_models_url(endpoint, provider)
     headers: dict[str, str] = {}
     if api_key:
-        if provider == "gemini" and urlparse(endpoint).hostname == GEMINI_API_HOST:
-            headers["x-goog-api-key"] = api_key
-        else:
-            headers["Authorization"] = f"Bearer {api_key}"
+        headers["Authorization"] = f"Bearer {api_key}"
 
     displayed_models_url = redact_embedding_endpoint_for_display(models_url)
     info(console, strings["init.fetch_models"].format(url=displayed_models_url))
@@ -825,8 +784,6 @@ def fetch_embedding_models(
         elif isinstance(item, dict):
             name = item.get("id") or item.get("name") or item.get("model")
             if isinstance(name, str) and name:
-                if provider == "gemini" and name.startswith("models/"):
-                    name = name.removeprefix("models/")
                 names.append(name)
     if not names:
         warn(console, strings["init.fetch_models_fail"].format(error="empty model list"))
@@ -971,25 +928,11 @@ def probe_embedding(
         return safe[:200]
 
     try:
-        headers = {"Content-Type": "application/json"}
-        body: dict[str, Any]
-        if provider == "gemini" and is_gemini_native_embedding_endpoint(base_url):
-            if api_key and urlparse(base_url).hostname == GEMINI_API_HOST:
-                headers["x-goog-api-key"] = api_key
-            elif api_key:
-                headers["Authorization"] = f"Bearer {api_key}"
-            model_id = model.removeprefix("models/")
-            body = {
-                "requests": [
-                    {
-                        "model": f"models/{model_id}",
-                        "content": {"parts": [{"text": "ping"}]},
-                    }
-                ]
-            }
-        else:
-            headers["Authorization"] = f"Bearer {api_key or 'sk-no-key-required'}"
-            body = {"model": model, "input": "ping"}
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key or 'sk-no-key-required'}",
+        }
+        body: dict[str, Any] = {"model": model, "input": "ping"}
         with httpx.Client(timeout=15.0) as client:
             response = client.post(base_url, headers=headers, json=body)
         elapsed = int((time.monotonic() - started) * 1000)

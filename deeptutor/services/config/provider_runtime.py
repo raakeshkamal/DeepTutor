@@ -29,9 +29,7 @@ from deeptutor.services.generation_http import AUTH_API_KEY_HEADER, AUTH_BEARER
 from .embedding_endpoint import (
     EMBEDDING_PROVIDER_ALIASES,
     EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS,
-    dashscope_embedding_endpoint,
     embedding_endpoint_validation_error,
-    gemini_default_embedding_endpoint,
     normalize_embedding_endpoint_for_display,
 )
 from .loader import load_config_with_main
@@ -213,15 +211,6 @@ class EmbeddingProviderSpec:
 
 
 EMBEDDING_PROVIDERS: dict[str, EmbeddingProviderSpec] = {
-    "nvidia_nim": EmbeddingProviderSpec(
-        label="NVIDIA NIM",
-        adapter="nvidia_nim",
-        default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["nvidia_nim"],
-        keywords=(),
-        is_local=False,
-        default_model="nvidia/nemotron-3.5-embed-8b",
-        default_dim=4096,
-    ),
     "openai": EmbeddingProviderSpec(
         label="OpenAI",
         default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["openai"],
@@ -239,50 +228,12 @@ EMBEDDING_PROVIDERS: dict[str, EmbeddingProviderSpec] = {
         default_model="mistral-embed",
         default_dim=1024,
     ),
-    "gemini": EmbeddingProviderSpec(
-        label="Gemini",
-        adapter="gemini",
-        default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["gemini"],
-        keywords=("gemini", "gemini-embedding", "text-embedding"),
-        is_local=False,
-        default_model="gemini-embedding-2",
-        default_dim=3072,
-    ),
     "azure_openai": EmbeddingProviderSpec(
         label="Azure OpenAI",
         mode="direct",
         default_api_base="",
         keywords=("azure", "aoai"),
         is_local=False,
-    ),
-    "cohere": EmbeddingProviderSpec(
-        label="Cohere",
-        adapter="cohere",
-        default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["cohere"],
-        keywords=("cohere", "embed-v4", "embed-english", "embed-multilingual"),
-        is_local=False,
-        default_model="embed-v4.0",
-        default_dim=1024,
-        multimodal=True,
-    ),
-    "jina": EmbeddingProviderSpec(
-        label="Jina",
-        adapter="jina",
-        default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["jina"],
-        keywords=("jina", "jina-embeddings"),
-        is_local=False,
-        default_model="jina-embeddings-v3",
-        default_dim=1024,
-    ),
-    "ollama": EmbeddingProviderSpec(
-        label="Ollama",
-        adapter="ollama",
-        mode="local",
-        default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["ollama"],
-        keywords=("ollama", "nomic-embed", "mxbai", "snowflake-arctic", "all-minilm"),
-        is_local=True,
-        default_model="nomic-embed-text",
-        default_dim=768,
     ),
     "vllm": EmbeddingProviderSpec(
         label="vLLM / LM Studio",
@@ -315,17 +266,6 @@ EMBEDDING_PROVIDERS: dict[str, EmbeddingProviderSpec] = {
         max_batch_items=32,
         multimodal=True,
     ),
-    "aliyun": EmbeddingProviderSpec(
-        label="Aliyun DashScope",
-        adapter="dashscope_native",
-        default_api_base=EMBEDDING_PROVIDER_DEFAULT_ENDPOINTS["aliyun"],
-        keywords=("dashscope", "qwen3-vl-embedding", "qwen3-embedding", "aliyun", "bailian"),
-        is_local=False,
-        default_model="qwen3-vl-embedding",
-        default_dim=2560,
-        max_batch_items=20,
-        multimodal=True,
-    ),
     "custom": EmbeddingProviderSpec(
         label="OpenAI Compatible",
         mode="direct",
@@ -335,14 +275,6 @@ EMBEDDING_PROVIDERS: dict[str, EmbeddingProviderSpec] = {
     ),
     # Retained for legacy configs only. Public Settings providers use exact
     # endpoint URLs and raw HTTP adapters so no request path is hidden.
-    "custom_openai_sdk": EmbeddingProviderSpec(
-        label="Custom (OpenAI SDK)",
-        adapter="openai_sdk",
-        mode="direct",
-        default_api_base="",
-        keywords=(),
-        is_local=False,
-    ),
     "openrouter": EmbeddingProviderSpec(
         label="OpenRouter",
         adapter="openai_compat",
@@ -973,16 +905,6 @@ def _resolve_embedding_provider(
         return "lemonade"
 
     if _is_local_base_url(api_base) and hint in {None, "custom", "openai"}:
-        # Ollama also serves OpenAI-compatible embeddings on /v1/embeddings.
-        # Select the wire protocol by path, not by a port substring.
-        endpoint = urlparse(api_base if "://" in api_base else f"http://{api_base}")
-        path = endpoint.path.rstrip("/")
-        try:
-            native_root = not path and endpoint.port == 11434
-        except ValueError:
-            native_root = False
-        if path in {"/api/embed", "/api/embeddings"} or native_root:
-            return "ollama"
         return "vllm"
 
     if hint and hint in EMBEDDING_PROVIDERS:
@@ -1056,24 +978,13 @@ def resolve_embedding_runtime_config(
     api_key = active_api_key or (mapped.api_key if mapped else "")
     api_base = active_api_base or ((mapped.api_base or "") if mapped else "")
     if not api_base:
-        if provider_name == "gemini":
-            # Gemini's native endpoint embeds the selected model in the path,
-            # and only Embedding 2 defaults to it — see
-            # gemini_default_embedding_endpoint for why 001 stays where it was.
-            api_base = gemini_default_embedding_endpoint(resolved_model)
-        elif spec.default_api_base:
+        if spec.default_api_base:
             api_base = spec.default_api_base
     if provider_name == "lemonade" and api_base:
         # Chat-root URLs such as ``/api/v1`` are what Settings saves for an
         # OpenAI-compatible Lemonade connection. Embedding calls need the
         # ``/embeddings`` path or the client rejects them after the key check.
         api_base = normalize_embedding_endpoint_for_display("lemonade", api_base)
-    if provider_name == "aliyun":
-        # DashScope's SDK derives the endpoint from the model id and ignores any
-        # configured URL, so a saved multimodal endpoint would mislead the
-        # diagnostic for a text model (issue #660). Surface the true per-model
-        # endpoint the SDK will actually POST to.
-        api_base = dashscope_embedding_endpoint(resolved_model)
     api_version = active_api_version or ((mapped.api_version or "") if mapped else "")
     extra_headers = active_extra_headers or ((mapped.extra_headers or {}) if mapped else {})
 

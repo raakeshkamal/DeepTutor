@@ -1,8 +1,7 @@
-"""Unified embedding client and adapters for all DeepTutor modules.
+"""Unified embedding client and adapter for all DeepTutor modules.
 
-Supported bindings are resolved by ``services.config.provider_runtime`` and
-currently include openai, custom, azure_openai, cohere, jina, ollama, vllm,
-siliconflow, aliyun, openrouter, plus legacy custom_openai_sdk configs.
+Every configured binding resolves through the one OpenAI-compatible adapter
+(OpenRouter, OpenAI, Mistral, Azure, SiliconFlow, Opper, vLLM, Lemonade, custom).
 """
 
 from importlib import import_module
@@ -38,9 +37,4 @@ __all__ = [
     "EmbeddingRequest",
     "EmbeddingResponse",
     "OpenAICompatibleEmbeddingAdapter",
-    "OpenAISDKEmbeddingAdapter",
-    "DashScopeMultiModalEmbeddingAdapter",
-    "CohereEmbeddingAdapter",
-    "JinaEmbeddingAdapter",
-    "OllamaEmbeddingAdapter",
 ]

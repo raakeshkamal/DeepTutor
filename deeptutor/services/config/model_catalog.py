@@ -20,7 +20,6 @@ from deeptutor.services.provider_registry import (
 )
 
 from .embedding_endpoint import (
-    is_gemini_native_embedding_endpoint,
     normalize_embedding_endpoint_for_display,
 )
 
@@ -446,14 +445,6 @@ class ModelCatalogService:
                 changed = True
         base_url = str(override.get("base_url") or connection.get("base_url") or "").strip()
         if base_url:
-            # Gemini's native embedding endpoint carries the model in its path,
-            # so it is not derivable from an API base — leave those alone.
-            if (
-                not override.get("base_url")
-                and service_name == "embedding"
-                and is_gemini_native_embedding_endpoint(profile.get("base_url"))
-            ):
-                return changed
             resolved = _connection_base_url_for(service_name, base_url)
             if profile.get("base_url") != resolved:
                 profile["base_url"] = resolved
