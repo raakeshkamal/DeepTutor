@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from contextlib import suppress
 from dataclasses import dataclass, field
 import json
 import shlex
@@ -89,15 +88,6 @@ async def _chat_repl(state: ChatState) -> None:
         if state.workspace_id is not None
         else DeepTutorApp()
     )
-    cron_service = None
-    try:
-        from deeptutor.services.cron import get_cron_service
-
-        cron_service = get_cron_service()
-        await cron_service.start()
-    except Exception:
-        cron_service = None
-
     if state.session_id:
         existing = await client.get_session(state.session_id)
         if existing is None:
@@ -133,62 +123,55 @@ async def _chat_repl(state: ChatState) -> None:
     )
     _print_state(state)
 
-    try:
-        while True:
-            try:
-                user_input = _read_repl_input()
-            except (EOFError, KeyboardInterrupt):
-                console.print()
-                break
-            except UnicodeDecodeError:
-                console.print(
-                    "[yellow]Unable to decode terminal input. "
-                    "Check the terminal encoding and try again.[/]"
-                )
-                continue
-
-            if not user_input:
-                continue
-            if user_input.startswith("/"):
-                command = user_input.split(maxsplit=1)[0].lower()
-                if command in {"/regenerate", "/retry"}:
-                    if not state.session_id:
-                        console.print("[yellow]No active session yet — send a message first.[/]")
-                        continue
-                    result = await regenerate_and_render(
-                        app=client,
-                        session_id=state.session_id,
-                        capability=state.capability,
-                        fmt="rich",
-                    )
-                    if result is not None:
-                        session, _turn = result
-                        state.session_id = str(session["id"])
-                    continue
-                should_continue = _apply_command(user_input, state)
-                if should_continue:
-                    continue
-                break
-
-            request = TurnRequest(
-                content=user_input,
-                capability=state.capability,
-                session_id=state.session_id,
-                tools=list(state.tools),
-                knowledge_bases=list(state.knowledge_bases),
-                language=state.language,
-                config=dict(state.config),
-                notebook_references=list(state.notebook_references),
-                history_references=list(state.history_references),
+    while True:
+        try:
+            user_input = _read_repl_input()
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            break
+        except UnicodeDecodeError:
+            console.print(
+                "[yellow]Unable to decode terminal input. "
+                "Check the terminal encoding and try again.[/]"
             )
-            session, _turn = await run_turn_and_render(app=client, request=request, fmt="rich")
-            state.session_id = str(session["id"])
-    finally:
-        if cron_service is not None:
-            with suppress(Exception):
-                await cron_service.stop()
+            continue
 
+        if not user_input:
+            continue
+        if user_input.startswith("/"):
+            command = user_input.split(maxsplit=1)[0].lower()
+            if command in {"/regenerate", "/retry"}:
+                if not state.session_id:
+                    console.print("[yellow]No active session yet — send a message first.[/]")
+                    continue
+                result = await regenerate_and_render(
+                    app=client,
+                    session_id=state.session_id,
+                    capability=state.capability,
+                    fmt="rich",
+                )
+                if result is not None:
+                    session, _turn = result
+                    state.session_id = str(session["id"])
+                continue
+            should_continue = _apply_command(user_input, state)
+            if should_continue:
+                continue
+            break
 
+        request = TurnRequest(
+            content=user_input,
+            capability=state.capability,
+            session_id=state.session_id,
+            tools=list(state.tools),
+            knowledge_bases=list(state.knowledge_bases),
+            language=state.language,
+            config=dict(state.config),
+            notebook_references=list(state.notebook_references),
+            history_references=list(state.history_references),
+        )
+        session, _turn = await run_turn_and_render(app=client, request=request, fmt="rich")
+        state.session_id = str(session["id"])
 def _apply_command(raw: str, state: ChatState) -> bool:
     try:
         parts = shlex.split(raw)

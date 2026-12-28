@@ -521,8 +521,6 @@ RESERVED_ARGUMENT_NAMES = frozenset(
         "_bind_active_path",
         "_bind_lesson_objective",
         "_creation_context",
-        "_cron_in_context",
-        "_cron_owner",
         "_db_path",
         "_end_turn_on_card",
         "_inspected_image_hashes",
