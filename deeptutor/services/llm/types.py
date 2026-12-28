@@ -28,8 +28,8 @@ def finish_was_truncated(reason: str | None) -> bool:
 class StreamOutcome:
     """How a streamed call ended, for callers that only see text chunks.
 
-    :func:`deeptutor.services.llm.factory.stream` yields strings, so a caller
-    parsing the result could not tell a complete response from one the provider
+    A streaming call yields strings, so a caller parsing the result could not
+    tell a complete response from one the provider
     cut off at ``max_tokens`` — which is how a reasoning model's truncated JSON
     surfaced as an undiagnosable parse error (#1545, #1547). Pass one of these
     in and the stream fills it once the provider reports the finish.

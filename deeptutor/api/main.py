@@ -160,16 +160,6 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("Failed to reconcile linked assessments at startup")
 
-    # Initialize LLM client early so OPENAI_* env vars are available before
-    # any downstream provider integrations start.
-    try:
-        from deeptutor.services.llm import get_llm_client
-
-        llm_client = get_llm_client()
-        logger.info(f"LLM client initialized: model={llm_client.config.model}")
-    except Exception as e:
-        logger.warning(f"Failed to initialize LLM client at startup: {e}")
-
     try:
         from deeptutor.events.event_bus import get_event_bus
 
@@ -287,24 +277,6 @@ async def lifespan(app: FastAPI):
         logger.info("MCP connections closed")
     except Exception as e:
         logger.warning(f"Failed to close MCP connections: {e}")
-
-    # Close pooled LLM SDK clients so their keep-alive sockets and transports
-    # are released deterministically instead of waiting for interpreter GC.
-    try:
-        from deeptutor.services.llm.provider_factory import close_runtime_provider_pool
-
-        await close_runtime_provider_pool()
-        logger.info("LLM provider pool closed")
-    except Exception as e:
-        logger.warning(f"Failed to close LLM provider pool: {e}")
-
-    try:
-        from deeptutor.runtime.agentic.client import close_agentic_client_pool
-
-        await close_agentic_client_pool()
-        logger.info("Agentic LLM client pool closed")
-    except Exception as e:
-        logger.warning(f"Failed to close agentic LLM client pool: {e}")
 
     # Stop EventBus
     try:
@@ -466,9 +438,7 @@ import os  # noqa: E402
 
 from deeptutor.api.router_loader import RouterLoader  # noqa: E402
 
-_router_loader = RouterLoader(
-    app, lazy=os.environ.get("DEEPTUTOR_CHAT_ENGINE") == "typescript-native"
-)
+_router_loader = RouterLoader(app)
 
 from deeptutor.api.module_routes import mount_module_routes
 

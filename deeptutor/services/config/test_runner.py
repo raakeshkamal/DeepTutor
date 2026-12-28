@@ -9,12 +9,10 @@ import time
 from typing import Any
 from uuid import uuid4
 
-from .context_window_detection import detect_context_window
 from .embedding_endpoint import redact_embedding_endpoint_for_display
 from .model_catalog import get_model_catalog_service, redact_catalog_secrets
 from .provider_runtime import (
     resolve_embedding_runtime_config,
-    resolve_llm_runtime_config,
     resolve_search_runtime_config,
     supported_search_providers_hint,
 )
@@ -211,130 +209,10 @@ class ConfigTestRunner:
         }
 
     async def _test_llm(self, run: TestRun, catalog: dict[str, Any]) -> None:
-        from deeptutor.services.llm import get_token_limit_kwargs
-        from deeptutor.services.llm.config import LLMConfig
-        from deeptutor.services.llm.factory import complete_with_config
-
-        run.emit("info", "Loading LLM config from the active catalog selection.")
-        resolved = resolve_llm_runtime_config(catalog=catalog, service_name=run.service)
-        llm_config = LLMConfig(
-            model=resolved.model,
-            api_key=resolved.api_key,
-            base_url=resolved.base_url,
-            effective_url=resolved.effective_url,
-            binding=resolved.binding,
-            provider_name=resolved.provider_name,
-            provider_mode=resolved.provider_mode,
-            api_version=resolved.api_version,
-            extra_headers=resolved.extra_headers,
-            wire_api=resolved.wire_api,
-            api_format=resolved.api_format,
-            reasoning_effort=resolved.reasoning_effort,
-        )
-        run.emit(
-            "info", f"Resolved model `{llm_config.model}` with binding `{llm_config.binding}`."
-        )
-        run.emit("info", f"Request target: {llm_config.base_url}")
-        # Reasoning models spend part of the budget on internal thinking;
-        # too tight a cap makes them return empty content. Configurable
-        # via diagnostics.llm_probe.max_tokens in agents.yaml.
-        from .loader import get_agent_params
-
-        probe_params = get_agent_params("llm_probe")
-        max_tokens = _coerce_int(probe_params.get("max_tokens"), 4096)
-        temperature = _coerce_float(probe_params.get("temperature"), 0.1)
-        token_kwargs: dict[str, Any] = get_token_limit_kwargs(
-            llm_config.model, max_tokens=max_tokens
-        )
-        run.emit("info", f"Token options: {json.dumps(token_kwargs)}")
-        if llm_config.reasoning_effort:
-            run.emit("info", f"Reasoning effort: {llm_config.reasoning_effort}")
-        response = await complete_with_config(
-            llm_config,
-            prompt="Reply with OK.",
-            system_prompt="This is a connection test. Respond briefly.",
-            temperature=temperature,
-            **token_kwargs,
-        )
-        snippet = (response or "").strip()
-        run.emit("response", "Received LLM response.", snippet=snippet[:400])
-        if not snippet:
-            raise ValueError("LLM returned an empty response.")
-        run.emit(
-            "info",
-            (
-                "Basic LLM completion succeeded. Chat additionally validates "
-                "streaming and provider tool compatibility at runtime."
-            ),
-        )
-
-        run.emit("info", "Detecting model context window.")
-        detection = await detect_context_window(
-            llm_config,
-            on_log=lambda message: run.emit("info", message),
-        )
-        run.emit(
-            "context_window",
-            (
-                f"Context capacity unknown; conservative budget {detection.context_window} tokens."
-                if detection.source == "default"
-                else f"Detected context window {detection.context_window} tokens ({detection.source})."
-            ),
-            context_window=detection.context_window,
-            source=detection.source,
-            detail=detection.detail,
-            detected_at=detection.detected_at,
-        )
-        run.emit(
-            "info",
-            "Context window detection is available in Settings and was not written automatically.",
-        )
+        run.emit("error", "Chat model testing is not part of this build.")
 
     async def _test_task(self, run: TestRun, catalog: dict[str, Any]) -> None:
-        from deeptutor.services.model_selection.tasks import task_service_configured
-
-        if not task_service_configured(catalog):
-            run.status = "completed"
-            run.emit(
-                "completed",
-                "No global task model is configured; background tasks inherit the main LLM.",
-            )
-            return
-
-        from deeptutor.services.llm.config import get_token_limit_kwargs
-        from deeptutor.services.llm.factory import complete_with_config
-        from deeptutor.services.model_selection.runtime import llm_config_from_resolved
-
-        run.emit("info", "Loading task model config from the active catalog selection.")
-        resolved = resolve_llm_runtime_config(catalog=catalog, service_name="task")
-        llm_config = llm_config_from_resolved(resolved)
-        run.emit(
-            "info",
-            f"Resolved task model `{llm_config.model}` with binding `{llm_config.binding}`.",
-        )
-        run.emit("info", f"Request target: {llm_config.base_url}")
-        # Mirror the production calls (conversation titles, composer starting
-        # points): short prompt, tiny token budget, no context-window probe.
-        run.emit("info", "Generating a title-style probe response (short, bounded).")
-        token_kwargs: dict[str, Any] = get_token_limit_kwargs(llm_config.model, max_tokens=80)
-        response = await complete_with_config(
-            llm_config,
-            prompt=(
-                "Write a title of at most four words for a conversation about: "
-                '"DeepTutor configuration health check".'
-            ),
-            system_prompt="You write very short conversation titles.",
-            **token_kwargs,
-        )
-        snippet = (response or "").strip()
-        run.emit("response", "Received task model response.", snippet=snippet[:400])
-        if not snippet:
-            raise ValueError("Task model returned an empty response.")
-        run.emit(
-            "info",
-            "Task model completion succeeded. Conversation titles and composer "
-            "starting points use this same path at runtime.",
-        )
+        run.emit("error", "Task model testing is not part of this build.")
 
     async def _test_embedding(
         self, run: TestRun, model: dict[str, Any], catalog: dict[str, Any]

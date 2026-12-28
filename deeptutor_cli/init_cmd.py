@@ -162,9 +162,6 @@ def _github_copilot_step(
         load_github_token,
         login_github_copilot,
     )
-    from deeptutor.services.llm.provider_core.github_copilot_provider import (
-        validate_github_copilot_model,
-    )
 
     try:
         token = load_github_token()
@@ -204,20 +201,6 @@ def _github_copilot_step(
         model=model,
         display_provider=display_provider,
     )
-    wiz.info(console, strings["init.probe_running"].format(what=display_provider))
-    started = time.monotonic()
-    try:
-        asyncio.run(validate_github_copilot_model(model))
-    except (httpx.HTTPError, OSError, RuntimeError, ValueError) as exc:
-        wiz.fail(
-            console,
-            strings["init.probe_fail"].format(what=display_provider, error=str(exc)[:200]),
-        )
-        raise typer.Exit(code=1) from exc
-    choice.probed = True
-    choice.probe_ok = True
-    choice.probe_ms = int((time.monotonic() - started) * 1000)
-    wiz.ok(console, strings["init.probe_ok"].format(what=display_provider, ms=choice.probe_ms))
     return choice
 
 

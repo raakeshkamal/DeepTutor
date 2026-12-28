@@ -2,7 +2,7 @@
 ==============
 
 Shared service layer for DeepTutor:
-- LLM client and the streaming title call
+- LLM shared helpers (router, capabilities, metering)
 - Embedding client and configuration
 - The LlamaIndex RAG pipeline
 - Prompt management
@@ -10,7 +10,7 @@ Shared service layer for DeepTutor:
 - Configuration loading
 
 Usage:
-    from deeptutor.services.llm import stream as llm_stream
+    from deeptutor.services.llm import get_llm_config
     from deeptutor.services.embedding import get_embedding_client
     from deeptutor.services.rag import RAGService
     from deeptutor.services.prompt import get_prompt_manager

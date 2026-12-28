@@ -14,7 +14,7 @@ import logging
 import os
 from pathlib import Path
 import re
-from typing import TYPE_CHECKING, TypedDict
+from typing import TypedDict
 
 from deeptutor.services.config import resolve_llm_runtime_config
 from deeptutor.services.keypool import primary_api_key
@@ -30,10 +30,6 @@ from deeptutor.services.provider_registry import (
 )
 
 from .exceptions import LLMConfigError
-
-if TYPE_CHECKING:
-    from .traffic_control import TrafficController
-
 
 class LLMConfigUpdate(TypedDict, total=False):
     """Fields allowed when cloning an LLMConfig instance."""
@@ -55,7 +51,6 @@ class LLMConfigUpdate(TypedDict, total=False):
     temperature: float
     max_concurrency: int
     requests_per_minute: int
-    traffic_controller: "TrafficController" | None
 
 
 logger = logging.getLogger(__name__)
@@ -128,7 +123,6 @@ class LLMConfig:
     temperature: float = 0.7
     max_concurrency: int = 20
     requests_per_minute: int = 600
-    traffic_controller: TrafficController | None = None
 
     def __post_init__(self) -> None:
         if self.effective_url is None:

@@ -90,9 +90,6 @@ async def _login_github_copilot() -> None:
             list_github_copilot_models,
             login_github_copilot,
         )
-        from deeptutor.services.llm.provider_core.github_copilot_provider import (
-            validate_github_copilot_model,
-        )
     except ImportError:
         typer.echo(
             "GitHub Copilot login dependencies are not installed. Install CLI deps: "
@@ -107,13 +104,12 @@ async def _login_github_copilot() -> None:
         models = await list_github_copilot_models()
         if not models:
             raise RuntimeError("No usable GitHub Copilot models are available for this account.")
-        await validate_github_copilot_model(models[0])
     except (httpx.HTTPError, OSError, RuntimeError, ValueError, KeyError) as exc:
         typer.echo(f"GitHub Copilot login failed: {exc}")
         raise typer.Exit(code=1) from exc
     account = getattr(token, "account_id", None) or "current account"
     typer.echo(f"GitHub Copilot login succeeded for {account}.")
-    typer.echo(f"Validated model access: {models[0]}")
+    typer.echo(f"Available model: {models[0]}")
 
 
 async def _login_codebuddy() -> None:
