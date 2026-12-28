@@ -885,95 +885,6 @@
         "title": "LearningPageCustomization",
         "type": "object"
       },
-      "LightRagIndexingSelection": {
-        "additionalProperties": false,
-        "description": "Resolved create/rebuild overrides, without mutable engine inheritance.",
-        "properties": {
-          "extract": {
-            "$ref": "#/components/schemas/LightRagModelSelection"
-          },
-          "vlm": {
-            "$ref": "#/components/schemas/LightRagIndexingVision"
-          }
-        },
-        "required": [
-          "extract"
-        ],
-        "title": "LightRagIndexingSelection",
-        "type": "object"
-      },
-      "LightRagIndexingVision": {
-        "additionalProperties": false,
-        "description": "Represent an explicitly enabled or disabled indexing vision model.",
-        "properties": {
-          "mode": {
-            "default": "disabled",
-            "enum": [
-              "disabled",
-              "enabled"
-            ],
-            "title": "Mode",
-            "type": "string"
-          },
-          "selection": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LightRagModelSelection"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "title": "LightRagIndexingVision",
-        "type": "object"
-      },
-      "LightRagModelSelection": {
-        "additionalProperties": false,
-        "description": "Identify a catalog model and its optional reasoning selection.",
-        "properties": {
-          "model_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Model Id",
-            "type": "string"
-          },
-          "profile_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Profile Id",
-            "type": "string"
-          },
-          "reasoning_effort": {
-            "anyOf": [
-              {
-                "enum": [
-                  "none",
-                  "minimal",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max",
-                  "adaptive"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reasoning Effort"
-          }
-        },
-        "required": [
-          "profile_id",
-          "model_id"
-        ],
-        "title": "LightRagModelSelection",
-        "type": "object"
-      },
       "LlamaIndexConfigUpdate": {
         "description": "Partial update for the LlamaIndex engine knobs (omitted fields kept).",
         "properties": {
@@ -4196,15 +4107,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/LightRagIndexingSelection"
-                  },
-                  {
-                    "$ref": "#/components/schemas/IndexingLLMSelectionRequest"
-                  }
-                ],
-                "title": "Payload"
+                "$ref": "#/components/schemas/IndexingLLMSelectionRequest"
               }
             }
           },
