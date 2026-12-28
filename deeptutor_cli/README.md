@@ -74,10 +74,6 @@ deeptutor kb list
 deeptutor kb search example-kb "first chapter"
 ```
 
-A knowledge base is built once and searched many times. `kb eval` scores
-retrieval against a question set, and `kb eval-diff` compares two of those
-reports so a change to the index can be measured instead of guessed.
-
 ## Settings
 
 Settings are JSON and YAML files under `data/user/settings/` in the runtime
