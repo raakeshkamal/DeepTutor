@@ -820,39 +820,6 @@ def readiness_snapshot(
     }
 
 
-async def _selected_remote_parser_reachable(
-    engine_id: str, parser: Any, config: Any
-) -> bool | None:
-    try:
-        if engine_id == "tika":
-            from deeptutor.services.parsing.engines.tika.remote import (
-                verify_remote as verify_tika_remote,
-            )
-
-            ok, _ = await asyncio.wait_for(
-                asyncio.to_thread(verify_tika_remote, config, 2.0), timeout=3.0
-            )
-            return bool(ok)
-        if engine_id == "docling" and bool(getattr(config, "is_remote", False)):
-            from deeptutor.services.parsing.engines.docling.remote import (
-                verify_remote as verify_docling_remote,
-            )
-
-            ok, _ = await asyncio.wait_for(
-                asyncio.to_thread(verify_docling_remote, config, 2.0), timeout=3.0
-            )
-            return bool(ok)
-        if engine_id == "mineru" and bool(getattr(config, "is_cloud", False)):
-            import httpx
-
-            async with httpx.AsyncClient(timeout=2.0, follow_redirects=True) as client:
-                response = await client.get(str(getattr(config, "api_base_url", "") or ""))
-            return response.status_code < 500
-    except Exception:
-        return False
-    return None
-
-
 async def _redis_reachable(redis_url: str) -> bool:
     if not redis_url:
         return False
@@ -908,33 +875,16 @@ async def build_settings_readiness() -> dict[str, Any]:
         parser_entries = list_engines()
     parser_readiness: dict[str, dict[str, Any]] = {}
     selected_engine = str(parsing.get("engine") or "")
-    selected_remote_reachable: bool | None = None
     for entry in parser_entries:
         engine_id = str(entry.get("id") or "")
-        if not entry.get("available") and engine_id != selected_engine:
-            continue
         try:
             parser = get_parser(engine_id)
-            config = parser.resolve_config()
-            # Docling Serve is a complete backend in remote mode and does not
-            # require the local ``docling`` package.  The static engine catalog
-            # reports local-package availability, so refine the selected row
-            # with its effective mode before classifying it.
-            if engine_id == selected_engine and bool(getattr(config, "is_remote", False)):
-                entry["available"] = True
-            report = parser.is_ready(config)
+            report = parser.is_ready(parser.resolve_config())
             parser_readiness[engine_id] = {
                 "ready": bool(report.ready),
                 "reason": str(report.reason or ""),
             }
-            if engine_id == selected_engine and report.ready:
-                selected_remote_reachable = await _selected_remote_parser_reachable(
-                    engine_id, parser, config
-                )
         except Exception:
-            # Keep the row fail-closed, but leave a trail: without this the
-            # UI only ever says "parser_probe_failed" and the real cause
-            # (permissions, import errors, ...) is unrecoverable.
             logger.warning("Parser readiness probe failed for %r", engine_id, exc_info=True)
             parser_readiness[engine_id] = {
                 "ready": False,
@@ -945,7 +895,7 @@ async def build_settings_readiness() -> dict[str, Any]:
             parser_entries,
             selected_engine,
             parser_readiness,
-            selected_remote_reachable=selected_remote_reachable,
+            selected_remote_reachable=None,
         )
     )
 

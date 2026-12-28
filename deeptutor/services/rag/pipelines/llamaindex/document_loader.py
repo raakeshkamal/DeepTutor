@@ -1,12 +1,10 @@
 """Document loading for the LlamaIndex RAG pipeline.
 
 Parser-backed files (PDF / Office / e-book) are converted through the shared
-document-parse bridge (``deeptutor/services/parsing``), so the engine the user
-picked in Settings → Document Parsing (text-only, MinerU, Docling, markitdown,
-PyMuPDF4LLM) owns extraction. This is the same seam LightRAG and GraphRAG use;
-routing LlamaIndex through it too means the parse-engine choice is honored by
-every local retrieval engine. Images a parser extracts into its asset directory
-are indexed as text through the visual-asset documents built from their captions.
+document-parse bridge (``deeptutor/services/parsing``), whose built-in
+``text_only`` engine owns extraction (PyMuPDF for PDFs, plain text otherwise).
+Images a parser extracts into its asset directory are indexed as text through
+the visual-asset documents built from their captions.
 """
 
 from __future__ import annotations
@@ -19,14 +17,9 @@ from typing import Any, Iterable
 
 from llama_index.core import Document
 
-from deeptutor.services.config.runtime_settings import DOCUMENT_PARSING_ENGINE_LITEPARSE
 from deeptutor.services.rag.source_pages import SourcePageError
 from deeptutor.services.rag.visual_assets import VisualAssetCandidate, collect_visual_assets
 from deeptutor.utils.file_types import FileTypeRouter
-
-# LiteParse is the only automatic fallback candidate: it performs local OCR,
-# has no model download, and can run without changing the user's global parser.
-_PDF_OCR_FALLBACK_ENGINE = DOCUMENT_PARSING_ENGINE_LITEPARSE
 
 
 @dataclass(frozen=True)
@@ -64,36 +57,12 @@ class LlamaIndexDocumentLoader:
         for file_path_str in classification.parser_files:
             file_path = Path(file_path_str)
             self.logger.info(f"Parsing document: {file_path.name}")
-            # MinerU cloud parsing blocks end to end (upload + 300s polling +
-            # archive download) on a synchronous httpx.Client — running it on
-            # the event loop stalls every other request for the whole PDF
-            # (same class of bug as upstream #761/#777). Hand it to a thread.
+            # Parsing can block on disk or a PDF read — keep it off the event
+            # loop so one large document cannot stall other requests.
             try:
                 text, extracted_images, parse_engine = await asyncio.to_thread(
                     self._parse_document, file_path, kb_dir=kb_dir
                 )
-                scanned_pdf_needs_ocr = (
-                    file_path.suffix.lower() == ".pdf"
-                    and not text.strip()
-                    and parse_engine != _PDF_OCR_FALLBACK_ENGINE
-                )
-                if scanned_pdf_needs_ocr:
-                    fallback = await asyncio.to_thread(
-                        self._parse_document,
-                        file_path,
-                        None,
-                        _PDF_OCR_FALLBACK_ENGINE,
-                        kb_dir=kb_dir,
-                    )
-                    if fallback[0].strip() or fallback[1]:
-                        text, extracted_images, parse_engine = fallback
-                        scanned_pdf_needs_ocr = False
-                    else:
-                        self._log_scanned_pdf_without_ocr(
-                            file_path,
-                            parse_engine,
-                            len(extracted_images),
-                        )
             except SourcePageError as exc:
                 # Parsing can succeed while the original PDF is unreadable.
                 # Keep that document's failure isolated and visible (#1982).
@@ -104,19 +73,18 @@ class LlamaIndexDocumentLoader:
                 if run := current_run():
                     run.document(file_path, "failed", reason="invalid_source", detail=str(exc))
                 continue
-            if not scanned_pdf_needs_ocr:
-                page_documents = self._pdf_documents.pop(str(file_path), [])
-                if page_documents:
-                    documents.extend(page_documents)
-                else:
-                    self._append_if_nonempty(
-                        documents,
-                        file_path,
-                        text,
-                        parse_engine=parse_engine,
-                        extracted_image_count=len(extracted_images),
-                    )
-                self._append_visual_documents(documents, extracted_images, visual_candidates)
+            page_documents = self._pdf_documents.pop(str(file_path), [])
+            if page_documents:
+                documents.extend(page_documents)
+            else:
+                self._append_if_nonempty(
+                    documents,
+                    file_path,
+                    text,
+                    parse_engine=parse_engine,
+                    extracted_image_count=len(extracted_images),
+                )
+            self._append_visual_documents(documents, extracted_images, visual_candidates)
 
         for file_path_str in classification.text_files:
             file_path = Path(file_path_str)
@@ -184,7 +152,6 @@ class LlamaIndexDocumentLoader:
         self,
         file_path: Path,
         parse_service=None,  # noqa: ANN001
-        engine: str | None = None,
         *,
         kb_dir: Path | None = None,
     ) -> tuple[str, list[_ImageSource], str]:
@@ -198,20 +165,12 @@ class LlamaIndexDocumentLoader:
         from deeptutor.services.parsing import ParserError, get_parse_service
 
         try:
-            parsed = (parse_service or get_parse_service()).parse(file_path, engine=engine)
+            parsed = (parse_service or get_parse_service()).parse(file_path)
         except ParserError as exc:
-            if engine:
-                self.logger.warning(
-                    "Automatic OCR fallback failed for %s with the %s engine: %s",
-                    file_path.name,
-                    engine,
-                    exc,
-                )
-            else:
-                self.logger.warning(
-                    f"Skipped {file_path.name}: the active document-parsing engine could "
-                    f"not handle it ({exc}). Change the engine in Settings → Document Parsing."
-                )
+            self.logger.warning(
+                f"Skipped {file_path.name}: the document-parsing engine could not "
+                f"handle it ({exc})."
+            )
             return "", [], ""
 
         text = parsed.markdown.strip() or self._text_from_blocks(parsed.blocks)
@@ -278,22 +237,6 @@ class LlamaIndexDocumentLoader:
                 )
             )
 
-    def _log_scanned_pdf_without_ocr(
-        self,
-        file_path: Path,
-        parse_engine: str,
-        extracted_image_count: int,
-    ) -> None:
-        engine_label = parse_engine or "the active parser"
-        self.logger.warning(
-            "Skipped scanned PDF: %s. The %s engine extracted %d image(s) but no text, "
-            "and no usable local OCR fallback was available. Install LiteParse under "
-            "Settings, Document Parsing, or switch to an OCR-capable engine with OCR enabled.",
-            file_path.name,
-            engine_label,
-            extracted_image_count,
-        )
-
     @staticmethod
     def _text_from_blocks(blocks: list[dict] | None) -> str:
         """Fall back to concatenating block text when an engine emits no markdown."""
@@ -309,9 +252,8 @@ class LlamaIndexDocumentLoader:
     def _collect_asset_images(self, asset_dir: Path | None, *, origin: Path) -> list[_ImageSource]:
         """Gather images the parse engine extracted into ``asset_dir``.
 
-        Engines that don't extract images (text-only, markitdown) leave
-        ``asset_dir`` empty, so this returns nothing and the document is indexed
-        as text alone.
+        When the parse left no images in ``asset_dir`` this returns nothing and
+        the document is indexed as text alone.
         """
         if not asset_dir or not Path(asset_dir).is_dir():
             return []
@@ -351,9 +293,7 @@ class LlamaIndexDocumentLoader:
                 engine_label = parse_engine or "the active parser"
                 self.logger.warning(
                     "Skipped empty document: %s. The %s engine extracted %d image(s) "
-                    "but no text. This is usually a scanned PDF; use an OCR-capable "
-                    "parsing engine such as MinerU or Docling with OCR enabled. "
-                    "Change the engine in Settings, Document Parsing.",
+                    "but no text. This is usually a scanned PDF with no extractable text.",
                     file_path.name,
                     engine_label,
                     extracted_image_count,

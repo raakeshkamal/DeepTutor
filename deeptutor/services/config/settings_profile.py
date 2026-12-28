@@ -14,7 +14,6 @@ from typing import Any
 
 from .model_catalog import get_model_catalog_service
 from .runtime_settings import (
-    DEFAULT_DOCUMENT_PARSING_SETTINGS,
     DEFAULT_GRAPHRAG_SETTINGS,
     DEFAULT_LIGHTRAG_SETTINGS,
     DEFAULT_LLAMAINDEX_SETTINGS,
@@ -184,25 +183,9 @@ def _catalog_profile_settings(catalog: dict[str, Any]) -> dict[str, Any]:
 
 
 def _document_parsing_profile(settings: dict[str, Any]) -> dict[str, Any]:
-    engines = settings.get("engines")
-    engines = engines if isinstance(engines, dict) else {}
-    public_engines: dict[str, Any] = {}
-    for name, engine in engines.items():
-        if not isinstance(engine, dict):
-            continue
-        if name == "tika":
-            public_engines[name] = {"server_url_present": _value_presence(engine.get("server_url"))}
-            continue
-        known = DEFAULT_DOCUMENT_PARSING_SETTINGS["engines"].get(name, {})
-        public = {
-            key: deepcopy(engine[key])
-            for key in known
-            if key in engine and not _is_secret_field(key) and not _is_deployment_field(key)
-        }
-        public_engines[name] = public
     return {
         "engine": deepcopy(settings.get("engine")),
-        "engines": public_engines,
+        "engines": {"text_only": {}},
     }
 
 

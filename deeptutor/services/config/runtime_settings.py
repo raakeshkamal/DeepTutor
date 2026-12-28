@@ -134,161 +134,27 @@ DEFAULT_INTEGRATIONS_SETTINGS: dict[str, Any] = {
     },
 }
 
-# Document parsing settings. The parse layer (deeptutor/services/parsing)
-# supports several pluggable engines; one is active at a time. The persisted
-# shape is v2::
-#
-#   {"version": 2, "engine": "<name>", "engines": {"text_only": {...},
-#    "mineru": {...}, "docling": {...}, "markitdown": {...}}}
-#
-# Persisted as ``document_parsing.json``. It originally held only MinerU config
-# and was named ``mineru.json``; the file is renamed in place on first load (see
-# ``_migrate_legacy_document_parsing_file``) so existing installs keep their
-# settings. ``load_mineru`` returns the MinerU engine *slice* (flat) so legacy
-# readers keep working; ``load_document_parsing`` returns the whole structure
-# for the multi-engine settings UI. A v1 flat file is migrated into
-# ``engines.mineru`` on first load (and the active engine pinned to "mineru" so
-# existing installs keep their behavior).
+# Document parsing settings. The parse layer (deeptutor/services/parsing) has
+# one built-in engine, ``text_only``: PyMuPDF extraction for PDFs and plain-text
+# extraction for Office / text-like files. No optional engine or model weights.
+# Persisted as ``document_parsing.json``.
 DOCUMENT_PARSING_SETTINGS_NAME = "document_parsing"
-_LEGACY_DOCUMENT_PARSING_SETTINGS_NAME = "mineru"
-
-MINERU_MODE_LOCAL = "local"
-MINERU_MODE_CLOUD = "cloud"
-_MINERU_MODES = frozenset({MINERU_MODE_LOCAL, MINERU_MODE_CLOUD})
-
-DOCLING_MODE_LOCAL = "local"
-DOCLING_MODE_REMOTE = "remote"
-_DOCLING_MODES = frozenset({DOCLING_MODE_LOCAL, DOCLING_MODE_REMOTE})
-_MINERU_MODEL_VERSIONS = frozenset({"pipeline", "vlm"})
-_MINERU_DOWNLOAD_SOURCES = frozenset({"huggingface", "modelscope"})
 
 DOCUMENT_PARSING_ENGINE_TEXT_ONLY = "text_only"
-DOCUMENT_PARSING_ENGINE_MINERU = "mineru"
-DOCUMENT_PARSING_ENGINE_DOCLING = "docling"
-DOCUMENT_PARSING_ENGINE_MARKITDOWN = "markitdown"
-DOCUMENT_PARSING_ENGINE_PYMUPDF4LLM = "pymupdf4llm"
-DOCUMENT_PARSING_ENGINE_LITEPARSE = "liteparse"
-DOCUMENT_PARSING_ENGINE_TIKA = "tika"
-_DOCUMENT_PARSING_ENGINES = frozenset(
-    {
-        DOCUMENT_PARSING_ENGINE_TEXT_ONLY,
-        DOCUMENT_PARSING_ENGINE_MINERU,
-        DOCUMENT_PARSING_ENGINE_DOCLING,
-        DOCUMENT_PARSING_ENGINE_MARKITDOWN,
-        DOCUMENT_PARSING_ENGINE_PYMUPDF4LLM,
-        DOCUMENT_PARSING_ENGINE_LITEPARSE,
-        DOCUMENT_PARSING_ENGINE_TIKA,
-    }
-)
-# Image formats PyMuPDF4LLM can write extracted page images as.
-_PYMUPDF4LLM_IMAGE_FORMATS = frozenset({"png", "jpg", "jpeg", "webp"})
-# How LiteParse presents images in its Markdown. Independent of whether the
-# image bytes are extracted (that is the engine's ``extract_images`` knob).
-LITEPARSE_IMAGE_MODES = frozenset({"off", "placeholder", "embed"})
-# Fresh installs default to the built-in text extractor so parsing works out of
-# the box without optional parser packages or model weights.
-# Migrated v1 installs keep MinerU (see ``_normalize_document_parsing``).
+_DOCUMENT_PARSING_ENGINES = frozenset({DOCUMENT_PARSING_ENGINE_TEXT_ONLY})
 _DEFAULT_DOCUMENT_PARSING_ENGINE = DOCUMENT_PARSING_ENGINE_TEXT_ONLY
-
-# MinerU engine slice. ``mode`` selects a locally-installed MinerU CLI ("local")
-# vs the hosted mineru.net cloud API ("cloud"); cloud needs ``api_token``. Every
-# other field is a parsing knob both backends understand. ``allow_local_model_download``
-# gates the first-parse model pull (default off → no silent multi-GB download).
-_DEFAULT_MINERU_ENGINE: dict[str, Any] = {
-    "mode": MINERU_MODE_LOCAL,
-    "api_base_url": "https://mineru.net",
-    "api_token": "",
-    # Optional explicit path to a local MinerU executable. Empty = auto-detect
-    # from PATH. Lets users install MinerU in an isolated env (uv tool / pipx /
-    # separate conda) so its heavy deps never conflict with DeepTutor's.
-    "local_cli_path": "",
-    # Where local-mode model weights download from. ``model_download_endpoint``
-    # is a custom HuggingFace mirror (HF_ENDPOINT, e.g. https://hf-mirror.com);
-    # empty = the source's official address.
-    "model_download_source": "huggingface",
-    "model_download_endpoint": "",
-    "model_version": "pipeline",
-    # "auto" lets MinerU auto-detect; any other value is forwarded verbatim
-    # as the API ``language`` hint (e.g. "ch", "en").
-    "language": "auto",
-    "enable_formula": True,
-    "enable_table": True,
-    "is_ocr": False,
-    "max_pages_per_part": 180,
-    "normalize_tiny_scans": False,
-    "allow_local_model_download": False,
-}
-
-# Docling engine slice. ``mode`` selects the in-process ``docling`` package
-# ("local") or a Docling Serve HTTP server ("remote"; needs ``api_base_url`` and
-# optionally ``api_token``). Local downloads layout/table models on first run,
-# hence the same ``allow_local_model_download`` gate as MinerU local.
-_DEFAULT_DOCLING_ENGINE: dict[str, Any] = {
-    "mode": DOCLING_MODE_LOCAL,
-    "api_base_url": "http://localhost:5001",
-    "api_token": "",
-    "do_ocr": False,
-    "do_table_structure": True,
-    "allow_local_model_download": False,
-    "do_formula_enrichment": False,
-    "do_picture_classification": False,
-    "do_picture_description": False,
-}
-
-# markitdown engine slice. Pure-Python, no model downloads.
-_DEFAULT_MARKITDOWN_ENGINE: dict[str, Any] = {}
-
-# PyMuPDF4LLM engine slice. Pure-Python on top of PyMuPDF — no model downloads,
-# no CUDA, runs on low-end / GPU-less machines. Unlike text-only/markitdown it
-# can also extract embedded images and rendered vector graphics into the parse's
-# images/ dir. ``image_dpi`` is the render resolution for those images.
-_DEFAULT_PYMUPDF4LLM_ENGINE: dict[str, Any] = {
-    "write_images": True,
-    "image_format": "png",
-    "image_dpi": 150,
-}
-
-# LiteParse engine slice. Rust-backed, no model downloads. Like PyMuPDF4LLM it
-# can extract embedded images into the parse's images/ dir. Output format and
-# image directory are fixed by the workdir contract, so neither is a knob here
-# (see engines/liteparse/engine.py). ``max_pages`` 0 means the whole document.
-_DEFAULT_LITEPARSE_ENGINE: dict[str, Any] = {
-    "image_mode": "placeholder",
-    "extract_links": True,
-    "extract_images": False,
-    "max_pages": 0,
-}
-
-# Tika engine slice. Remote-only Apache Tika server; no local package or models.
-_DEFAULT_TIKA_ENGINE: dict[str, Any] = {
-    "server_url": "http://localhost:9998",
-}
 
 # Built-in text-only engine slice. It deliberately has no knobs: it reuses
 # DeepTutor's legacy text extractors for PDF / Office / text-like files.
 _DEFAULT_TEXT_ONLY_ENGINE: dict[str, Any] = {}
-
-# Legacy flat keys that mark a v1 ``mineru.json`` (these live only at the top
-# level in v1; v2 never writes them there).
-_MINERU_ENGINE_KEYS = frozenset(_DEFAULT_MINERU_ENGINE.keys())
 
 DEFAULT_DOCUMENT_PARSING_SETTINGS: dict[str, Any] = {
     "version": 2,
     "engine": _DEFAULT_DOCUMENT_PARSING_ENGINE,
     "engines": {
         DOCUMENT_PARSING_ENGINE_TEXT_ONLY: _DEFAULT_TEXT_ONLY_ENGINE,
-        DOCUMENT_PARSING_ENGINE_MINERU: _DEFAULT_MINERU_ENGINE,
-        DOCUMENT_PARSING_ENGINE_DOCLING: _DEFAULT_DOCLING_ENGINE,
-        DOCUMENT_PARSING_ENGINE_MARKITDOWN: _DEFAULT_MARKITDOWN_ENGINE,
-        DOCUMENT_PARSING_ENGINE_PYMUPDF4LLM: _DEFAULT_PYMUPDF4LLM_ENGINE,
-        DOCUMENT_PARSING_ENGINE_LITEPARSE: _DEFAULT_LITEPARSE_ENGINE,
-        DOCUMENT_PARSING_ENGINE_TIKA: _DEFAULT_TIKA_ENGINE,
     },
 }
-
-# Backward-compatible alias: the MinerU engine slice. Several call-sites and
-# tests reference ``DEFAULT_MINERU_SETTINGS``; it now denotes the engine slice.
-DEFAULT_MINERU_SETTINGS: dict[str, Any] = _DEFAULT_MINERU_ENGINE
 
 # PageIndex cloud RAG engine. A KB indexed with the ``pageindex`` provider
 # ships its documents to the hosted PageIndex service for tree building and
@@ -604,59 +470,20 @@ class RuntimeSettingsService:
         return payload
 
     def load_document_parsing(self, *, include_process_overrides: bool = True) -> dict[str, Any]:
-        """Return the full v2 document-parsing structure (all engines)."""
-        self._migrate_legacy_document_parsing_file()
-        payload = self._load_or_create(
+        """Return the document-parsing settings (text_only only)."""
+        del include_process_overrides
+        return self._load_or_create(
             DOCUMENT_PARSING_SETTINGS_NAME,
             DEFAULT_DOCUMENT_PARSING_SETTINGS,
             self._normalize_document_parsing,
         )
-        if include_process_overrides:
-            engines = dict(payload["engines"])
-            engines[DOCUMENT_PARSING_ENGINE_MINERU] = self._apply_mineru_process_overrides(
-                dict(engines[DOCUMENT_PARSING_ENGINE_MINERU])
-            )
-            engines[DOCUMENT_PARSING_ENGINE_DOCLING] = self._apply_docling_process_overrides(
-                dict(engines[DOCUMENT_PARSING_ENGINE_DOCLING])
-            )
-            engines[DOCUMENT_PARSING_ENGINE_TIKA] = self._apply_tika_process_overrides(
-                dict(engines[DOCUMENT_PARSING_ENGINE_TIKA])
-            )
-            payload = {**payload, "engines": engines}
-        return payload
 
     def save_document_parsing(self, settings: dict[str, Any]) -> dict[str, Any]:
-        self._migrate_legacy_document_parsing_file()
         payload = self._normalize_document_parsing(
             {**DEFAULT_DOCUMENT_PARSING_SETTINGS, **settings}
         )
         _atomic_write_json(self.path_for(DOCUMENT_PARSING_SETTINGS_NAME), payload)
         return payload
-
-    def load_mineru(self, *, include_process_overrides: bool = True) -> dict[str, Any]:
-        """Return the MinerU engine slice (flat) for legacy readers.
-
-        Backed by the v2 structure on disk; env overrides apply to the slice.
-        """
-        slice_ = dict(
-            self.load_document_parsing(include_process_overrides=False)["engines"][
-                DOCUMENT_PARSING_ENGINE_MINERU
-            ]
-        )
-        if include_process_overrides:
-            slice_ = self._apply_mineru_process_overrides(slice_)
-        return slice_
-
-    def save_mineru(self, settings: dict[str, Any]) -> dict[str, Any]:
-        """Persist only the MinerU engine slice, preserving the other engines."""
-        full = self.load_document_parsing(include_process_overrides=False)
-        engines = dict(full["engines"])
-        engines[DOCUMENT_PARSING_ENGINE_MINERU] = self._normalize_mineru_engine(
-            {**_DEFAULT_MINERU_ENGINE, **settings}
-        )
-        payload = self._normalize_document_parsing({**full, "engines": engines})
-        _atomic_write_json(self.path_for(DOCUMENT_PARSING_SETTINGS_NAME), payload)
-        return payload["engines"][DOCUMENT_PARSING_ENGINE_MINERU]
 
     def load_pageindex(self, *, include_process_overrides: bool = True) -> dict[str, Any]:
         payload = self._load_or_create(
@@ -745,7 +572,7 @@ class RuntimeSettingsService:
         self.load_system(include_process_overrides=False)
         self.load_auth(include_process_overrides=False)
         self.load_integrations(include_process_overrides=False)
-        self.load_mineru(include_process_overrides=False)
+        self.load_document_parsing(include_process_overrides=False)
         self.load_pageindex(include_process_overrides=False)
         self.load_ima(include_process_overrides=False)
         self.load_llamaindex(include_process_overrides=False)
@@ -868,24 +695,6 @@ class RuntimeSettingsService:
         _atomic_write_json(path, normalized)
         return normalized
 
-    def _migrate_legacy_document_parsing_file(self) -> None:
-        """Rename the legacy ``mineru.json`` to ``document_parsing.json``.
-
-        The file holds the full multi-engine parsing config; the MinerU-specific
-        name predates the other engines. Move it in place on first access so
-        existing installs keep their settings (content migration to v2 happens in
-        ``_normalize_document_parsing``). Idempotent: a no-op once migrated.
-        """
-        new_path = self.path_for(DOCUMENT_PARSING_SETTINGS_NAME)
-        legacy_path = self.path_for(_LEGACY_DOCUMENT_PARSING_SETTINGS_NAME)
-        if not legacy_path.exists():
-            return
-        if new_path.exists():
-            # New file is authoritative; drop the stale legacy copy.
-            legacy_path.unlink(missing_ok=True)
-            return
-        legacy_path.rename(new_path)
-
     def _ignore_process_overrides(self) -> bool:
         return _coerce_bool(self.process_env.get(IGNORE_PROCESS_OVERRIDES_ENV), False)
 
@@ -979,28 +788,6 @@ class RuntimeSettingsService:
             coordination["key_prefix"] = value
         payload["turn_coordination"] = coordination
         return self._normalize_integrations(payload)
-
-    def _apply_mineru_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
-        payload = dict(settings)
-        if value := self._process_env_value("MINERU_MODE"):
-            payload["mode"] = value
-        if value := self._process_env_value("MINERU_API_BASE_URL"):
-            payload["api_base_url"] = value
-        if value := self._process_env_value("MINERU_API_TOKEN"):
-            payload["api_token"] = value
-        if value := self._process_env_value("MINERU_LOCAL_CLI_PATH"):
-            payload["local_cli_path"] = value
-        if value := self._process_env_value("MINERU_MODEL_SOURCE"):
-            payload["model_download_source"] = value
-        if value := self._process_env_value("MINERU_MODEL_DOWNLOAD_ENDPOINT"):
-            payload["model_download_endpoint"] = value
-        if value := self._process_env_value("MINERU_MODEL_VERSION"):
-            payload["model_version"] = value
-        if value := self._process_env_value("MINERU_LANGUAGE"):
-            payload["language"] = value
-        if value := self._process_env_value("MINERU_ALLOW_LOCAL_MODEL_DOWNLOAD"):
-            payload["allow_local_model_download"] = _coerce_bool(value, False)
-        return self._normalize_mineru_engine(payload)
 
     def _apply_pageindex_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
         payload = dict(settings)
@@ -1134,161 +921,12 @@ class RuntimeSettingsService:
         }
 
     def _normalize_document_parsing(self, settings: dict[str, Any]) -> dict[str, Any]:
-        """Normalize the full v2 structure, migrating a v1 flat file in place.
-
-        v1 is detected by legacy flat MinerU keys at the top level (v2 never
-        writes them there). When migrating, those values seed ``engines.mineru``
-        and the active engine is pinned to MinerU so the install's behavior is
-        preserved. Each known engine is always present (defaults fill gaps).
-        """
-        settings = dict(settings)
-        legacy_flat = {key: settings[key] for key in _MINERU_ENGINE_KEYS if key in settings}
-        migrating = bool(legacy_flat)
-
-        raw_engines = settings.get("engines")
-        engines_in = dict(raw_engines) if isinstance(raw_engines, dict) else {}
-        if legacy_flat:
-            mineru_in = dict(engines_in.get(DOCUMENT_PARSING_ENGINE_MINERU) or {})
-            engines_in[DOCUMENT_PARSING_ENGINE_MINERU] = {**mineru_in, **legacy_flat}
-
-        engines_out = {
-            DOCUMENT_PARSING_ENGINE_TEXT_ONLY: self._normalize_text_only_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_TEXT_ONLY) or {}
-            ),
-            DOCUMENT_PARSING_ENGINE_MINERU: self._normalize_mineru_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_MINERU) or {}
-            ),
-            DOCUMENT_PARSING_ENGINE_DOCLING: self._normalize_docling_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_DOCLING) or {}
-            ),
-            DOCUMENT_PARSING_ENGINE_MARKITDOWN: self._normalize_markitdown_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_MARKITDOWN) or {}
-            ),
-            DOCUMENT_PARSING_ENGINE_PYMUPDF4LLM: self._normalize_pymupdf4llm_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_PYMUPDF4LLM) or {}
-            ),
-            DOCUMENT_PARSING_ENGINE_LITEPARSE: self._normalize_liteparse_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_LITEPARSE) or {}
-            ),
-            DOCUMENT_PARSING_ENGINE_TIKA: self._normalize_tika_engine(
-                engines_in.get(DOCUMENT_PARSING_ENGINE_TIKA) or {}
-            ),
-        }
-
-        engine = _string(settings.get("engine")).lower().replace("-", "_").replace(" ", "_")
-        if migrating:
-            engine = DOCUMENT_PARSING_ENGINE_MINERU
-        if engine not in _DOCUMENT_PARSING_ENGINES:
-            engine = _DEFAULT_DOCUMENT_PARSING_ENGINE
-
+        """Normalize to the one built-in engine; older engine slices are dropped."""
         return {
             "version": 2,
-            "engine": engine,
-            "engines": engines_out,
+            "engine": DOCUMENT_PARSING_ENGINE_TEXT_ONLY,
+            "engines": {DOCUMENT_PARSING_ENGINE_TEXT_ONLY: {}},
         }
-
-    def _normalize_mineru_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        mode = _string(settings.get("mode")).lower()
-        if mode not in _MINERU_MODES:
-            mode = MINERU_MODE_LOCAL
-        model_version = _string(settings.get("model_version")).lower()
-        if model_version not in _MINERU_MODEL_VERSIONS:
-            model_version = "pipeline"
-        download_source = _string(settings.get("model_download_source")).lower()
-        if download_source not in _MINERU_DOWNLOAD_SOURCES:
-            download_source = "huggingface"
-        language = _string(settings.get("language")) or "auto"
-        return {
-            "mode": mode,
-            "api_base_url": _string(settings.get("api_base_url")).rstrip("/")
-            or "https://mineru.net",
-            "api_token": _string_or_list(settings.get("api_token")),
-            "local_cli_path": _string(settings.get("local_cli_path")),
-            "model_download_source": download_source,
-            "model_download_endpoint": _string(settings.get("model_download_endpoint")).rstrip("/"),
-            "model_version": model_version,
-            "language": language,
-            "enable_formula": _coerce_bool(settings.get("enable_formula"), True),
-            "enable_table": _coerce_bool(settings.get("enable_table"), True),
-            "is_ocr": _coerce_bool(settings.get("is_ocr"), False),
-            "max_pages_per_part": _coerce_clamped_int(
-                settings.get("max_pages_per_part"), 180, 1, 200
-            ),
-            "normalize_tiny_scans": _coerce_bool(settings.get("normalize_tiny_scans"), False),
-            "allow_local_model_download": _coerce_bool(
-                settings.get("allow_local_model_download"), False
-            ),
-        }
-
-    def _normalize_docling_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        mode = _string(settings.get("mode")).lower()
-        if mode not in _DOCLING_MODES:
-            mode = DOCLING_MODE_LOCAL
-        return {
-            "mode": mode,
-            "api_base_url": _string(settings.get("api_base_url")).rstrip("/")
-            or "http://localhost:5001",
-            "api_token": _string(settings.get("api_token")),
-            "do_ocr": _coerce_bool(settings.get("do_ocr"), False),
-            "do_table_structure": _coerce_bool(settings.get("do_table_structure"), True),
-            "do_formula_enrichment": _coerce_bool(settings.get("do_formula_enrichment"), False),
-            "do_picture_classification": _coerce_bool(
-                settings.get("do_picture_classification"), False
-            ),
-            "do_picture_description": _coerce_bool(settings.get("do_picture_description"), False),
-            "allow_local_model_download": _coerce_bool(
-                settings.get("allow_local_model_download"), False
-            ),
-        }
-
-    def _apply_docling_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
-        payload = dict(settings)
-        if value := self._process_env_value("DOCLING_MODE"):
-            payload["mode"] = value
-        if value := self._process_env_value("DOCLING_API_BASE_URL"):
-            payload["api_base_url"] = value
-        if value := self._process_env_value("DOCLING_API_TOKEN"):
-            payload["api_token"] = value
-        return self._normalize_docling_engine(payload)
-
-    def _normalize_tika_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "server_url": _string(settings.get("server_url")).rstrip("/")
-            or "http://localhost:9998",
-        }
-
-    def _apply_tika_process_overrides(self, settings: dict[str, Any]) -> dict[str, Any]:
-        payload = dict(settings)
-        if value := self._process_env_value("TIKA_SERVER_URL"):
-            payload["server_url"] = value
-        return self._normalize_tika_engine(payload)
-
-    def _normalize_markitdown_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        return {}
-
-    def _normalize_liteparse_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        image_mode = _string(settings.get("image_mode")).lower() or "placeholder"
-        if image_mode not in LITEPARSE_IMAGE_MODES:
-            image_mode = "placeholder"
-        return {
-            "image_mode": image_mode,
-            "extract_links": _coerce_bool(settings.get("extract_links"), True),
-            "extract_images": _coerce_bool(settings.get("extract_images"), False),
-            "max_pages": _coerce_clamped_int(settings.get("max_pages"), 0, 0, 100_000),
-        }
-
-    def _normalize_pymupdf4llm_engine(self, settings: dict[str, Any]) -> dict[str, Any]:
-        image_format = _string(settings.get("image_format")).lower() or "png"
-        if image_format not in _PYMUPDF4LLM_IMAGE_FORMATS:
-            image_format = "png"
-        return {
-            "write_images": _coerce_bool(settings.get("write_images"), True),
-            "image_format": image_format,
-            "image_dpi": _coerce_clamped_int(settings.get("image_dpi"), 150, 72, 600),
-        }
-
-    def _normalize_text_only_engine(self, _settings: dict[str, Any]) -> dict[str, Any]:
-        return {}
 
     def _normalize_system(self, settings: dict[str, Any]) -> dict[str, Any]:
         public_api_base = _string(settings.get("next_public_api_base_external")) or _string(
@@ -1546,10 +1184,6 @@ def load_integrations_settings() -> dict[str, Any]:
     return get_runtime_settings_service().load_integrations()
 
 
-def load_mineru_settings() -> dict[str, Any]:
-    return get_runtime_settings_service().load_mineru()
-
-
 def load_llamaindex_settings() -> dict[str, Any]:
     return get_runtime_settings_service().load_llamaindex()
 
@@ -1586,21 +1220,9 @@ __all__ = [
     "DEFAULT_LIGHTRAG_SETTINGS",
     "DEFAULT_LIGHTRAG_SERVER_SETTINGS",
     "DEFAULT_LLAMAINDEX_SETTINGS",
-    "DEFAULT_MINERU_SETTINGS",
     "DEFAULT_PAGEINDEX_SETTINGS",
     "DEFAULT_SYSTEM_SETTINGS",
-    "DOCUMENT_PARSING_ENGINE_DOCLING",
-    "DOCUMENT_PARSING_ENGINE_LITEPARSE",
-    "DOCUMENT_PARSING_ENGINE_MARKITDOWN",
-    "DOCUMENT_PARSING_ENGINE_MINERU",
-    "DOCUMENT_PARSING_ENGINE_PYMUPDF4LLM",
     "DOCUMENT_PARSING_ENGINE_TEXT_ONLY",
-    "DOCUMENT_PARSING_ENGINE_TIKA",
-    "DOCLING_MODE_LOCAL",
-    "DOCLING_MODE_REMOTE",
-    "LITEPARSE_IMAGE_MODES",
-    "MINERU_MODE_CLOUD",
-    "MINERU_MODE_LOCAL",
     "SETTINGS_DERIVED_ENV_KEYS",
     "ChatAttachmentLimits",
     "RuntimeSettingsService",
@@ -1617,6 +1239,5 @@ __all__ = [
     "load_lightrag_settings",
     "load_lightrag_server_settings",
     "load_llamaindex_settings",
-    "load_mineru_settings",
     "load_system_settings",
 ]

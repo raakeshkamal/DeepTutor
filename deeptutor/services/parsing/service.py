@@ -1,10 +1,10 @@
 """ParseService — the public entry to the document-parse bridge.
 
-Resolves the active (or requested) engine, computes the content-addressed cache
-key, returns a cached :class:`ParsedDocument` on hit, and on miss runs the
-engine behind the model-download readiness gate, then caches and returns the IR.
-Consumption is pull-based: callers ask for a parse when they need structured
-content; nothing is parsed implicitly.
+Runs the built-in ``text_only`` engine (PyMuPDF for PDFs, plain-text extraction
+for Office / text-like files), computes the content-addressed cache key,
+returns a cached :class:`ParsedDocument` on hit, and on miss parses and caches
+the result. Consumption is pull-based: callers ask for a parse when they need
+structured content; nothing is parsed implicitly.
 """
 
 from __future__ import annotations
@@ -40,41 +40,6 @@ def _display_extension(source_path: str | Path, supported: frozenset[str]) -> st
     return Path(source_path).suffix.lower() or "this"
 
 
-# Engines tried, in order, when the *implicitly* selected engine (the global
-# default) does not advertise support for a file's suffix. The global
-# single-select is a default, not a per-file command: a mixed KB (MinerU PDFs
-# plus .txt/.md notes) must not hard-fail the whole ingest batch on the files
-# the chosen engine was never built for (#1502). ``text_only`` leads because
-# it is lossless for text files and needs no model.
-# A remote Tika server is selected explicitly; its default localhost URL
-# does not prove one exists and must not admit arbitrary uploads (#2338).
-_FALLBACK_ENGINE_PREFERENCE = ("text_only", "markitdown")
-
-
-def _find_fallback_engine(
-    source_path: str | Path, primary_engine: str
-) -> Optional[tuple[str, Any, Any]]:
-    """First installed engine other than ``primary`` that supports the file.
-
-    Returns ``(engine_name, parser, config)`` or ``None``. Engines that are
-    not installed are skipped — the fallback must never turn a routing
-    decision into an import-time failure.
-    """
-    for name in _FALLBACK_ENGINE_PREFERENCE:
-        if name == primary_engine:
-            continue
-        try:
-            parser = get_parser(name)
-            if not parser.is_available():
-                continue
-        except Exception:
-            continue
-        supported = parser.supported_formats()
-        if not supported or _matches_supported_format(source_path, supported):
-            return name, parser, parser.resolve_config()
-    return None
-
-
 class ParseService:
     """Cache-aware, engine-pluggable document parsing."""
 
@@ -96,29 +61,8 @@ class ParseService:
         )
 
     def accepted_extensions(self) -> set[str]:
-        """Upload policy matching implicit parse routing; empty means sniff all.
-
-        Inspect only the selected engine and installed fallback engines, never
-        the union of optional engines that happen to be known to the catalog.
-        """
-        primary = self.active_engine()
-        supported = set(get_parser(primary).supported_formats())
-        if not supported:
-            return set()
-        for name in _FALLBACK_ENGINE_PREFERENCE:
-            if name == primary:
-                continue
-            try:
-                parser = get_parser(name)
-                if not parser.is_available():
-                    continue
-                fallback = parser.supported_formats()
-                if not fallback:
-                    return set()
-                supported.update(fallback)
-            except (ImportError, ParserError):
-                continue
-        return supported
+        """Upload policy matching the active parser's supported formats."""
+        return set(get_parser(self.active_engine()).supported_formats())
 
     def supports(self, source_path: str | Path, *, engine: Optional[str] = None) -> bool:
         """Return whether the selected engine advertises support for this path.
@@ -182,28 +126,9 @@ class ParseService:
 
         supported = parser.supported_formats()
         if supported and not _matches_supported_format(source_path, supported):
-            if engine is not None:
-                # The caller pinned this engine by name — keep the loud error.
-                suffix = _display_extension(source_path, supported)
-                raise ParserError(
-                    f"The '{engine_name}' parsing engine doesn't support {suffix} "
-                    f"files. Choose a different engine in Settings → Document Parsing."
-                )
-            fallback = _find_fallback_engine(source_path, engine_name)
-            if fallback is None:
-                suffix = _display_extension(source_path, supported)
-                raise ParserError(
-                    f"The '{engine_name}' parsing engine doesn't support {suffix} "
-                    f"files. Choose a different engine in Settings → Document Parsing."
-                )
-            primary_engine = engine_name
-            engine_name, parser, config = fallback
-            supported = parser.supported_formats()
-            logger.warning(
-                "The '%s' parsing engine doesn't support %s files; using '%s' for this file.",
-                primary_engine,
-                _display_extension(source_path, supported),
-                engine_name,
+            suffix = _display_extension(source_path, supported)
+            raise ParserError(
+                f"The '{engine_name}' parsing engine doesn't support {suffix} files."
             )
 
         sig = parser.signature(config).hash()

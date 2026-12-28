@@ -99,7 +99,7 @@ class DocumentValidator:
         safe_name = re.sub(r'[<>:"/\\|?*]', "_", safe_name)
         # ``None`` means the legacy built-in allow-list. An explicitly empty
         # set means the selected parser performs content-based detection (for
-        # example remote Tika with custom parsers), so any suffix is accepted
+        # so any suffix is accepted
         # while filename and size checks still apply.
         allow_any_extension = allowed_extensions is not None and not allowed_extensions
         extension_source = (

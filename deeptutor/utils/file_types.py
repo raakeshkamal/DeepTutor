@@ -207,8 +207,6 @@ class FileTypeRouter:
         else:
             if cls._is_text_file(file_path):
                 return DocumentType.TEXT
-            if cls.active_parser_accepts_any_format():
-                return DocumentType.DOCUMENT
             return DocumentType.UNKNOWN
 
     @classmethod
@@ -356,33 +354,14 @@ class FileTypeRouter:
 
     @classmethod
     def get_parser_extensions(cls) -> set[str]:
-        """Parser-backed formats accepted by the knowledge-base pipeline.
-
-        The built-in set remains separate because ``document_extractor`` uses
-        it for text-only parsing. Lightweight format helpers contribute every
-        adapter's current upstream list without importing optional engines.
-        """
-        from deeptutor.services.parsing.engines.formats import known_parser_formats
-
-        return cls.PARSER_EXTENSIONS | set(known_parser_formats())
+        """Parser-backed formats accepted by the knowledge-base pipeline."""
+        return set(cls.PARSER_EXTENSIONS)
 
     @classmethod
     def accepted_upload_extensions(cls) -> set[str]:
         from deeptutor.services.parsing.service import get_parse_service
 
         return get_parse_service().accepted_extensions()
-
-    @classmethod
-    def active_parser_accepts_any_format(cls) -> bool:
-        """Whether the selected engine delegates format detection at runtime."""
-        try:
-            from deeptutor.services.parsing.engines.factory import get_parser
-            from deeptutor.services.parsing.service import get_parse_service
-
-            service = get_parse_service()
-            return not get_parser(service.active_engine()).supported_formats()
-        except Exception:
-            return False
 
     @classmethod
     def get_extension(
@@ -403,8 +382,6 @@ class FileTypeRouter:
         The check is case-insensitive so files such as ``Report.PDF`` are
         discovered consistently across upload, CLI, folder sync, and reindex.
         """
-        if cls.active_parser_accepts_any_format():
-            return True
         supported = cls.get_supported_extensions()
         return cls.get_extension(file_path, supported) in supported
 

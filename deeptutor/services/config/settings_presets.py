@@ -74,7 +74,7 @@ _PRESETS: tuple[SettingsPreset, ...] = (
         credentials=("llm", "imagegen", "videogen"),
         prerequisites=("llm_profile", "markdown_parser", "media_profiles"),
         unlocked_features=("document_parsing", "image_generation", "video_generation"),
-        parser_engine="markitdown",
+        parser_engine="text_only",
         tools=("brainstorm", "reason", "imagegen", "videogen"),
     ),
     SettingsPreset(
@@ -85,7 +85,7 @@ _PRESETS: tuple[SettingsPreset, ...] = (
         credentials=("llm",),
         prerequisites=("llm_profile", "markdown_parser", "search_profile"),
         unlocked_features=("document_parsing", "web_search", "paper_search", "reasoning"),
-        parser_engine="markitdown",
+        parser_engine="text_only",
         tools=("brainstorm", "web_search", "paper_search", "reason"),
     ),
     SettingsPreset(
@@ -102,7 +102,7 @@ _PRESETS: tuple[SettingsPreset, ...] = (
             "image_generation",
             "video_generation",
         ),
-        parser_engine="markitdown",
+        parser_engine="text_only",
         tools=(
             "brainstorm",
             "web_search",
