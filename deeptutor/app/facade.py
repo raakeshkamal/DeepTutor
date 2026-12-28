@@ -210,5 +210,3 @@ class DeepTutorApp:
         await self.container.start()
         return await self.turns.check_active_turn(session_id)
 
-def dumps_json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, indent=2, default=str)

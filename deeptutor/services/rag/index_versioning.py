@@ -298,14 +298,6 @@ def _latest_ready_flat_version(kb_dir: Path) -> Optional[dict[str, Any]]:
     return None
 
 
-def read_version_meta(kb_dir: Path, sig_hash: str) -> Optional[dict[str, Any]]:
-    """Read metadata for a matching signature from any supported layout."""
-    for entry in list_kb_versions(kb_dir):
-        if entry.get("signature") == sig_hash:
-            return entry
-    return None
-
-
 def find_matching_version(kb_dir: Path, signature: EmbeddingSignature) -> Optional[dict[str, Any]]:
     """Return a ready version whose signature matches ``signature``.
 
@@ -330,21 +322,6 @@ def version_dir_for_signature(kb_dir: Path, sig_hash: str) -> Path:
     if entry:
         return Path(str(entry["version_path"]))
     return _next_flat_version_dir(kb_dir)
-
-
-def storage_dir_for_signature(kb_dir: Path, sig_hash: str) -> Path:
-    """Return a storage dir for a signature in any supported layout.
-
-    This helper is kept for backward-compatible imports. New write paths should
-    use ``resolve_storage_dir_for_write``.
-    """
-    for entry in list_kb_versions(kb_dir):
-        if entry.get("signature") == sig_hash:
-            return Path(str(entry["storage_path"]))
-    legacy = _legacy_storage_dir_for_signature(kb_dir, sig_hash)
-    if legacy.exists():
-        return legacy
-    return version_dir_for_signature(kb_dir, sig_hash)
 
 
 def write_version_meta(

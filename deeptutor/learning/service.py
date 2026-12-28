@@ -182,67 +182,6 @@ def _quiz_evidence_matches_attempt(event: LearningEvidence, attempt: QuizAttempt
     return abs(event.timestamp - attempt.timestamp) <= _QUIZ_EVIDENCE_WINDOW
 
 
-def _drop_quiz_evidence_for_attempts(
-    progress: LearningProgress, attempts: list[QuizAttempt]
-) -> None:
-    if not attempts:
-        return
-    unmatched = list(attempts)
-    kept: list[LearningEvidence] = []
-    for event in progress.learning_evidence:
-        match_index = next(
-            (
-                index
-                for index, attempt in enumerate(unmatched)
-                if _quiz_evidence_matches_attempt(event, attempt)
-            ),
-            None,
-        )
-        if match_index is not None:
-            unmatched.pop(match_index)
-            continue
-        kept.append(event)
-    leftover_by_kp: dict[str, int] = {}
-    for attempt in unmatched:
-        leftover_by_kp[attempt.knowledge_point_id] = (
-            leftover_by_kp.get(attempt.knowledge_point_id, 0) + 1
-        )
-    if leftover_by_kp:
-        rebuilt: list[LearningEvidence] = []
-        for event in reversed(kept):
-            leftover = leftover_by_kp.get(event.knowledge_point_id, 0)
-            if leftover and not event.question_id and event.assessment_type in _QUIZ_EVIDENCE_TYPES:
-                leftover_by_kp[event.knowledge_point_id] = leftover - 1
-                continue
-            rebuilt.append(event)
-        kept = list(reversed(rebuilt))
-    progress.learning_evidence = kept
-
-
-def _update_quiz_evidence_for_attempts(
-    progress: LearningProgress, attempts: list[QuizAttempt]
-) -> None:
-    if not attempts:
-        return
-    unmatched = list(attempts)
-    for event in progress.learning_evidence:
-        match_index = next(
-            (
-                index
-                for index, attempt in enumerate(unmatched)
-                if _quiz_evidence_matches_attempt(event, attempt)
-            ),
-            None,
-        )
-        if match_index is None:
-            continue
-        attempt = unmatched.pop(match_index)
-        event.result = attempt.result or ("correct" if attempt.is_correct else "incorrect")
-        event.quality = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}[event.result]
-        if event.hints_used and attempt.is_correct:
-            event.quality = min(event.quality, 0.6)
-
-
 def assign_objective_identities(
     progress: LearningProgress,
     modules: list[LearningModule],

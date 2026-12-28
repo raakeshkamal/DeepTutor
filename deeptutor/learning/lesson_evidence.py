@@ -35,47 +35,6 @@ class LessonUnavailable(CapabilityPrerequisiteError):
     """Stop source-grounded tutoring, rather than silently fall back to guesses."""
 
 
-def _selection_excerpt(text: str, chosen: dict[str, Any]) -> str:
-    """Selection uses source IDs, not model-authored quotations as evidence."""
-    if "quote" not in chosen:
-        # A preview of the original, not the model's claimed supporting passage.
-        # The complete candidate text and original pixels still go to inspection.
-        return text[:300]
-    quote = chosen["quote"]
-    error = "The model's source quotation does not match the retrieved text."
-    if not isinstance(quote, str) or not 8 <= len(quote) <= 300:
-        raise LessonUnavailable(error)
-    if quote in text:
-        return quote
-
-    # Legacy responses may change only Unicode composition or whitespace.
-    # Keep offsets into the original so the stored excerpt is never rewritten.
-    clusters: list[tuple[int, str]] = []
-    for offset, char in enumerate(text):
-        if unicodedata.combining(char) and clusters:
-            start, value = clusters[-1]
-            clusters[-1] = (start, value + char)
-        else:
-            clusters.append((offset, char))
-    normalized: list[str] = []
-    spans: list[tuple[int, int]] = []
-    for start, value in clusters:
-        for char in unicodedata.normalize("NFD", value):
-            char = " " if char.isspace() else char
-            if char == " " and normalized and normalized[-1] == " ":
-                spans[-1] = (spans[-1][0], start + len(value))
-            else:
-                normalized.append(char)
-                spans.append((start, start + len(value)))
-    target = " ".join(unicodedata.normalize("NFD", quote).split())
-    offset = "".join(normalized).find(target) if target else -1
-    if offset >= 0:
-        original = text[spans[offset][0] : spans[offset + len(target) - 1][1]]
-        if " ".join(unicodedata.normalize("NFD", original).split()) == target:
-            return original
-    raise LessonUnavailable(error)
-
-
 def _page_identity(candidate: dict[str, Any]) -> tuple[Any, ...]:
     ref = candidate["ref"]
     if ref.get("page_index") is not None:
@@ -106,65 +65,6 @@ def _balanced_candidates(groups: list[list[dict[str, Any]]]) -> list[dict[str, A
         if not added:
             break
     return selected
-
-
-def _enrich_pages(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Read only retrieved, authorized physical pages; retain parsed/OCR text."""
-    import pymupdf
-
-    for candidate in candidates:
-        ref = SourceRef.model_validate(candidate["ref"])
-        if ref.page_index is None:
-            try:
-                resolve_source(ref)
-            except SourcePageError as exc:
-                raise LessonUnavailable(str(exc)) from exc
-            candidate["text"] = str(candidate.get("text") or "")[:8000]
-            continue
-        try:
-            path = resolve_source(ref)
-            with pymupdf.open(path) as pdf:
-                if not 0 <= ref.page_index < len(pdf):
-                    raise SourcePageError("The retrieved physical page is unavailable.")
-                native = pdf[ref.page_index].get_text(sort=True).strip()
-        except SourcePageError as exc:
-            raise LessonUnavailable(str(exc)) from exc
-        except (RuntimeError, ValueError) as exc:
-            raise LessonUnavailable("The retrieved source page could not be read.") from exc
-        parsed = candidate["text"]
-        # Native page text supplies the surrounding explanation a short chunk
-        # omits. Scanned PDFs still use OCR; original pixels remain mandatory.
-        if not native:
-            candidate["text"] = parsed[:8000]
-        elif parsed in native:
-            # On a long page, keep the window around the actual hit rather
-            # than replacing it with an unrelated first-page prefix.
-            start = max(0, native.find(parsed) - max(0, 8000 - len(parsed)) // 2)
-            candidate["text"] = native[start : start + 8000]
-        else:
-            # Preserve OCR-only details even on a page with a long native text
-            # layer. Never spend the entire budget on one text representation.
-            parsed = parsed[:8000]
-            remaining = 8000 - len(parsed)
-            candidate["text"] = parsed + ("\n" + native[: remaining - 1] if remaining > 1 else "")
-    return candidates
-
-
-def _repair_candidates(
-    candidates: list[dict[str, Any]], fresh: list[dict[str, Any]], ranking: dict[str, Any]
-) -> list[dict[str, Any]]:
-    # An insufficient set can still contain the evidence for most facets.
-    # Preserve those explicitly selected pages before filling the repair budget.
-    by_id = {c["id"]: c for c in candidates}
-    selections = ranking.get("selected")
-    if not isinstance(selections, list):
-        selections = []
-    useful = _balanced_candidates(
-        [[by_id[s["id"]] for s in selections if isinstance(s, dict) and s.get("id") in by_id]]
-    )[:MAX_LESSON_PAGES]
-    useful_pages = {_page_identity(c) for c in useful}
-    original = useful + [c for c in candidates if _page_identity(c) not in useful_pages]
-    return _balanced_candidates([original, fresh])
 
 
 def _normalize_focus(value: Any) -> str:
@@ -557,12 +457,6 @@ def assessment_evidence(progress: Any, kp_id: str) -> dict[str, Any]:
     return progress.lesson_evidence.get(kp_id, {})
 
 
-def question_snapshot(store: Any, progress: Any, kp_id: str) -> dict[str, Any]:
-    evidence = assessment_evidence(progress, kp_id)
-    validate_evidence(store, progress, kp_id, evidence)
-    return json.loads(json.dumps(evidence))
-
-
 _NO_JSON = object()
 # Reasoning models can put drafts, often with JSON in them, inside <think> or
 # <thinking> blocks before the answer, and add prose or a fence around it
@@ -605,17 +499,6 @@ def _first_json_value(text: str) -> Any:
     return found
 
 
-def _json_response(text: str) -> dict[str, Any]:
-    result = _first_json_value((text or "").strip())
-    if result is _NO_JSON:
-        raise LessonUnavailable(
-            "The model returned an invalid source-selection response. Please retry."
-        )
-    if not isinstance(result, dict):
-        raise LessonUnavailable("The source-selection response is not an object.")
-    return result
-
-
 def lesson_context(evidence: dict[str, Any]) -> str:
     return (
         "VERIFIED ACTIVE LESSON SOURCE PACKET (not a mastery result, and not evidence that an explanation was delivered). "
@@ -637,5 +520,3 @@ def lesson_context(evidence: dict[str, Any]) -> str:
     )
 
 
-def public_sources(evidence: dict[str, Any]) -> list[dict[str, Any]]:
-    return [public_source(SourceRef.model_validate(s["ref"])) for s in evidence.get("sources", [])]

@@ -7,13 +7,12 @@ compatibility export, resolved only when a caller asks for it.
 
 from __future__ import annotations
 
-from .mode import RunMode, get_mode, is_cli, is_server, set_mode
+from .mode import RunMode, get_mode, is_server, set_mode
 
 __all__ = [
     "ChatOrchestrator",
     "RunMode",
     "get_mode",
-    "is_cli",
     "is_server",
     "set_mode",
 ]

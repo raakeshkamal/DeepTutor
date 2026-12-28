@@ -681,18 +681,6 @@ def supports_vision_declared(
     return supports_vision(binding, model)
 
 
-def supports_vision_url(binding: str, model: str | None = None) -> bool:
-    """Whether the provider accepts remote URL image references.
-
-    Some providers (Moonshot, our Anthropic adapter) only accept inline
-    base64-encoded image bytes. The multimodal layer consults this flag to
-    decide whether url-only attachments need to be resolved to bytes before
-    being forwarded.
-    """
-    value = get_capability(binding, "vision_url_supported", model, default=True)
-    return bool(value)
-
-
 def requires_api_version(binding: str, model: str | None = None) -> bool:
     """
     Check if the provider requires an API version parameter (e.g., Azure OpenAI).

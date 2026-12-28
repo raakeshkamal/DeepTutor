@@ -39,9 +39,5 @@ def set_mode(mode: RunMode) -> None:
     os.environ["DEEPTUTOR_MODE"] = mode.value
 
 
-def is_cli() -> bool:
-    return get_mode() == RunMode.CLI
-
-
 def is_server() -> bool:
     return get_mode() == RunMode.SERVER

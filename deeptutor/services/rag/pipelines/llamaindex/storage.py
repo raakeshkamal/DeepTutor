@@ -49,22 +49,6 @@ class ResumeCandidate:
     index: Any
 
 
-def _storage_path_from_version_entry(entry: dict[str, Any]) -> Path | None:
-    storage_path = entry.get("storage_path")
-    if storage_path:
-        return Path(str(storage_path))
-
-    version_path = entry.get("version_path")
-    if not version_path:
-        return None
-
-    path = Path(str(version_path))
-    layout = str(entry.get("layout") or "")
-    if layout == "nested_legacy":
-        return path / "llamaindex_storage"
-    return path
-
-
 def cleanup_failed_version_dir(storage_dir: Path) -> bool:
     """Remove an empty flat version dir created by a failed indexing attempt."""
     if not storage_dir.is_dir() or not storage_dir.name.startswith("version-"):
@@ -600,20 +584,6 @@ def _cached_index(storage_dir: Path) -> Any:
         while len(_INDEX_CACHE) > _INDEX_CACHE_MAXSIZE:
             _INDEX_CACHE.popitem(last=False)
     return index
-
-
-def clear_index_cache() -> None:
-    """Drop all cached indexes (used by tests and after destructive edits)."""
-    with _INDEX_CACHE_LOCK:
-        _INDEX_CACHE.clear()
-
-
-def prune_index_cache() -> int:
-    """Drop indexes idle past the single-user warm window."""
-    with _INDEX_CACHE_LOCK:
-        before = len(_INDEX_CACHE)
-        _prune_index_cache_locked(time.monotonic())
-        return before - len(_INDEX_CACHE)
 
 
 def retrieve_nodes(

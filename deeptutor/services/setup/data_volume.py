@@ -142,17 +142,6 @@ def ensure_data_volume_writable(
     _try_write_or_raise(target, probe_uid, probe_gid)
 
 
-def check_container_data_volume(data_root: Path | str | None = None) -> None:
-    """Entrypoint fail-fast: ``/app/data`` and ``knowledge_bases`` must be writable."""
-    root = Path(data_root or "/app/data")
-    uid, gid = resolve_runtime_ids(
-        puid=os.environ.get("PUID") or os.environ.get("DEEPTUTOR_PUID"),
-        pgid=os.environ.get("PGID") or os.environ.get("DEEPTUTOR_PGID"),
-    )
-    for target in (root, root / "knowledge_bases"):
-        ensure_data_volume_writable(target, uid=uid, gid=gid)
-
-
 def _try_write_or_raise(path: Path, uid: int, gid: int) -> None:
     probe = path / f"{_PROBE_PREFIX}-{os.getpid()}"
     try:

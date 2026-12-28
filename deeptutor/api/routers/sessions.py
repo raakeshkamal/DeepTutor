@@ -160,18 +160,6 @@ def _format_quiz_results_message(answers: list[QuizResultItem]) -> str:
     return "\n".join(lines)
 
 
-def _legacy_watching_media_id(preferences: dict[str, Any]) -> str:
-    watching = (
-        preferences.get("workspace_mode") == "immersive_watching"
-        or preferences.get("capability") == "immersive_watching"
-        or preferences.get("session_kind") == "immersive_watching"
-    )
-    if not watching:
-        return ""
-    candidate = str(preferences.get("timed_media_id") or "").strip().lower()
-    return candidate if _LEGACY_TIMED_MEDIA_ID.fullmatch(candidate) else ""
-
-
 async def _normalize_legacy_watching_session(
     store: Any,
     session: dict[str, Any],

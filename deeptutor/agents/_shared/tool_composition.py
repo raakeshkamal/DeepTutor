@@ -92,23 +92,6 @@ def admin_enabled_optional_tools() -> list[str]:
     return []
 
 
-def _coexisting_mounts(declared: Iterable[str], **_: Any) -> list[str]:
-    return []
-
-
-def _finalize(
-    names: Iterable[str],
-    forced: Iterable[str] = (),
-    suppressed: Iterable[str] = (),
-) -> list[str]:
-    dropped = {str(name) for name in suppressed}
-    return [name for name in dict.fromkeys(names) if name not in dropped]
-
-
-def _ordered_unique(names: Iterable[str]) -> list[str]:
-    return list(dict.fromkeys(names))
-
-
 def user_has_mastery_topics() -> bool:
     try:
         if not module_enabled("mastery"):

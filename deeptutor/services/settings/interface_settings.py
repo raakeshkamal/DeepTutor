@@ -246,17 +246,6 @@ def update_ui_settings(patch: Mapping[str, Any]) -> dict[str, Any]:
     return atomic_update(_interface_settings_file(), _mutate)
 
 
-def replace_ui_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """Replace the stored settings wholesale (reset, and full-document saves)."""
-    payload = dict(settings)
-    return atomic_update(_interface_settings_file(), lambda _stored: payload)
-
-
-def set_ui_setting(key: str, value: Any) -> dict[str, Any]:
-    """Persist one field, leaving every other field intact."""
-    return update_ui_settings({key: value})
-
-
 def get_ui_language(default: str = "en") -> str:
     """
     Get current UI language.

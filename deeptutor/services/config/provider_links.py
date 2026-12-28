@@ -196,31 +196,3 @@ def resolve_profile_provider(
     return result
 
 
-def referenced_models(catalog: dict, ref: dict) -> list[tuple[str, str, str | None]]:
-    result = []
-    for service, bucket in catalog.get("services", {}).items():
-        for profile in bucket.get("profiles", []):
-            inherited = profile.get("provider_ref") or (
-                {"connection_id": profile["connection_id"]}
-                if profile.get("connection_id")
-                else {"service": service, "profile_id": profile["id"]}
-            )
-            models = (
-                profile.get("models", [])
-                if service != "search"
-                else ([{}] if not profile.get("provider_only") else [])
-            )
-            for model in models:
-                source = model.get("provider_ref") or inherited
-                identity = (
-                    source.get("connection_id"),
-                    source.get("service"),
-                    source.get("profile_id"),
-                )
-                if identity == (
-                    ref.get("connection_id"),
-                    ref.get("service"),
-                    ref.get("profile_id"),
-                ):
-                    result.append((service, profile["id"], model.get("id")))
-    return result

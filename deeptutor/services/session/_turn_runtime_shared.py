@@ -286,33 +286,6 @@ def _repair_chinese_emphasis_line(line: str) -> str:
 _CJK_EMPHASIS_LANGUAGES = ("zh", "ja", "ko")
 
 
-def _repair_chinese_emphasis_for_persistence(content: str, language: str) -> str:
-    """Normalize CJK Markdown emphasis before the assistant answer is stored.
-
-    This deliberately runs only for Chinese, Japanese and Korean model output
-    and leaves code and mathematics literal, so the persisted source matches
-    its valid rendering.
-    """
-    if not content or not str(language or "").lower().startswith(_CJK_EMPHASIS_LANGUAGES):
-        return content
-    # NUL delimits the placeholders below; text that already has one is left as is.
-    if "\x00" in content:
-        return content
-    protected: list[str] = []
-
-    def mask(match: re.Match[str]) -> str:
-        protected.append(match.group(0))
-        return f"\x00CJK_PROTECTED_{len(protected) - 1}\x00"
-
-    masked = _PROTECTED_SPAN_RE.sub(mask, content)
-    repaired = "\n".join(_repair_chinese_emphasis_line(line) for line in masked.split("\n"))
-    return re.sub(
-        r"\x00CJK_PROTECTED_(\d+)\x00",
-        lambda match: protected[int(match.group(1))],
-        repaired,
-    )
-
-
 def _stamp_content_offset(
     payload_event: dict[str, Any],
     assistant_content: str | Callable[[], str],
@@ -955,17 +928,6 @@ async def _resolve_side_chat_context(
         raise ValueError("Could not read the conversation this side chat is about") from None
     resolved["conversation_messages"] = _side_chat_transcript(path)
     return resolved
-
-
-def _extract_persist_user_message(config: dict[str, Any] | None) -> bool:
-    if not isinstance(config, dict):
-        return True
-    raw = config.pop("_persist_user_message", True)
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, str):
-        return raw.strip().lower() not in {"false", "0", "no"}
-    return bool(raw)
 
 
 def _format_followup_question_context(context: dict[str, Any], language: str = "en") -> str:

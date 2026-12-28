@@ -191,21 +191,3 @@ def parse_json_response(
         return fallback
 
 
-def safe_json_loads(data: str, fallback: Any = _UNSET) -> Any:
-    """
-    Simple wrapper for safe JSON loading.
-
-    Args:
-        data: JSON string
-        fallback: Value to return on failure (default: {})
-
-    Returns:
-        Parsed JSON or fallback value
-    """
-    if fallback is _UNSET:
-        fallback = {}
-    try:
-        return json.loads(data)
-    except (json.JSONDecodeError, TypeError) as e:
-        logger.warning(f"JSON parse error: {e}")
-        return fallback

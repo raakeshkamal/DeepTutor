@@ -33,18 +33,6 @@ def get_workspace_scope() -> WorkspaceScope | None:
     return _scope.get()
 
 
-@contextmanager
-def account_workspace_context(account_root: Path):
-    """Changing authenticated users drops an inherited content scope."""
-    current = _scope.get()
-    token = _scope.set(None) if current and current.account_root != account_root.resolve() else None
-    try:
-        yield
-    finally:
-        if token is not None:
-            _scope.reset(token)
-
-
 def current_workspace_id() -> str:
     scope = _scope.get()
     return scope.workspace_id if scope else ""
@@ -79,12 +67,6 @@ def resolve_workspace_scope(workspace_id: str | None = None) -> WorkspaceScope:
     if row["kind"] != "workspace":
         raise WorkspaceError("This workspace cannot contain learning data.")
     return WorkspaceScope(workspace_id, base.workspace_root, binding.root, bool(row["archived"]))
-
-
-def install_workspace_scope(workspace_id: str | None = None) -> WorkspaceScope:
-    scope = resolve_workspace_scope(workspace_id)
-    _scope.set(scope)
-    return scope
 
 
 @contextmanager

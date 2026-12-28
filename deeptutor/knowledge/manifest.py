@@ -82,11 +82,6 @@ _NON_DOCUMENT_KB_TYPES: dict[str, str] = {
 RemoteInventoryReader = Callable[[Mapping[str, Any]], "tuple[list[str], bool] | None"]
 
 
-def _ima_inventory(entry: Mapping[str, Any]) -> tuple[list[str], bool] | None:
-    """Tencent IMA is no longer supported on this branch."""
-    return None
-
-
 # Connected KB types whose inventory is readable over their API. Imported lazily
 # inside each reader so this module stays free of service-layer imports.
 _REMOTE_INVENTORY_READERS: dict[str, RemoteInventoryReader] = {}

@@ -7,7 +7,6 @@ original transcript and successful summary watermark; read_source owns recall.
 from __future__ import annotations
 
 import asyncio
-from collections import OrderedDict
 import json
 import logging
 import time
@@ -59,13 +58,6 @@ MEMORY_NOTICE = (
 )
 
 
-# A truncated reply is deterministic for a given model and output limit: the
-# next turn would pay the same wait (tens of seconds on a reasoning model) and
-# fail the same way. Remember it for a while instead of retrying every turn.
-_TRUNCATION_BACKOFF_SECONDS = 15 * 60
-_TRUNCATION_BACKOFF_MAX = 256
-_truncation_backoff: OrderedDict[tuple[str, str, int], float] = OrderedDict()
-
 # ContextBuilder._summarize() puts a one-line length instruction (about 20
 # tokens) before the memory material, and joined text can count a few tokens
 # more than its parts.
@@ -74,23 +66,6 @@ _REQUEST_RESERVE = 64
 
 class MemoryTruncated(ValueError):
     """The provider cut the tutoring memory off at its output limit."""
-
-
-def _backoff_active(key: tuple[str, str, int]) -> bool:
-    expires = _truncation_backoff.get(key)
-    if expires is None:
-        return False
-    if expires <= time.monotonic():
-        del _truncation_backoff[key]
-        return False
-    return True
-
-
-def _start_backoff(key: tuple[str, str, int]) -> None:
-    _truncation_backoff[key] = time.monotonic() + _TRUNCATION_BACKOFF_SECONDS
-    _truncation_backoff.move_to_end(key)
-    while len(_truncation_backoff) > _TRUNCATION_BACKOFF_MAX:
-        _truncation_backoff.popitem(last=False)
 
 
 def archive_id(group: list[dict[str, Any]]) -> str:

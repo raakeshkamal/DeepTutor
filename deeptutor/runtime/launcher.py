@@ -413,11 +413,6 @@ def _terminate_all(
             logger.warning("Child processes did not exit after kill: %s", [p.pid for p in alive])
 
 
-def _terminate(proc: ManagedProcess | None) -> None:
-    if proc is not None:
-        _terminate_all([proc])
-
-
 def _stream_output(prefix: str, process: subprocess.Popen[str]) -> None:
     assert process.stdout is not None
     for line in process.stdout:

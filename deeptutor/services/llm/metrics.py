@@ -180,37 +180,6 @@ class CallMeasurement:
                 logging.getLogger(__name__).exception("Unable to persist LLM usage")
 
 
-async def measure_provider_call(call: Any, *, provider: str = "", **kwargs: Any) -> Any:
-    """Measure each provider attempt, before callbacks are buffered by the factory."""
-    meter = CallMeasurement(
-        model=kwargs.get("model") or "", provider=provider, messages=kwargs.get("messages")
-    )
-    for key in ("on_content_delta", "on_reasoning_delta", "on_tool_args_delta"):
-        callback = kwargs.get(key)
-        if callback is not None:
-
-            def wrap(original: Any) -> Any:
-                async def measured(*args: Any, **kw: Any) -> Any:
-                    meter.delta(args[-1] if args else None)
-                    return await original(*args, **kw)
-
-                return measured
-
-            kwargs[key] = wrap(callback)
-    token = measurement_active.set(True)
-    try:
-        response = await call(**kwargs)
-        meter.finish(
-            response, status="failed" if response.finish_reason == "error" else "completed"
-        )
-        return response
-    except BaseException:
-        meter.finish(status="interrupted")
-        raise
-    finally:
-        measurement_active.reset(token)
-
-
 class MeasuredStream:
     def __init__(self, stream: Any, meter: CallMeasurement):
         self.stream, self.meter = stream, meter
@@ -255,25 +224,3 @@ class MeasuredStream:
         await self.close()
 
 
-def instrument_client(client: Any, *, model: str = "", provider: str = "") -> Any:
-    create = client.chat.completions.create
-
-    async def measured_create(**kwargs: Any) -> Any:
-        meter = CallMeasurement(
-            model=kwargs.get("model") or model, provider=provider, messages=kwargs.get("messages")
-        )
-        token = measurement_active.set(True)
-        try:
-            result = await create(**kwargs)
-            if kwargs.get("stream"):
-                return MeasuredStream(result, meter)
-            meter.finish(result)
-            return result
-        except BaseException:
-            meter.finish(status="failed")
-            raise
-        finally:
-            measurement_active.reset(token)
-
-    client.chat.completions.create = measured_create
-    return client

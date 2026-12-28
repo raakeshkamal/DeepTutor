@@ -45,18 +45,6 @@ class LLMServiceError(ServiceError):
     pass
 
 
-class LLMContextError(LLMServiceError):
-    """Raised when prompt exceeds model context window."""
-
-    pass
-
-
-class EnvironmentConfigError(ConfigurationError):
-    """Raised when there's an environment-related configuration error."""
-
-    pass
-
-
 class AccessError(DeepTutorError):
     """Transport-independent access failure, translated by HTTP adapters."""
 

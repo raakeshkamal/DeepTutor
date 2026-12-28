@@ -140,35 +140,3 @@ def merge_records(
     return merged + ledger
 
 
-def combined_usage_records(
-    history: list[dict[str, Any]], start_at: float, end_at: float
-) -> list[dict[str, Any]]:
-    path = ledger_path()
-    ledger = usage_records(start_at, end_at, path=path)
-    # A request can start before New Year and finish after it. Its ledger date
-    # remains authoritative even when that call lies outside this year's query.
-    candidates = list(
-        {
-            str(c["call_id"])
-            for record in history
-            for summary in record.get("summaries", [])
-            for c in summary.get("call_details", [])
-            if c.get("call_id")
-        }
-    )
-    persisted: set[str] = set()
-    if candidates and path.exists():
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=5)) as conn:
-            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'llm_calls'").fetchone():
-                return merge_records(history, ledger)
-            for start in range(0, len(candidates), 500):
-                batch = candidates[start : start + 500]
-                marks = ",".join("?" for _ in batch)
-                persisted.update(
-                    row[0]
-                    for row in conn.execute(
-                        f"SELECT call_id FROM llm_calls WHERE call_id IN ({marks})",  # nosec B608 - placeholders only
-                        batch,
-                    )
-                )
-    return merge_records(history, ledger, persisted_ids=persisted)

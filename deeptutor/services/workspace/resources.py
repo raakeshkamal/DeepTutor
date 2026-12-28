@@ -66,44 +66,6 @@ def resource_catalog(*, workspace_id: str = "") -> dict:
     return {"knowledge_bases": knowledge_catalog()}
 
 
-def resource_usage(kind: str, resource_id: str) -> list[dict]:
-    """Account-local impact preview for library edits and deletion."""
-    from deeptutor.services.workspace import get_content_workspace_service
-    from deeptutor.services.workspace.knowledge import (
-        canonical_kb_id,
-        move_aliases,
-        parse_kb_id,
-    )
-
-    if kind != "knowledge_bases":
-        raise WorkspaceError("Unknown resource type.")
-    rows = get_content_workspace_service().list_workspaces()
-    result = []
-    for row in rows:
-        if row["kind"] == "system":
-            continue
-        selected = (row.get("resources") or {}).get(kind)
-        uses = selected is None or resource_id in selected
-        if selected is None:
-            parsed = parse_kb_id(resource_id)
-            origin = "" if row["kind"] == "general" else row["workspace_id"]
-            uses = (
-                parsed is None
-                or parsed[0] == origin
-                or any(
-                    (old := parse_kb_id(previous_id)) is not None
-                    and old[0] == origin
-                    and canonical_kb_id(previous_id) == canonical_kb_id(resource_id)
-                    for previous_id in move_aliases()
-                )
-            )
-        if uses:
-            result.append(
-                {"workspace_id": row["workspace_id"], "display_name": row["display_name"]}
-            )
-    return result
-
-
 def knowledge_migration_blockers(source_id: str) -> list[str]:
     """Folder moves preserve identity; aggregate KB moves need unbound references."""
     from deeptutor.services.workspace import get_content_workspace_service
