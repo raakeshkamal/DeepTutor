@@ -71,7 +71,6 @@ import ViewerLauncher, {
   type LauncherClosedTab,
   type LauncherThread,
 } from "@/components/chat/home/ViewerLauncher";
-import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import QuizFollowupTabBody from "@/components/quiz/QuizFollowupTabBody";
 import ConsultationTabBody from "@/components/chat/home/ConsultationTabBody";
 import {
@@ -282,8 +281,6 @@ export interface SessionViewerPanelProps {
   configSection?: ReactNode;
   taskDraftIds?: string[];
   onTaskDraftChange?: (ids: string[]) => void;
-  /** The conversation's skills and connectors, for side chats to narrow to. */
-  resourceCatalog?: ComposerResourceCatalog;
   /** Connected agents a side chat can be handed to. */
   agents?: { name: string; kind?: string }[];
 }
@@ -515,7 +512,6 @@ function SessionViewerPanelInner(
     configSection,
     taskDraftIds,
     onTaskDraftChange,
-    resourceCatalog,
     agents = NO_AGENTS,
   }: SessionViewerPanelProps,
   ref: React.Ref<SessionViewerPanelHandle>,
@@ -1396,13 +1392,11 @@ function SessionViewerPanelInner(
           <QuizFollowupTabBody
             key={activeTab.context.questionKey}
             context={activeTab.context}
-            resourceCatalog={resourceCatalog}
           />
         ) : activeTab?.kind === "side-chat" ? (
           <QuizFollowupTabBody
             key={activeTab.context.questionKey}
             context={activeTab.context}
-            resourceCatalog={resourceCatalog}
             agents={agents}
             onResponderChange={(responder) =>
               setSideChatResponder(activeTab.id, responder)

@@ -28,9 +28,7 @@ import { useCapabilityLabel } from "@/features/ui-layout/tokens";
 
 import ChatComposer from "@/components/chat/home/ChatComposer";
 import type { ContextBudget } from "@/components/chat/home/ContextBudgetChip";
-import type { ResourceSelection } from "@/features/chat/ChatStateAdapter";
 import type { CapabilityDef } from "@/features/capabilities/presentation";
-import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
 import { useAttachmentLimits } from "@/lib/attachment-limits";
@@ -176,17 +174,6 @@ interface StandaloneComposerProps {
   onKnowledgeBasesChange?: (names: string[]) => void;
   llmSelection?: LLMSelection | null;
   onLLMSelectionChange?: (selection: LLMSelection | null) => void;
-  /**
-   * Which of the workspace's skills this conversation narrows
-   * itself to, and what there is to narrow. Session-level like the KB scope above: pass the pair
-   * omit it and the conversation keeps inheriting its workspace untouched.
-   * `ChatComposer` needs both halves — it hides an entry whose catalog is
-   * empty — which is why a surface that passed neither showed no picker at all
-   * while the chat page showed one for the same account (#1534).
-   */
-  resourceCatalog?: ComposerResourceCatalog;
-  resourceSelection?: ResourceSelection;
-  onResourceSelectionChange?: (selection: ResourceSelection) => void;
   /** Hide the My Agents reference entry. */
   agentsAvailable?: boolean;
   /** Receives a function that drops text into the textarea (ask_user chips). */
@@ -223,9 +210,6 @@ function StandaloneComposerImpl({
   onKnowledgeBasesChange,
   llmSelection: controlledLLMSelection,
   onLLMSelectionChange,
-  resourceCatalog,
-  resourceSelection,
-  onResourceSelectionChange,
   agentsAvailable = false,
   prefillInputRef,
   seedAttachments = null,
@@ -716,15 +700,9 @@ function StandaloneComposerImpl({
       if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
       applyKnowledgeBases(retainedKnowledgeBases(selectedKnowledgeBases, agentNameSet, resourceReuse.policy));
       if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
-      if (onResourceSelectionChange) {
-        const current = resourceSelection ?? { skills: [] };
-        onResourceSelectionChange({
-          skills: resourceReuse.policy.skills ? current.skills : [],
-        });
-      }
     },
     [
-      resourceReuse, applyKnowledgeBases, agentNameSet, onResourceSelectionChange, resourceSelection,
+      resourceReuse, applyKnowledgeBases, agentNameSet,
       attachments,
       awaitingUserReply,
       isStreaming,
@@ -831,9 +809,6 @@ function StandaloneComposerImpl({
         onSelectAgent={handleSelectAgent}
         subagentBudget={subagentBudget}
         onSubagentBudgetChange={setSubagentBudget}
-        resourceCatalog={resourceCatalog}
-        resourceSelection={resourceSelection}
-        onResourceSelectionChange={onResourceSelectionChange}
         llmOptions={llmOptions}
         activeLLMDefault={activeLLMDefault}
         llmSelection={llmSelection}

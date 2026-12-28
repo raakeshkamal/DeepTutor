@@ -33,7 +33,6 @@ import { useTranslation } from "react-i18next";
 import MarkdownRenderer from "@/components/common/MarkdownRenderer";
 import { ACTIVITY_TILE } from "@/components/chat/home/SessionActivityPanel";
 import FollowupChatComposer from "@/components/quiz/FollowupChatComposer";
-import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import type { SideChatResponder } from "@/lib/side-chat";
 import {
   AskUserOptions,
@@ -60,7 +59,6 @@ function resolveImageSrc(url: string | null | undefined): string {
 
 interface QuizFollowupTabBodyProps {
   context: QuizFollowupTabContext;
-  resourceCatalog?: ComposerResourceCatalog;
   agents?: { name: string; kind?: string }[];
   /** Hand a side chat to someone else from its composer. */
   onResponderChange?: (responder: SideChatResponder) => void;
@@ -70,7 +68,6 @@ interface QuizFollowupTabBodyProps {
 
 export default function QuizFollowupTabBody({
   context,
-  resourceCatalog,
   agents,
   onResponderChange,
   onThreadSessionBound,
@@ -326,7 +323,6 @@ export default function QuizFollowupTabBody({
       <div className="shrink-0 bg-[var(--card)] px-1 pt-1">
         <FollowupChatComposer
           context={context}
-          resourceCatalog={resourceCatalog}
           agents={agents}
           onResponderChange={onResponderChange}
         />

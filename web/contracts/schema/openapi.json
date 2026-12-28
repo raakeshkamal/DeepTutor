@@ -350,11 +350,6 @@
             "default": true,
             "title": "Preferences",
             "type": "boolean"
-          },
-          "skills": {
-            "default": true,
-            "title": "Skills",
-            "type": "boolean"
           }
         },
         "title": "ComposerControls",
@@ -3245,19 +3240,6 @@
             "title": "Content",
             "type": "string"
           },
-          "create_target": {
-            "anyOf": [
-              {
-                "pattern": "^$|^[a-z][a-z0-9_]{0,31}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Create Target"
-          },
           "followup_question_context": {
             "anyOf": [
               {
@@ -3517,13 +3499,6 @@
             ],
             "default": null,
             "title": "Session Id"
-          },
-          "skills": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Skills",
-            "type": "array"
           },
           "subagent_consult_budget": {
             "anyOf": [

@@ -774,8 +774,6 @@ _TURN_PREFERENCE_FIELDS = (
     "knowledge_bases",
     "language",
     "tools",
-    "skills",
-    "create_target",
     "history_references",
     "book_references",
 )

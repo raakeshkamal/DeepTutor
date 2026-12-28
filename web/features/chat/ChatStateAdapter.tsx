@@ -174,17 +174,6 @@ export interface SendMessageOptions {
   noteGeneration?: { block_id: string; kind?: string } | null;
 }
 
-/** Per-conversation narrowing of the workspace's skill selection.
- *  It is intersected with what the workspace allows, never added to it, so a
- *  conversation can only ever reach less than its workspace. */
-export interface ResourceSelection {
-  skills: string[];
-}
-
-export function emptyResourceSelection(): ResourceSelection {
-  return { skills: [] };
-}
-
 /**
  * A message sent while a turn was still running.
  *
@@ -228,21 +217,12 @@ export interface ChatState {
   /** Note page this conversation is held beside (the notebook's companion);
    *  sent with every turn so the notes tools read and propose against it. */
   noteDocumentId: string | null;
-  /** Create mode: the artifact kind ("skill") this conversation
-   *  is authoring, or null outside create mode. Sent on every turn (never
-   *  reset after send — only an explicit removal or mode change clears it)
-   *  and persisted on the session like `noteDocumentId`. */
-  createTarget: string | null;
   /** What this mastery conversation is for — "outline" | "study" | "review".
    *  Durable like the path id and decided when the conversation is opened: it
    *  picks the tutor's prompt block and narrows its tool surface, so a session
    *  that changed it mid-way would hand itself tools its kind withholds. */
   masterySessionMode: string | null;
   workspaceId: string | null;
-  /** Skills this conversation narrowed itself to. Empty means inherit —
-   *  everything the workspace allows — which is what a conversation that never
-   *  opened the picker keeps sending. */
-  resourceSelection: ResourceSelection;
   messages: MessageItem[];
   /** Full server-side count when the session loaded as a page; null when unknown. */
   messagesTotal: number | null;
@@ -287,7 +267,6 @@ export interface SessionConfiguration {
   masteryPathId?: string | null;
   masterySessionMode?: string | null;
   noteDocumentId?: string | null;
-  createTarget?: string | null;
   workspaceId?: string | null;
   enabledTools?: string[];
 }
@@ -334,7 +313,6 @@ export interface MessageRequestSnapshot {
   replacesSubmissionId?: string;
   replacementRootSubmissionId?: string;
   replacementRequest?: Record<string, unknown>;
-  resourceSelection?: ResourceSelection;
   content: string;
   capability?: string | null;
   workspaceMode?: WorkspaceMode | null;
@@ -354,7 +332,6 @@ export interface MessageRequestSnapshot {
   masteryAnswer?: { question_id: string; text: string; answers?: Record<string, string> | null };
   masterySkip?: { question_id: string };
   timedMediaId?: string;
-  createTarget?: string | null;
   memoryReferences?: MemoryReferencePayload;
   llmSelection?: LLMSelection | null;
   /** Stable identity of the material open for this turn. */
@@ -446,9 +423,7 @@ interface SessionSnapshot {
   masteryPathId?: string | null;
   masterySessionMode?: string | null;
   noteDocumentId?: string | null;
-  createTarget?: string | null;
   workspaceId?: string | null;
-  resourceSelection?: ResourceSelection;
   language?: string;
   replyLanguageOverride?: string | null;
   selectedBranches?: Record<string, number>;
@@ -466,8 +441,6 @@ type Action =
   // composer omits it and means "the one on screen".
   | { type: "SET_MASTERY_PATH_ID"; masteryPathId: string | null; key?: string }
   | { type: "SET_MASTERY_SESSION_MODE"; mode: string | null; key?: string }
-  | { type: "SET_RESOURCE_SELECTION"; selection: ResourceSelection }
-  | { type: "SET_CREATE_TARGET"; createTarget: string | null }
   | { type: "SET_LANGUAGE"; lang: string }
   | { type: "SET_REPLY_LANGUAGE_OVERRIDE"; key: string; language: string | null }
   | {
@@ -581,9 +554,7 @@ function createSessionEntry(
     masteryPathId: null,
     masterySessionMode: null,
     noteDocumentId: null,
-    createTarget: null,
     workspaceId: activeWorkspaceId() || null,
-    resourceSelection: emptyResourceSelection(),
     messages: [],
     messagesTotal: null,
     hasOlderMessages: false,
@@ -923,16 +894,6 @@ function reduce(state: ProviderState, action: Action): ProviderState {
         },
       };
     }
-    case "SET_RESOURCE_SELECTION":
-      return updateSelectedSession(state, (session) => ({
-        ...session,
-        resourceSelection: action.selection,
-      }));
-    case "SET_CREATE_TARGET":
-      return updateSelectedSession(state, (session) => ({
-        ...session,
-        createTarget: action.createTarget,
-      }));
     case "SET_LANGUAGE":
       return updateSelectedSession(state, (session) => ({
         ...session,
@@ -1489,15 +1450,7 @@ function reduce(state: ProviderState, action: Action): ProviderState {
               action.noteDocumentId !== undefined
                 ? action.noteDocumentId
                 : existing.noteDocumentId,
-            createTarget:
-              action.createTarget !== undefined
-                ? action.createTarget
-                : existing.createTarget,
             workspaceId: action.workspaceId !== undefined ? action.workspaceId : existing.workspaceId,
-            resourceSelection:
-              action.resourceSelection !== undefined
-                ? action.resourceSelection
-                : existing.resourceSelection,
             messages: mergedMessages,
             messagesTotal:
               action.messagesTotal !== undefined
@@ -1865,10 +1818,6 @@ interface ChatContextValue {
   setMasteryPathId: (masteryPathId: string | null) => void;
   /** What this mastery conversation is doing — see lib/mastery-mode. */
   setMasterySessionMode: (mode: string | null) => void;
-  setResourceSelection: (selection: ResourceSelection) => void;
-  /** Create mode: the artifact kind this conversation authors towards, or
-   *  null to leave it. */
-  setCreateTarget: (createTarget: string | null) => void;
   setLanguage: (lang: string) => void;
   setReplyLanguageOverride: (language: string | null) => Promise<void>;
   sendMessage: (
@@ -3141,14 +3090,7 @@ export function ChatStateAdapterProvider({
           typeof session.preferences?.note_document_id === "string"
             ? session.preferences.note_document_id || null
             : null,
-        createTarget:
-          typeof session.preferences?.create_target === "string"
-            ? session.preferences.create_target || null
-            : null,
         workspaceId: session.preferences?.workspace_id || null,
-        resourceSelection: {
-          skills: asStringArray(session.preferences?.skills),
-        },
         // Historical `preferences.language` is only the last turn's account
         // default. The dedicated selector is the durable conversation choice.
         language: replyLanguageOverride ?? readStoredResponseLanguage(),
@@ -3358,16 +3300,6 @@ export function ChatStateAdapterProvider({
         replaySnapshot?.language ??
         session.replyLanguageOverride ??
         readStoredResponseLanguage();
-      // Replays retain the original resource selection, including one-turn choices.
-      const effectiveResources =
-        exactReplay ? (replaySnapshot?.resourceSelection ?? emptyResourceSelection()) :
-        replaySnapshot?.resourceSelection ?? session.resourceSelection ?? emptyResourceSelection();
-      // Create mode: a replay restates the exact kind it ran with (the chip
-      // may have been removed, or the session moved on, since); a live turn
-      // sends the session's current choice.
-      const effectiveCreateTarget =
-        exactReplay ? (replaySnapshot?.createTarget ?? null) :
-        replaySnapshot?.createTarget ?? session.createTarget ?? null;
       const effectiveMemoryReferences =
         exactReplay ? replaySnapshot?.memoryReferences :
         replaySnapshot?.memoryReferences ?? memoryReferences;
@@ -3449,7 +3381,6 @@ export function ChatStateAdapterProvider({
         (effectiveTimedMediaId ? { timed_media_id: effectiveTimedMediaId } : {});
       const snapshotConfig = effectiveConfig;
       const requestSnapshot: MessageRequestSnapshot = replaySnapshot ? { ...replaySnapshot } : {
-        resourceSelection: {skills:[...effectiveResources.skills]},
         content,
         capability: effectiveCapability,
         workspaceMode: effectiveWorkspaceMode,
@@ -3489,7 +3420,6 @@ export function ChatStateAdapterProvider({
         ...(options?.masteryAnswer ? { masteryAnswer: options.masteryAnswer } : {}),
         ...(options?.noteGeneration ? { noteGeneration: options.noteGeneration } : {}),
         ...(options?.masterySkip ? { masterySkip: options.masterySkip } : {}),
-        ...(effectiveCreateTarget ? { createTarget: effectiveCreateTarget } : {}),
         ...(effectiveMemoryReferences?.length
           ? { memoryReferences: [...effectiveMemoryReferences] }
           : {}),
@@ -3601,7 +3531,6 @@ export function ChatStateAdapterProvider({
         capability: effectiveCapability,
         workspaceMode: effectiveWorkspaceMode ?? "",
         knowledgeBases: effectiveKnowledgeBases,
-        skills: effectiveResources.skills,
         sessionId: session.sessionId,
         // Existing sessions inherit server ownership; new drafts declare it once.
         ...(!session.sessionId ? {
@@ -3645,8 +3574,6 @@ export function ChatStateAdapterProvider({
         // turn, retries included: the binding is the session's, not the
         // request's.
         noteDocumentId: session.noteDocumentId || null,
-        // Always sent, string or null — the wire contract for create mode.
-        createTarget: effectiveCreateTarget,
         noteGeneration: options?.noteGeneration ?? replaySnapshot?.noteGeneration ?? null,
         masteryAnswer: options?.masteryAnswer ?? replaySnapshot?.masteryAnswer ?? null,
         masterySkip: options?.masterySkip ?? replaySnapshot?.masterySkip ?? null,
@@ -3996,9 +3923,7 @@ export function ChatStateAdapterProvider({
       masteryPathId: current.masteryPathId,
       masterySessionMode: current.masterySessionMode,
       noteDocumentId: current.noteDocumentId,
-      createTarget: current.createTarget,
       workspaceId: current.workspaceId,
-      resourceSelection: current.resourceSelection,
       messages: current.messages,
       messagesTotal: current.messagesTotal,
       hasOlderMessages: current.hasOlderMessages,
@@ -4089,13 +4014,6 @@ export function ChatStateAdapterProvider({
     });
   }, []);
 
-
-  const setResourceSelection = useCallback((selection: ResourceSelection) => {
-    dispatch({ type: "SET_RESOURCE_SELECTION", selection });
-  }, []);
-  const setCreateTarget = useCallback((createTarget: string | null) => {
-    dispatch({ type: "SET_CREATE_TARGET", createTarget });
-  }, []);
 
   const setLanguage = useCallback((lang: string) => {
     dispatch({ type: "SET_LANGUAGE", lang });
@@ -4524,8 +4442,6 @@ export function ChatStateAdapterProvider({
       setLLMSelection,
       setMasteryPathId,
       setMasterySessionMode,
-      setResourceSelection,
-      setCreateTarget,
       setLanguage,
       setReplyLanguageOverride,
       sendMessage,
@@ -4560,8 +4476,6 @@ export function ChatStateAdapterProvider({
       setLLMSelection,
       setMasteryPathId,
       setMasterySessionMode,
-      setResourceSelection,
-      setCreateTarget,
       setLanguage,
       setReplyLanguageOverride,
       sendMessage,

@@ -6,10 +6,6 @@ grant access to another account. Runtime consumers apply them after user grants.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from contextvars import ContextVar
-from typing import Iterator
-
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
 from deeptutor.services.workspace.models import WorkspaceError
@@ -18,10 +14,9 @@ from deeptutor.services.workspace.models import WorkspaceError
 class WorkspaceResources(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    skills: list[StrictStr] | None = Field(default=None, max_length=1000)
     knowledge_bases: list[StrictStr] | None = Field(default=None, max_length=1000)
 
-    @field_validator("skills", "knowledge_bases")
+    @field_validator("knowledge_bases")
     @classmethod
     def clean_ids(cls, values):
         if values is None:
@@ -31,56 +26,13 @@ class WorkspaceResources(BaseModel):
         return list(dict.fromkeys(value.strip() for value in values))
 
 
-#: What the running turn picked, as ``{kind: [id, ...]}``. Empty means the
-#: conversation picked nothing and inherits the workspace selection.
-_turn_selection: ContextVar[dict[str, list[str]]] = ContextVar(
-    "turn_resource_selection", default={}
-)
-
-
-@contextmanager
-def turn_resource_selection(
-    *, skills: list[str] | None = None
-) -> Iterator[None]:
-    """Narrow the running turn to the skills it selected.
-
-    A turn selection only ever intersects the workspace allowlist: the composer
-    lets a conversation read less than its workspace permits, never more. An
-    empty (or absent) selection is "inherit", which is what every caller that
-    has no picker sends.
-    """
-    narrowed = {
-        kind: list(dict.fromkeys(values))
-        for kind, values in (("skills", skills),)
-        if values
-    }
-    token = _turn_selection.set(narrowed)
-    try:
-        yield
-    finally:
-        _turn_selection.reset(token)
-
-
-def _narrow_to_turn(resources: WorkspaceResources) -> WorkspaceResources:
-    selection = _turn_selection.get()
-    if not selection:
-        return resources
-    data = resources.model_dump()
-    for kind, picked in selection.items():
-        allowed = data.get(kind)
-        # ``None`` in the workspace row means "everything"; otherwise it is the
-        # ceiling this turn's pick is clipped to.
-        data[kind] = picked if allowed is None else [v for v in picked if v in set(allowed)]
-    return WorkspaceResources.model_validate(data)
-
-
 def current_resources() -> WorkspaceResources:
     from deeptutor.services.workspace import get_content_workspace_service
     from deeptutor.services.workspace.context import get_workspace_scope
 
     scope = get_workspace_scope()
     if scope is None:
-        return _narrow_to_turn(WorkspaceResources())
+        return WorkspaceResources()
     service = get_content_workspace_service()
     workspace_id = scope.workspace_id or service._builtin_id("general")
     row = next((r for r in service._catalog() if r["workspace_id"] == workspace_id), None)
@@ -88,8 +40,8 @@ def current_resources() -> WorkspaceResources:
     if row is None:
         if scope.workspace_id:
             raise WorkspaceError("Workspace not found.")
-        return _narrow_to_turn(WorkspaceResources())
-    return _narrow_to_turn(WorkspaceResources.model_validate(row.get("resources") or {}))
+        return WorkspaceResources()
+    return WorkspaceResources.model_validate(row.get("resources") or {})
 
 
 def validate_resources(value, *, previous=None, workspace_id="") -> dict:
@@ -108,29 +60,13 @@ def validate_resources(value, *, previous=None, workspace_id="") -> dict:
 
 
 def resource_catalog(*, workspace_id: str = "") -> dict:
-    from deeptutor.services.skill.runtime import skill_sources
+    del workspace_id
     from deeptutor.services.workspace.knowledge import knowledge_catalog
 
-    skills = []
-    seen = set()
-    for service, allowed, source in skill_sources(workspace_id=workspace_id):
-        for info in service.list_skills():
-            if info.name in seen or (allowed is not None and info.name not in allowed):
-                continue
-            seen.add(info.name)
-            skills.append(
-                {
-                    "id": info.name,
-                    "name": info.name,
-                    "description": info.description,
-                    "source": source,
-                }
-            )
-
-    return {"skills": skills, "knowledge_bases": knowledge_catalog()}
+    return {"knowledge_bases": knowledge_catalog()}
 
 
-def resource_usage(kind: str, resource_id: str, *, skill_workspace: str = "") -> list[dict]:
+def resource_usage(kind: str, resource_id: str) -> list[dict]:
     """Account-local impact preview for library edits and deletion."""
     from deeptutor.services.workspace import get_content_workspace_service
     from deeptutor.services.workspace.knowledge import (
@@ -139,7 +75,7 @@ def resource_usage(kind: str, resource_id: str, *, skill_workspace: str = "") ->
         parse_kb_id,
     )
 
-    if kind not in {"skills", "knowledge_bases"}:
+    if kind != "knowledge_bases":
         raise WorkspaceError("Unknown resource type.")
     rows = get_content_workspace_service().list_workspaces()
     result = []
@@ -148,9 +84,7 @@ def resource_usage(kind: str, resource_id: str, *, skill_workspace: str = "") ->
             continue
         selected = (row.get("resources") or {}).get(kind)
         uses = selected is None or resource_id in selected
-        if kind == "skills" and skill_workspace:
-            uses = uses and row["workspace_id"] == skill_workspace
-        if kind == "knowledge_bases" and selected is None:
+        if selected is None:
             parsed = parse_kb_id(resource_id)
             origin = "" if row["kind"] == "general" else row["workspace_id"]
             uses = (

@@ -1,31 +1,9 @@
 import { apiFetch, apiUrl } from '@/lib/api'
-import { invalidateClientCache, withClientCache } from '@/lib/client-cache'
+import { withClientCache } from '@/lib/client-cache'
 import { notifySessionsChanged } from '@/lib/session-events'
-
-export interface WorkspaceResources {
-  skills: string[] | null
-  knowledge_bases: string[] | null
-}
-
-export interface WorkspaceResourceOption {
-  id: string
-  name: string
-  description?: string
-  source?: string
-  provenance_label?: string
-  available?: boolean
-}
-export type WorkspaceResourceCatalog = Record<keyof WorkspaceResources, WorkspaceResourceOption[]>
-
-export function getWorkspaceResources(workspaceId = ''): Promise<WorkspaceResourceCatalog> {
-  return request(
-    `/api/settings/workspace/resources?workspace_id=${encodeURIComponent(workspaceId)}`
-  )
-}
 
 export interface ChatWorkspaceRegistration {
   instructions?: string
-  resources?: WorkspaceResources
   workspace_id: string
   kind: 'system' | 'general' | 'workspace'
   follows_root: boolean

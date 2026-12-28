@@ -60,8 +60,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "book_references": "bookReferences",
     "reading_references": "readingReferences",
     "memory_references": "memoryReferences",
-    "skills": "skills",
-    "create_target": "createTarget",
     "llm_selection": "llmSelection",
     "workspace_mode": "workspaceMode",
     "workspace_id": "workspaceId",
@@ -87,7 +85,7 @@ def _tutor_thread_preferences(context: dict[str, Any]) -> dict[str, Any]:
     else:
         preferences["tutor_scope"] = "conversation"
     # Which message this thread is filed under, restated by the client on every
-    # turn. The key's presence is authoritative, like ``create_target``: a
+    # turn. The key's presence is authoritative: a
     # value moves the thread, an explicit null clears it, and omitting the key
     # (what older clients do) leaves the stored anchor untouched.
     if "quoted_message_id" in context:
@@ -371,16 +369,6 @@ class TurnRequestPreparer:
             "mastery_path_lease_managed": mastery_lease_managed,
             "mastery_session_mode": mastery_session_mode,
         }
-        # Which skills this conversation narrowed itself to, resolved the same
-        # way as the KB scope: an explicit key in the payload wins and is
-        # persisted below (an explicit empty list means "back to everything the
-        # workspace allows"), an absent key keeps what the conversation already
-        # chose so a reload does not widen its reach.
-        skills_explicit = "skills" in payload
-        selected_skills = list(
-            (payload.get("skills") if skills_explicit else preferences.get("skills")) or []
-        )
-        payload = {**payload, "skills": selected_skills}
         raw_llm_selection = payload.get("llm_selection")
         if raw_llm_selection is None:
             raw_llm_selection = preferences.get("llm_selection")
@@ -567,13 +555,6 @@ class TurnRequestPreparer:
                 )
         if llm_selection:
             preference_update["llm_selection"] = llm_selection
-        if "create_target" in payload:
-            # The web
-            # client sends create_target on every turn, so its presence alone
-            # (including an empty/null clear) is what makes it durable.
-            preference_update["create_target"] = payload.get("create_target") or ""
-        if skills_explicit:
-            preference_update["skills"] = selected_skills
         from .resource_reuse import apply_resource_reuse
 
         apply_resource_reuse(preference_update, resource_reuse, persistent_kbs)

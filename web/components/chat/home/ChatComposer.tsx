@@ -32,12 +32,10 @@ import {
   Loader2,
   MessageSquare,
   Paperclip,
-  PencilRuler,
   Plug,
   Sparkles,
   Square,
   UserRound,
-  Wand2,
   X,
 } from "lucide-react";
 import {
@@ -62,12 +60,9 @@ import KnowledgeSelector from "./KnowledgeSelector";
 import ModelSelector from "./ModelSelector";
 import ReasoningEffortSelector from "./ReasoningEffortSelector";
 import styles from "./ChatComposer.module.css";
-import { ComposerTray, type TrayCreate, type TrayMode } from "./ComposerTray";
+import { ComposerTray, type TrayMode } from "./ComposerTray";
 import type { LeadToken } from "./ComposerLead";
 import { modeIcon } from "./ComposerIcons";
-import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
-import type { ResourceSelection } from "@/features/chat/ChatStateAdapter";
-import { CREATE_KINDS, isCreationKind } from "@/lib/creations";
 
 import TaskLinkSelector from "@/components/tasks/TaskLinkSelector";
 import { useTaskBoard } from "@/lib/task-board-store";
@@ -255,11 +250,6 @@ export default memo(function ChatComposer({
   replyLanguageDefaultLabel,
   replyLanguageDisabled,
   onReplyLanguageChange,
-  resourceCatalog,
-  resourceSelection,
-  onResourceSelectionChange,
-  createTarget = null,
-  onCreateTargetChange,
   agentsAvailable = true,
   onToggleMemoryFile,
   onSend,
@@ -372,20 +362,6 @@ export default memo(function ChatComposer({
   replyLanguageDefaultLabel?: string;
   replyLanguageDisabled?: boolean;
   onReplyLanguageChange?: (value: string) => void;
-  /**
-   * Skill narrowing for this conversation. Supplied together: the
-   * catalog is what may be picked (already clipped to what the workspace
-   * allows) and the selection is what was picked, where empty means the
-   * conversation inherits everything. Surfaces without a rail omit all three
-   * and keep inheriting, exactly as before the pickers existed.
-   */
-  resourceCatalog?: ComposerResourceCatalog;
-  resourceSelection?: ResourceSelection;
-  onResourceSelectionChange?: (selection: ResourceSelection) => void;
-  /** Create mode: the artifact kind this conversation is authoring, or null.
-   *  Rendered (and its tray entry shown) only when a parent supplies both. */
-  createTarget?: string | null;
-  onCreateTargetChange?: (value: string | null) => void;
   /** Hide the My Agents reference entry (e.g. the quiz follow-up surface). */
   agentsAvailable?: boolean;
   onToggleMemoryFile: (file: SpaceMemoryFile) => void;
@@ -446,7 +422,6 @@ export default memo(function ChatComposer({
   const { t } = useTranslation();
   const capabilityLabel = useCapabilityLabel();
   const { value: pageCustomization } = usePageCustomization();
-  const controls = customizable ? pageCustomization.chat.controls : undefined;
   const capabilities = customizable ? allCapabilities.filter(cap => !pageCustomization.chat.hidden_modes.includes(cap.value)) : allCapabilities;
   // The modern layout picks the mode in the tray and writes it at the start
   // of the message; the classic one keeps its chip in the toolbar.
@@ -1020,53 +995,8 @@ export default memo(function ChatComposer({
   const trayMode: TrayMode | undefined = modeInTray
     ? { capabilities, value: activeCap.value, onChange: handleSelectCapability }
     : undefined;
-  // Create mode's own chip reads "Create Skill" and comes
-  // before even the mode token: picking a kind already forced the mode back
-  // to plain chat (see `trayCreate.onChange`), so the two never coexist, but
-  // this keeps the ordering right the instant a mode is chosen afterwards —
-  // which itself clears create mode (`onSelectCapability` in the parent).
-  const createKindDef = isCreationKind(createTarget) ? CREATE_KINDS[createTarget] : null;
-  const createToken: LeadToken[] =
-    onCreateTargetChange && createKindDef
-      ? [
-          {
-            key: `create:${createKindDef.kind}`,
-            icon: PencilRuler,
-            kind: t("Create"),
-            prefix: t("Create"),
-            label: t(createKindDef.labelKey),
-            onRemove: () => onCreateTargetChange(null),
-          },
-        ]
-      : [];
-  const trayCreate: TrayCreate | undefined = onCreateTargetChange
-    ? {
-        value: createTarget,
-        onChange: (kind) => {
-          onCreateTargetChange(kind);
-          // Create mode only makes sense on the plain chat loop.
-          if (kind) handleSelectCapability("");
-        },
-      }
-    : undefined;
   const leadTokens: LeadToken[] = [
-    ...createToken,
     ...modeToken,
-    ...(resourceSelection && onResourceSelectionChange
-      ? [
-          ...resourceSelection.skills.map((id): LeadToken => ({
-            key: `skill:${id}`,
-            icon: Wand2,
-            kind: t("Skills"),
-            label: resourceCatalog?.skills.find((option) => option.id === id)?.name || id,
-            onRemove: () =>
-              onResourceSelectionChange({
-                ...resourceSelection,
-                skills: resourceSelection.skills.filter((value) => value !== id),
-              }),
-          })),
-        ]
-      : []),
   ];
   const handleManualSend = useCallback(() => {
     if (isConfigBlocked) {
@@ -1248,7 +1178,7 @@ export default memo(function ChatComposer({
             replyLanguageDisabled={replyLanguageDisabled}
             onReplyLanguageChange={onReplyLanguageChange}
             languagePickerBelow={!hasMessages && !docked}
-            placeholder={inputPlaceholder ?? (createKindDef ? t(createKindDef.placeholderKey) : undefined)}
+            placeholder={inputPlaceholder}
             placeholderCompletion={inputPlaceholderCompletion}
             minHeight={hasMessages || docked ? 28 : 64}
             lead={leadTokens}
@@ -1507,17 +1437,10 @@ export default memo(function ChatComposer({
             </div>
           </div>
         </div>
-        {trayMode || (resourceCatalog && resourceSelection && onResourceSelectionChange) || trayCreate || trayEnd ? (
+        {trayMode || trayEnd ? (
           <ComposerTray
-            controls={controls}
             placement={hasMessages || docked ? "up" : "down"}
             mode={trayMode}
-            resources={
-              resourceCatalog && resourceSelection && onResourceSelectionChange
-                ? { catalog: resourceCatalog, selection: resourceSelection, onChange: onResourceSelectionChange }
-                : undefined
-            }
-            create={trayCreate}
             end={trayEnd}
           />
         ) : null}

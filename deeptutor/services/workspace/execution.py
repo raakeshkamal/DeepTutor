@@ -103,7 +103,7 @@ def prepare_workspace_execution_env(
         "PYTHONDONTWRITEBYTECODE": "1",
         # Model-authored Python must not fall back to the host's ANSI code page
         # (cp936, cp1252, …): a bare ``open()`` / ``Path.read_text()`` would then
-        # mis-decode the UTF-8 files this workspace and every skill writes, and
+        # mis-decode the UTF-8 files this workspace writes, and
         # printing a non-ASCII path or message would reach the caller mojibaked.
         # The exec environment inherits only a fixed subset of host variables,
         # so UTF-8 mode has to be requested explicitly rather than assumed.

@@ -55,7 +55,6 @@ class ToolMountFlags:
     has_book_authoring: bool = False
     has_memory: bool = False
     has_question_bank: bool = False
-    has_skills: bool = False
     has_scientific_research: bool = False
     has_exec: bool = False
     has_mastery_nav: bool = False

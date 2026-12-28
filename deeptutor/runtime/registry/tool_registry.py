@@ -180,8 +180,8 @@ class ToolRegistry:
 
         ``name`` (the tool to run) is positional-only so it never collides
         with a tool argument that happens to also be called ``name`` — e.g.
-        ``read_skill(name=...)`` or a tool whose schema declares a
-        ``name`` parameter. All callers already pass the tool name
+        a tool whose schema declares a ``name`` parameter. All callers
+        already pass the tool name
         positionally.
         """
         resolved_name, resolved_kwargs = self._resolve_request(name, kwargs)

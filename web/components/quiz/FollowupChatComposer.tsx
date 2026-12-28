@@ -26,7 +26,6 @@ import {
   useFollowupThread,
   useQuizFollowupController,
 } from "@/context/QuizFollowupContext";
-import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import { hasPendingAskUser } from "@/lib/ask-user-state";
 import { buildQuizFollowupConfig } from "@/lib/quiz-types";
 import { quoteAttachment } from "@/lib/quote-attachments";
@@ -60,8 +59,6 @@ export function followupPlaceholder(
 
 interface FollowupChatComposerProps {
   context: QuizFollowupTabContext;
-  /** The conversation's skills and connectors; each thread picks its own. */
-  resourceCatalog?: ComposerResourceCatalog;
   /** Connected agents a side chat can be handed to. */
   agents?: { name: string; kind?: string }[];
   /** Hand a side chat to someone else; absent, who answers is fixed. */
@@ -70,7 +67,6 @@ interface FollowupChatComposerProps {
 
 function FollowupChatComposerImpl({
   context,
-  resourceCatalog,
   agents = [],
   onResponderChange,
 }: FollowupChatComposerProps) {
@@ -161,7 +157,6 @@ function FollowupChatComposerImpl({
         bookReferences: submission.bookReferences,
         questionNotebookReferences: submission.questionNotebookReferences,
         llmSelection: submission.llmSelection,
-        skills: thread.resourceSelection.skills,
       });
     },
     [
@@ -170,17 +165,7 @@ function FollowupChatComposerImpl({
       controller,
       isFirstSend,
       thread.isStreaming,
-      thread.resourceSelection,
     ],
-  );
-
-  const setResourceSelection = useCallback(
-    (resourceSelection: FollowupThreadState["resourceSelection"]) =>
-      controller.updateThread(context.questionKey, (prev) => ({
-        ...prev,
-        resourceSelection,
-      })),
-    [context.questionKey, controller],
   );
 
   const handleCancelStreaming = useCallback(() => {
@@ -214,9 +199,6 @@ function FollowupChatComposerImpl({
       docked
       showCapabilityChip={false}
       // In a side chat, who answers is the side chat — its own menu says so.
-      resourceCatalog={resourceCatalog}
-      resourceSelection={thread.resourceSelection}
-      onResourceSelectionChange={setResourceSelection}
     />
   );
 }

@@ -31,7 +31,6 @@ export type Capability = string | null;
 export type CapabilityOnce = boolean;
 export type ClientSubmissionId = string | null;
 export type Content = string;
-export type CreateTarget = string | null;
 export type FollowupQuestionContext = {
   [k: string]: unknown;
 } | null;
@@ -76,7 +75,6 @@ export type SelectionTutorContext = {
   [k: string]: unknown;
 } | null;
 export type SessionId = string | null;
-export type Skills = string[];
 export type SubagentConsultBudget = number | null;
 export type SupersededTurnId = string | null;
 export type TimedMediaId = string | null;
@@ -276,7 +274,6 @@ export interface StartTurnCommand {
   client_submission_id?: ClientSubmissionId;
   config?: Config;
   content: Content;
-  create_target?: CreateTarget;
   followup_question_context?: FollowupQuestionContext;
   history_references?: HistoryReferences;
   knowledge_bases?: KnowledgeBases;
@@ -303,7 +300,6 @@ export interface StartTurnCommand {
   reply_language_override?: ReplyLanguageOverride;
   selection_tutor_context?: SelectionTutorContext;
   session_id?: SessionId;
-  skills?: Skills;
   subagent_consult_budget?: SubagentConsultBudget;
   superseded_turn_id?: SupersededTurnId;
   timed_media_id?: TimedMediaId;

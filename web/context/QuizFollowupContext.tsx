@@ -68,8 +68,6 @@ export interface FollowupThreadState {
   activeTurnId: string | null;
   messages: FollowupMessage[];
   error: string | null;
-  /** The skills this thread narrows itself to. */
-  resourceSelection: { skills: string[] };
 }
 
 export function createEmptyThreadState(): FollowupThreadState {
@@ -82,7 +80,6 @@ export function createEmptyThreadState(): FollowupThreadState {
     activeTurnId: null,
     messages: [],
     error: null,
-    resourceSelection: { skills: [] },
   };
 }
 
@@ -149,8 +146,6 @@ export interface SendMessageInput {
   questionNotebookReferences?: number[];
   /** Pinned LLM selection — when null/undefined the server default applies. */
   llmSelection?: LLMSelection | null;
-  /** Skills the turn may use; empty means none narrowed. */
-  skills?: string[];
 }
 
 export interface HydratedFollowupMessage {
@@ -507,7 +502,6 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         tools: [],
         capability: "chat",
         knowledge_bases: input.knowledgeBases ?? [],
-        skills: input.skills ?? [],
         session_id: current.sessionId,
         attachments: input.attachments,
         language: input.language,

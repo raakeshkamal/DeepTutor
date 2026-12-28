@@ -8,7 +8,6 @@ export const RESOURCE_KINDS = [
   "memory",
   "knowledge",
   "agent",
-  "skills",
 ] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 export type ResourceReuse = Record<ResourceKind, boolean>;
@@ -22,7 +21,6 @@ export const DEFAULT_RESOURCE_REUSE: ResourceReuse = {
   memory: false,
   knowledge: true,
   agent: true,
-  skills: true,
 };
 export function retainedKnowledgeBases(
   names: string[],

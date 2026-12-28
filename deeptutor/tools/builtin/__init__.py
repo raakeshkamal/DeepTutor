@@ -735,12 +735,6 @@ class KbFilesTool(_PromptHintsMixin, BaseTool):
         )
 
 
-# How many of a skill's files a not-found message names before it truncates.
-# Enough to identify the right path in any skill shaped like the ones shipped;
-# short enough that a skill carrying a reference tree cannot flood the turn.
-_SKILL_FILE_LIST_LIMIT = 40
-
-
 def _kb_files_limit(raw: Any) -> int:
     """Clamp a model-supplied ``limit`` into range; fall back on anything unusable."""
     try:
@@ -1373,100 +1367,6 @@ class AskUserTool(_PromptHintsMixin, BaseTool):
         )
 
 
-class ReadSkillTool(_PromptHintsMixin, BaseTool):
-    """Read a skill package's SKILL.md or one of its reference files.
-
-    The system prompt carries only a one-line manifest per skill; this tool
-    is how the model pulls the full playbook on demand (progressive
-    disclosure). Multi-user-safe: skills resolve via the active user's
-    workspace (user layer shadows builtin), plus admin-assigned skills for
-    non-admin users.
-    """
-
-    def get_definition(self) -> ToolDefinition:
-        return ToolDefinition(
-            name="read_skill",
-            description=(
-                "Read a skill's full playbook (SKILL.md) or one of its "
-                "reference files. Call this BEFORE attempting a task that "
-                "matches a skill listed in the Skills section, then follow "
-                "the returned instructions."
-            ),
-            parameters=[
-                ToolParameter(
-                    name="name",
-                    type="string",
-                    description="Skill name exactly as listed in the Skills section.",
-                ),
-                ToolParameter(
-                    name="file",
-                    type="string",
-                    description=(
-                        "Optional file inside the skill package (e.g. "
-                        "'references/api.md'). Defaults to SKILL.md."
-                    ),
-                    required=False,
-                ),
-            ],
-        )
-
-    async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.services.skill.service import (
-            InvalidSkillNameError,
-            InvalidSkillPathError,
-            SkillFileNotFoundError,
-            SkillNotFoundError,
-        )
-
-        name = str(kwargs.get("name") or "").strip().lower()
-        rel_path = str(kwargs.get("file") or "SKILL.md").strip() or "SKILL.md"
-        if not name:
-            raise ValueError("read_skill requires a skill name.")
-
-        from deeptutor.services.skill.runtime import runtime_skills
-
-        visible = runtime_skills()
-        services = [visible[name]] if name in visible else []
-        for service in services:
-            try:
-                content = service.read_skill_file(name, rel_path)
-            except SkillFileNotFoundError:
-                # The skill resolved, so the name was right and only the path
-                # was wrong — naming its actual files is what ends the retry
-                # loop. A skill with a large references/ tree would otherwise
-                # spend the turn's context listing itself, so the list is
-                # bounded and says when it was cut.
-                available = service.list_skill_files(name)
-                shown = ", ".join(available[:_SKILL_FILE_LIST_LIMIT]) or "none"
-                if len(available) > _SKILL_FILE_LIST_LIMIT:
-                    shown += f", … ({len(available) - _SKILL_FILE_LIST_LIMIT} more)"
-                return ToolResult(
-                    content=(
-                        f"(file not found: {rel_path!r} does not exist in skill "
-                        f"{name!r}, which holds: {shown})"
-                    ),
-                    success=False,
-                )
-            except SkillNotFoundError:
-                continue
-            except (InvalidSkillNameError, InvalidSkillPathError) as exc:
-                return ToolResult(content=f"(read_skill error: {exc})", success=False)
-            return ToolResult(
-                content=content,
-                metadata={"skill": name, "file": rel_path, "char_count": len(content)},
-            )
-        available_names = set(visible)
-        available_skills = ", ".join(sorted(available_names))
-        available_hint = f". Available skills: {available_skills}" if available_skills else ""
-        return ToolResult(
-            content=(
-                f"(skill not found: {name!r} — use a name exactly as listed in the "
-                f"Skills section{available_hint})"
-            ),
-            success=False,
-        )
-
-
 # Compatibility surface for callers that enumerate implementation classes
 # (notably the Settings API).  The sequence itself is import-cheap; classes are
 # resolved one at a time while it is iterated.  Runtime registration uses the
@@ -1513,7 +1413,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
     "write_memory",
     "learning_status",
     "learning_update",
-    "read_skill",
     "question_bank",
     "web_fetch",
     "github",
@@ -1555,7 +1454,6 @@ __all__ = [
     "QuestionBankTool",
     "RAGTool",
     "ReadMemoryTool",
-    "ReadSkillTool",
     "ReadSourceTool",
     "WriteMemoryTool",
 ]

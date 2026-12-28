@@ -182,7 +182,6 @@ class WorkspaceCatalogMixin:
                 continue
             root = self._managed_root() / workspace_id
             # Publish a built-in only after its initial files are ready.
-            # Concurrent requests must not race the one-time skill import.
             with self._catalog_connection() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 if conn.execute(
@@ -191,18 +190,6 @@ class WorkspaceCatalogMixin:
                     continue
                 ensure_private_directory(root)
                 if kind == "system":
-                    legacy_skills = self._default_root() / "skills"
-                    skills = root / "skills"
-                    if legacy_skills.is_dir() and not skills.exists():
-                        temporary = root / f".skills-import-{uuid.uuid4().hex}"
-                        try:
-                            shutil.copytree(legacy_skills, temporary, symlinks=True)
-                            temporary.rename(skills)
-                        finally:
-                            if temporary.exists():
-                                shutil.rmtree(temporary)
-                    else:
-                        skills.mkdir(exist_ok=True)
                     self._write_system_snapshot(root)
                 row = {
                     "workspace_id": workspace_id,
@@ -291,7 +278,7 @@ class WorkspaceCatalogMixin:
                     "error": status.get("error", ""),
                     "instructions": row.get("instructions") or "",
                     "resources": row.get("resources")
-                    or {"skills": None, "knowledge_bases": None},
+                    or {"knowledge_bases": None},
                 }
             )
         return sorted(result, key=lambda row: {"system": 0, "general": 1}.get(row["kind"], 2))

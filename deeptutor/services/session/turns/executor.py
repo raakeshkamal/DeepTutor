@@ -266,23 +266,10 @@ class TurnExecutor:
                         )
                     )
 
-        # What this conversation narrowed its reach to. Entered before the turn
-        # body so prompt building, the deferred tool view and ``read_skill``
-        # all resolve against the same selection; ContextVars are task-local,
-        # so a concurrent turn in another conversation is unaffected.
-        # #1920/#1926: context condensation and pre-capability grading are
-        # part of this turn too; the orchestrator inherits this collector.
         from deeptutor.services.llm.metrics import TurnUsage, current_usage
-        from deeptutor.services.workspace.resources import turn_resource_selection
 
         usage_token = current_usage.set(
             TurnUsage(session_id=session_id, turn_id=turn_id, source=capability_name)
-        )
-        resource_scope = contextlib.ExitStack()
-        resource_scope.enter_context(
-            turn_resource_selection(
-                skills=list(payload.get("skills") or []),
-            )
         )
         try:
             from deeptutor.core.context import Attachment, TurnRuntimeContext, UnifiedContext
@@ -614,10 +601,6 @@ class TurnExecutor:
                 except (OSError, ValueError):
                     logger.exception("Unable to read the learning journal; preserving its file")
 
-            from deeptutor.services.skill.runtime import skill_manifest
-
-            skills_manifest = skill_manifest()
-
             # Chat capability uses the lightweight manifest + read_source
             # affordance (no upstream LLM call, no wholesale-dump into the
             # user message). All other capabilities keep the legacy concat
@@ -943,7 +926,6 @@ class TurnExecutor:
                 memory_context=memory_context,
                 learning_journal_context=learning_journal_context,
                 sidebar_context=sidebar_system_context,
-                skills_manifest=skills_manifest,
                 source_manifest=source_manifest_text,
                 runtime=TurnRuntimeContext(
                     model_history=getattr(history_result, "model_history", None),
@@ -998,11 +980,6 @@ class TurnExecutor:
                     # model where the user is actually looking.
                     "note_document_id": payload.get("note_document_id"),
                     "note_generation": payload.get("note_generation") or {},
-                    # What this conversation is authoring, for the creator
-                    # loop extension (deeptutor.capabilities.creator). Empty
-                    # string, like every other turn-kind flag here, means
-                    # "not active" rather than absent.
-                    "create_target": payload.get("create_target") or "",
                     "book_context": book_context,
                     "book_context_warnings": book_context_result.warnings,
                     "memory_references": memory_references,
@@ -1422,7 +1399,6 @@ class TurnExecutor:
                 execution.flush_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await execution.flush_task
-            resource_scope.close()
             if llm_scope_token is not None and reset_active_llm_selection is not None:
                 reset_active_llm_selection(llm_scope_token)
             # Drop the reply queue first — any in-flight ``submit_user_reply``

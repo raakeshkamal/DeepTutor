@@ -19,7 +19,6 @@ from .init_cmd import register as register_init
 from .module import register as register_module
 from .plugin import register as register_plugin
 from .session_cmd import register as register_session
-from .skill import register as register_skill
 from .workspace_cmd import register as register_workspace
 
 set_mode(RunMode.CLI)
@@ -33,22 +32,18 @@ app = typer.Typer(
 )
 
 chat_app = typer.Typer(help="Interactive chat REPL.")
-skill_app = typer.Typer(help="Manage skills and install from hubs (ClawHub, …).")
 plugin_app = typer.Typer(help="List plugins.")
 config_app = typer.Typer(help="Inspect and apply configuration.")
 session_app = typer.Typer(help="Manage shared sessions.")
 workspace_app = typer.Typer(help="Manage the user content workspace.")
 
 app.add_typer(chat_app, name="chat")
-app.add_typer(skill_app, name="skill")
-app.add_typer(skill_app, name="skills")  # alias: `deeptutor skills …`
 app.add_typer(plugin_app, name="plugin")
 app.add_typer(config_app, name="config")
 app.add_typer(session_app, name="session")
 app.add_typer(workspace_app, name="workspace")
 
 register_chat(chat_app)
-register_skill(skill_app)
 register_plugin(plugin_app)
 register_config(config_app)
 register_session(session_app)

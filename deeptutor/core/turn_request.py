@@ -181,13 +181,6 @@ class TurnRequest(BaseModel):
     reading_references: list[ReadingReference] = Field(default_factory=list)
     memory_references: list[MemoryReference] = Field(default_factory=list)
     attachments: list[OutgoingAttachment] = Field(default_factory=list)
-    # Per-conversation narrowing of the workspace skill selection.
-    skills: list[str] = Field(default_factory=list)
-
-    # What this conversation is authoring ("skill", ...). Durable
-    # session state: null/empty clears it. Unknown kinds are
-    # ignored by the creator extension (see deeptutor.services.creations).
-    create_target: str | None = Field(default=None, pattern=r"^$|^[a-z][a-z0-9_]{0,31}$")
     llm_selection: LLMSelection | None = None
     workspace_mode: str | None = None
     # Content workspace ownership; omitted means inherit, null/empty means the general workspace.
