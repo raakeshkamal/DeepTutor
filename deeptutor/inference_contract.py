@@ -173,32 +173,6 @@ class RerankSpec(_Strict):
     timeout_seconds: float = Field(default=20.0, gt=0)
 
 
-class ThinkingStyleSpec(_Strict):
-    patterns: tuple[str, ...]
-    style: str
-
-
-class ProviderThinkingSpec(_Strict):
-    retry_reasoning_effort: str = "low"
-    off_efforts: tuple[str, ...] = ("none", "minimal", "minimum")
-    effort_levels: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
-    default_inferred_effort: str = "high"
-    minimax_models: tuple[str, ...] = ()
-    minimax_base_model: str = ""
-    # The model that must not receive an effort level while it is off.
-    flash_model: str = ""
-    # Providers that take a neutral reasoning object instead of a top-level
-    # reasoning_effort. Declared as data so no module names a vendor.
-    reasoning_object_providers: tuple[str, ...] = ()
-    provider_styles: dict[str, str] = Field(default_factory=dict)
-    provider_reasoning_patterns: dict[str, tuple[str, ...]] = Field(default_factory=dict)
-    default_off_patterns: dict[str, tuple[str, ...]] = Field(default_factory=dict)
-    minimal_not_off_patterns: dict[str, tuple[str, ...]] = Field(default_factory=dict)
-    custom_model_thinking_styles: tuple[ThinkingStyleSpec, ...] = ()
-    disabled_by_default_models: tuple[str, ...] = ()
-    disabled_by_default: tuple[tuple[str, str], ...] = ()
-
-
 class InferenceContract(_Strict):
     schema_version: int = Field(default=SUPPORTED_SCHEMA_VERSION, ge=1)
     session: SessionSpec
@@ -222,7 +196,6 @@ class InferenceContract(_Strict):
     # Optional: a deployment with no hosted reranker omits this block and only
     # local cross-encoders remain usable.
     rerank: RerankSpec | None = None
-    provider_thinking: ProviderThinkingSpec = Field(default_factory=ProviderThinkingSpec)
 
     @model_validator(mode="after")
     def _check_references(self) -> InferenceContract:

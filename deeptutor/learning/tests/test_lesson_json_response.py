@@ -9,7 +9,6 @@ import pytest
 from deeptutor.learning import lesson_evidence as lessons
 from deeptutor.learning.lesson_evidence import LessonUnavailable, _json_response
 from deeptutor.services.llm.config import LLMConfig
-from deeptutor.services.llm.reasoning_params import RETRY_REASONING_EFFORT
 
 PAYLOAD = {"queries": ["membrane lipid bilayer"]}
 
