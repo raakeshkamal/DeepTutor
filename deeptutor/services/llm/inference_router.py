@@ -22,7 +22,7 @@ import json
 import logging
 import math
 import os
-from typing import Any, AsyncIterator, Awaitable, Callable
+from typing import Any, AsyncIterator, Callable
 
 # PydanticAI asks OpenAI-compatible providers for `httpx2`; the plain `httpx`
 # package is the fallback for a deployment that does not ship it. Both expose
@@ -474,34 +474,11 @@ def router_http_client() -> httpx.AsyncClient:
     return _client
 
 
-async def call_model(**kwargs: Any) -> Any:
-    """Call one model through the router without going through HTTP."""
-    return await get_router().acompletion(**kwargs)
-
-
-async def iter_stream(**kwargs: Any) -> AsyncIterator[Any]:
-    """Stream one model response through the router."""
-    stream = await get_router().acompletion(**kwargs)
-    async for chunk in stream:
-        yield chunk
-
-
-def router_ready() -> bool:
-    """True when the router holds at least one deployment."""
-    try:
-        return bool(get_inference_port().contract.router.deployments)
-    except Exception:  # noqa: BLE001 - readiness must never raise
-        return False
-
-
 __all__ = [
     "ROUTER_BASE_URL",
     "ROUTER_LOCAL_KEY",
     "build_router",
-    "call_model",
     "get_router",
-    "iter_stream",
     "reset_router",
     "router_http_client",
-    "router_ready",
 ]
