@@ -1,9 +1,9 @@
-"""Shared HTTP plumbing for media-generation providers (imagegen / videogen).
+"""Shared HTTP plumbing for the image-generation providers.
 
-Image- and video-generation endpoints across OpenAI, Volcengine Ark (Seedream /
-Seedance) and compatible gateways share the same auth + base-URL conventions as
-the rest of the OpenAI-compatible cluster. This module factors out the few
-helpers both generation services need so each adapter stays thin.
+Image-generation endpoints across OpenAI, Volcengine Ark (Seedream) and
+compatible gateways share the same auth + base-URL conventions as the rest of
+the OpenAI-compatible cluster. This module factors out the few helpers the
+adapter needs so it stays thin.
 """
 
 from __future__ import annotations

@@ -57,9 +57,6 @@ _TOOL_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "imagegen": {
         "en": "Generate images from a text prompt with the configured model.",
     },
-    "videogen": {
-        "en": "Generate short videos from a text prompt with the configured model.",
-    },
 }
 
 

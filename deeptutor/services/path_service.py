@@ -210,7 +210,7 @@ class PathService:
         if len(parts) >= 5 and parts[:2] == ("workspace", "chat") and "code_runs" in parts[3:]:
             return candidate
 
-        # Generated media (imagegen / videogen tools write under <task>/media/).
+        # Generated media (the imagegen tool writes under <task>/media/).
         if len(parts) >= 5 and parts[:2] == ("workspace", "chat") and "media" in parts[3:]:
             return candidate
 

@@ -154,7 +154,6 @@ SERVICE_NAMES: tuple[str, ...] = (
     "embedding",
     "search",
     "imagegen",
-    "videogen",
 )
 
 # Services whose profiles a connection can supply credentials to. ``search``
@@ -165,7 +164,6 @@ CONNECTABLE_SERVICES: tuple[str, ...] = (
     "task",
     "embedding",
     "imagegen",
-    "videogen",
 )
 
 # Where a connection's API base has to grow a path before a service's adapter
@@ -533,10 +531,6 @@ class ModelCatalogService:
                             model.setdefault("quality", "")
                             model.setdefault("style", "")
                             model.setdefault("response_format", "")
-                        elif service_name == "videogen":
-                            model.setdefault("aspect_ratio", "")
-                            model.setdefault("duration", "")
-                            model.setdefault("resolution", "")
             selectable = [
                 p
                 for p in profiles

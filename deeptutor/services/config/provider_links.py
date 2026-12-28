@@ -50,7 +50,6 @@ def provider_endpoint(
         "/api/embeddings",
         "/v2/embed",
         "/images/generations",
-        "/videos/generations",
         "/chat/completions",
         "/responses",
         "/messages",
@@ -80,7 +79,6 @@ def _source_default_url(source: dict, service: str | None) -> str:
     from deeptutor.services.config.provider_runtime import (
         EMBEDDING_PROVIDERS,
         IMAGEGEN_PROVIDERS,
-        VIDEOGEN_PROVIDERS,
     )
     from deeptutor.services.provider_registry import (
         api_format_for_provider,
@@ -102,7 +100,6 @@ def _source_default_url(source: dict, service: str | None) -> str:
         tables: dict[str, Any] = {
             "embedding": EMBEDDING_PROVIDERS,
             "imagegen": IMAGEGEN_PROVIDERS,
-            "videogen": VIDEOGEN_PROVIDERS,
         }
         spec = tables.get(service, {}).get(binding)
     return getattr(spec, "default_api_base", "") or ""

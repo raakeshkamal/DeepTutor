@@ -71,11 +71,11 @@ _PRESETS: tuple[SettingsPreset, ...] = (
         label="settings.presets.local_multimodal.name",
         description="settings.presets.local_multimodal.description",
         resource_cost="medium",
-        credentials=("llm", "imagegen", "videogen"),
+        credentials=("llm", "imagegen"),
         prerequisites=("llm_profile", "markdown_parser", "media_profiles"),
-        unlocked_features=("document_parsing", "image_generation", "video_generation"),
+        unlocked_features=("document_parsing", "image_generation"),
         parser_engine="text_only",
-        tools=("brainstorm", "reason", "imagegen", "videogen"),
+        tools=("brainstorm", "reason", "imagegen"),
     ),
     SettingsPreset(
         id="university_study",
@@ -93,14 +93,13 @@ _PRESETS: tuple[SettingsPreset, ...] = (
         label="settings.presets.full_generation.name",
         description="settings.presets.full_generation.description",
         resource_cost="high",
-        credentials=("llm", "imagegen", "videogen"),
+        credentials=("llm", "imagegen"),
         prerequisites=("llm_profile", "markdown_parser", "media_profiles", "search_profile"),
         unlocked_features=(
             "document_parsing",
             "web_search",
             "paper_search",
             "image_generation",
-            "video_generation",
         ),
         parser_engine="text_only",
         tools=(
@@ -109,7 +108,6 @@ _PRESETS: tuple[SettingsPreset, ...] = (
             "paper_search",
             "reason",
             "imagegen",
-            "videogen",
         ),
     ),
 )

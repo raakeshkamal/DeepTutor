@@ -426,8 +426,7 @@
               "task",
               "embedding",
               "search",
-              "imagegen",
-              "videogen"
+              "imagegen"
             ],
             "title": "Service",
             "type": "string"
@@ -2322,8 +2321,7 @@
               "task",
               "embedding",
               "search",
-              "imagegen",
-              "videogen"
+              "imagegen"
             ],
             "title": "Service",
             "type": "string"
@@ -2747,8 +2745,7 @@
                   "task",
                   "embedding",
                   "search",
-                  "imagegen",
-                  "videogen"
+                  "imagegen"
                 ],
                 "type": "string"
               },
@@ -16404,7 +16401,7 @@
     },
     "/api/settings/chat-response-timeout": {
       "put": {
-        "description": "Persist how long the chat UI waits for a turn event before timing out.\n\nA personal UI preference (any authenticated user). Slow tools like image /\nvideo generation can take longer than the old 60s default, so this is\nuser-adjustable; the chat surface reads it client-side.",
+        "description": "Persist how long the chat UI waits for a turn event before timing out.\n\nA personal UI preference (any authenticated user). Slow tools like image /\ngeneration can take longer than the old 60s default, so this is\nuser-adjustable; the chat surface reads it client-side.",
         "operationId": "update_chat_response_timeout_api_settings_chat_response_timeout_put",
         "parameters": [
           {

@@ -25,7 +25,6 @@ from deeptutor.services.provider_registry import (
     wire_api_from_api_format,
 )
 from deeptutor.services.generation_http import AUTH_API_KEY_HEADER, AUTH_BEARER
-from deeptutor.services.videogen.config import VideogenConfig
 
 from .embedding_endpoint import (
     EMBEDDING_PROVIDER_ALIASES,
@@ -365,14 +364,11 @@ EMBEDDING_PROVIDERS: dict[str, EmbeddingProviderSpec] = {
 
 @dataclass(frozen=True)
 class GenerationProviderSpec:
-    """Metadata for one image- or video-generation provider entry.
+    """Metadata for one image-generation provider entry.
 
     ``default_api_base`` is the provider's **API base** (e.g.
-    ``https://api.openai.com/v1`` or ``https://ark.cn-beijing.volces.com/api/v3``);
-    the adapter appends the relative path (``images/generations`` or
-    ``contents/generations/tasks``). ``adapter`` selects the HTTP adapter:
-    imagegen providers share ``openai_compat``; videogen task-style providers
-    use ``async_task``.
+    ``https://api.openai.com/v1``); the adapter appends the relative path
+    (``images/generations``). ``adapter`` selects the HTTP adapter.
     """
 
     label: str
@@ -440,35 +436,6 @@ IMAGEGEN_PROVIDERS: dict[str, GenerationProviderSpec] = {
     ),
 }
 
-# Video-generation providers. Text-to-video has no synchronous standard; these
-# all use the async-task adapter (submit → poll → download).
-VIDEOGEN_PROVIDERS: dict[str, GenerationProviderSpec] = {
-    "dashscope": GenerationProviderSpec(
-        label="Aliyun DashScope",
-        default_api_base="https://dashscope.aliyuncs.com/api/v1",
-        adapter="dashscope",
-        default_model="wanx2.1-t2v-turbo",
-    ),
-    "volcengine": GenerationProviderSpec(
-        label="Volcengine Ark (Seedance)",
-        default_api_base="https://ark.cn-beijing.volces.com/api/v3",
-        adapter="async_task",
-        default_model="doubao-seedance-1-0-pro-250528",
-    ),
-    "xai": GenerationProviderSpec(
-        label="xAI (Grok Imagine Video)",
-        default_api_base="https://api.x.ai/v1",
-        adapter="xai",
-        default_model="grok-imagine-video-1.5",
-    ),
-    "custom": GenerationProviderSpec(
-        label="Async Task (Custom)",
-        default_api_base="",
-        adapter="async_task",
-        default_model="",
-    ),
-}
-
 # Provider-name aliases accepted from older/loose catalog values.
 GENERATION_PROVIDER_ALIASES = {
     "aliyun": "dashscope",
@@ -477,7 +444,6 @@ GENERATION_PROVIDER_ALIASES = {
     "volces": "volcengine",
     "doubao": "volcengine",
     "seedream": "volcengine",
-    "seedance": "volcengine",
     "azure": "azure_openai",
     "aoai": "azure_openai",
     "openai_compatible": "custom",
@@ -1173,46 +1139,6 @@ def resolve_imagegen_runtime_config(
     )
 
 
-def resolve_videogen_runtime_config(
-    catalog: dict[str, Any] | None = None,
-    *,
-    service: ModelCatalogService | None = None,
-) -> VideogenConfig:
-    """Resolve the active text-to-video config from the model catalog."""
-    catalog_service = service or get_model_catalog_service()
-    loaded = _load_catalog(catalog)
-    profile, model = _active_profile_and_model(loaded, catalog_service, "videogen")
-    resolved_model = _as_str((model or {}).get("model"))
-    if not resolved_model:
-        raise ValueError(
-            "No active video-generation model is configured. "
-            "Set it in Settings > Media Generation > Video Generation."
-        )
-
-    provider = _canonical_generation_provider(
-        _as_str((profile or {}).get("binding")), VIDEOGEN_PROVIDERS
-    )
-    spec = VIDEOGEN_PROVIDERS[provider]
-    api_base = _as_str((profile or {}).get("base_url")) or spec.default_api_base
-    api_key = _as_str((profile or {}).get("api_key"))
-    if not api_key and spec.is_local:
-        api_key = "sk-no-key-required"
-
-    return VideogenConfig(
-        model=resolved_model,
-        provider_name=provider,
-        adapter=spec.adapter,
-        auth_style=spec.auth_style,
-        api_key=api_key,
-        base_url=api_base,
-        api_version=_as_str((profile or {}).get("api_version")) or None,
-        extra_headers=_to_headers((profile or {}).get("extra_headers")),
-        aspect_ratio=_as_str((model or {}).get("aspect_ratio")),
-        duration=_as_str((model or {}).get("duration")),
-        resolution=_as_str((model or {}).get("resolution")),
-    )
-
-
 def _resolve_search_max_results(catalog: dict[str, Any], default: int = 5) -> int:
     profile = get_model_catalog_service().get_active_profile(catalog, "search") or {}
     raw = profile.get("max_results")
@@ -1449,9 +1375,7 @@ __all__ = [
     "EMBEDDING_PROVIDERS",
     "GenerationProviderSpec",
     "IMAGEGEN_PROVIDERS",
-    "VIDEOGEN_PROVIDERS",
     "resolve_imagegen_runtime_config",
-    "resolve_videogen_runtime_config",
     "EMBEDDING_PROVIDER_ALIASES",
     "embedding_endpoint_validation_error",
     "normalize_embedding_endpoint_for_display",

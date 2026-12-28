@@ -130,7 +130,7 @@ PARSER_REPORT_REASONS: frozenset[str] = frozenset(
 )
 
 #: Catalog services the install cannot do without.  Everything else --
-#: image and video generation, even web search -- is opt-in, and reporting it
+#: image generation, even web search -- is opt-in, and reporting it
 #: as a fault for being unset is how a readiness view turns into noise.
 #: ``embedding`` joins this set only once a knowledge base exists to need it.
 REQUIRED_CATALOG_SERVICES: frozenset[str] = frozenset({"llm"})
@@ -141,7 +141,6 @@ _SERVICE_LABELS = {
     "embedding": "Embedding model",
     "search": "Web search",
     "imagegen": "Image generation",
-    "videogen": "Video generation",
 }
 
 _TOOL_LABELS = {
@@ -152,7 +151,6 @@ _TOOL_LABELS = {
     "reason": "Reason tool",
     "geogebra_analysis": "GeoGebra tool",
     "imagegen": "Image generation tool",
-    "videogen": "Video generation tool",
 }
 
 #: Row labels this module writes itself, as opposed to names that come from
@@ -167,7 +165,6 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
         "Embedding model",
         "Web search",
         "Image generation",
-        "Video generation",
         "Brainstorm tool",
         "Web search tool",
         "Paper search tool",
@@ -175,7 +172,6 @@ TRANSLATABLE_ROW_LABELS: frozenset[str] = frozenset(
         "Reason tool",
         "GeoGebra tool",
         "Image generation tool",
-        "Video generation tool",
         "Selected parser",
         "Knowledge bases",
         "Native YouTube",
@@ -192,7 +188,6 @@ _TOOL_DEPENDENCIES = {
     "reason": "catalog.task",
     "geogebra_analysis": "visualizer.geogebra",
     "imagegen": "catalog.imagegen",
-    "videogen": "catalog.videogen",
 }
 
 

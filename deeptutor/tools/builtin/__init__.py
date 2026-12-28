@@ -2133,7 +2133,6 @@ CONFIGURABLE_BUILTIN_TOOL_NAMES: tuple[str, ...] = (
 _LAZY_CLASS_EXPORTS = {
     "ExecTool": "deeptutor.tools.exec_tool:ExecTool",
     "ImagegenTool": "deeptutor.tools.media_gen_tool:ImagegenTool",
-    "VideogenTool": "deeptutor.tools.media_gen_tool:VideogenTool",
     "PartnerReadTool": "deeptutor.tools.partner_memory:PartnerReadTool",
     "PartnerMemorizeTool": "deeptutor.tools.partner_memory:PartnerMemorizeTool",
     "PartnerSearchTool": "deeptutor.tools.partner_memory:PartnerSearchTool",
@@ -2170,7 +2169,6 @@ __all__ = [
     "KbFilesTool",
     "ImagegenTool",
     "KnowledgeFrontierTool",
-    "VideogenTool",
     "ListNotebookTool",
     "PaperSearchToolWrapper",
     "QuestionBankTool",

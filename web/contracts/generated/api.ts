@@ -2774,7 +2774,7 @@ export interface paths {
      * @description Persist how long the chat UI waits for a turn event before timing out.
      *
      *     A personal UI preference (any authenticated user). Slow tools like image /
-     *     video generation can take longer than the old 60s default, so this is
+     *     generation can take longer than the old 60s default, so this is
      *     user-adjustable; the chat surface reads it client-side.
      */
     readonly put: operations["update_chat_response_timeout_api_settings_chat_response_timeout_put"];
@@ -4007,8 +4007,7 @@ export interface components {
        * Service
        * @enum {string}
        */
-      readonly service:
-        "llm" | "task" | "embedding" | "search" | "imagegen" | "videogen";
+      readonly service: "llm" | "task" | "embedding" | "search" | "imagegen";
     };
     /**
      * ChangePasswordRequest
@@ -4843,8 +4842,7 @@ export interface components {
        * Service
        * @enum {string}
        */
-      readonly service:
-        "llm" | "task" | "embedding" | "search" | "imagegen" | "videogen";
+      readonly service: "llm" | "task" | "embedding" | "search" | "imagegen";
     };
     /**
      * ProviderModeUpdate
@@ -5030,8 +5028,7 @@ export interface components {
       } | null;
       /** Service */
       readonly service?:
-        | ("llm" | "task" | "embedding" | "search" | "imagegen" | "videogen")
-        | null;
+        ("llm" | "task" | "embedding" | "search" | "imagegen") | null;
       /** Task */
       readonly task?: {
         readonly [key: string]: unknown;
